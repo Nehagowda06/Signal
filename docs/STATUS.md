@@ -3,10 +3,11 @@
 Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-11. User merges; nothing deployed.
 
 ## Done
-- **P1.9b monitor run-now (branch `p1/monitor-run-now`, not merged):** `POST /v1/projects/:projectId/monitors/:monitorId/run` → 202. Only makes the monitor due; the monitor process fetches. Refused: disabled (400), last result younger than `MONITOR_MIN_INTERVAL_S` (429 + Retry-After), per-user monitor rate limit (429). Already due / in flight → no-op. No migration, no new dep.
+- **P1.9b API_CONTRACT reconcile (branch `p1/api-contract`, not merged):** API_CONTRACT.md now maps each frontend call to the real route (source of truth: docs/openapi.json). Wiring blockers found: no Bearer token (auth adapter = stub), paths lack `/v1`, no CORS, error shape differs, integrations page shows a nonexistent endpoint. Backend gaps: project rename, audit read.
+- **P1.9b monitor run-now (merged, PR #2 of the new repo):** `POST /v1/projects/:projectId/monitors/:monitorId/run` → 202. Only makes the monitor due; the monitor process fetches. Refused: disabled (400), last result younger than `MONITOR_MIN_INTERVAL_S` (429 + Retry-After), per-user monitor rate limit (429). Already due / in flight → no-op. No migration, no new dep.
 - **P1.9b OpenAPI contract (merged, PR #1 of the new repo):** OpenAPI 3.1 from zod for every route except `/healthz` + `/readyz`. `pnpm openapi` writes docs/openapi.json + src/lib/api-types.d.ts. Tests fail when: committed files drift, a registered route is undocumented (or reverse), a real response stops matching its schema. Dev deps zod-openapi 6.0.3, openapi-typescript 7.13.0 (peer wants TS 5, repo on TS 6: output compiles). Not yet then: run-now (see above), audit read (migration), API_CONTRACT reconcile, frontend wiring.
 - **Test + CI fixes (same branch):** (1) intermittent API failures = test harness opened a new pg pool per `poolAs` call → Postgres `too many clients`; now one pool per role (peak connections 64–95 → 18–25). (2) Windows: SDK build script + runtime test path, worker smoke tests spawn node directly (on Windows SIGTERM exit-0 not assertable). (3) Gitleaks: credential-shaped test literals now joined at runtime. History still holds the old literals (commit 45bba9a): a re-scan of that commit still fails.
-- **P1.9a dashboard API, read side (branch `p1/dashboard-api`, PR open, awaiting review):** docs/dashboard-api.md. Overview, setup status, deliveries list/detail, incidents list/detail/acknowledge/resolve, fix guide + copy-fix-prompt endpoint, monitor check history. Keyset paging (microsecond cursor), shaped output, 404 for foreign ids, row-locked idempotent transitions. No migration, no new dep. Not yet: OpenAPI/client, API_CONTRACT reconcile, frontend wiring, monitor run-now, audit read (P1.9b).
+- **P1.9a dashboard API, read side (merged: part of the initial release on main):** docs/dashboard-api.md. Overview, setup status, deliveries list/detail, incidents list/detail/acknowledge/resolve, fix guide + copy-fix-prompt endpoint, monitor check history. Keyset paging (microsecond cursor), shaped output, 404 for foreign ids, row-locked idempotent transitions. No migration, no new dep. Not yet: OpenAPI/client, API_CONTRACT reconcile, frontend wiring, monitor run-now, audit read (P1.9b).
 - **P1.8 fix guidance (merged, PR #10):** docs/fix-guidance.md. 23 fix codes, verified-message classifier, static catalog, copy-fix-prompt per builder (injection-fenced), wired into alert emails. Seeds not built: SIG_MISSING_HEADER, SIG_MODE_MISMATCH, PROC_STEP_FAILED, CFG_* (see doc).
 - **P1.7 API health monitor + safeFetch (merged, PR #8):** docs/monitor.md. Migration `1765360700000_monitors.sql` (monitors, monitor_checks, `monitor_down` kind, worker_monitor grants). safeFetch = only egress for customer URLs (SSRF rules, IP pinning, per-hop revalidation, caps). Separate monitor process (`apps/worker/src/monitor-main.ts`, role `worker_monitor`); core worker `monitor` queue turns state changes into incidents + alerts; CRUD API under `/v1/projects/:id/...monitors`. No new deps.
 - P1.0 foundations, P1.1 identity (Supabase JWT), P1.2 tenancy + keys, P1.3 ingest + model + state, P1.4 SDK (`@signal-sdk/monitor`), P1.5 jobs + detectors + incidents, P1.6 alerts (PR #6) — **all merged to main**.
@@ -40,7 +41,7 @@ Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-11. User mer
 - None. Sandbox: `service postgresql start`; `export TEST_DATABASE_ADMIN_URL=<local superuser URL>` in every shell (throwaway PG only).
 
 ## Next step
-- User: review `p1/monitor-run-now`. Decisions needed: frontend wiring scope; migration for audit-log read (SELECT grant). Then API_CONTRACT reconcile, P1.10 retention/purge (incl. `monitor_checks`).
+- User: review `p1/api-contract`. Decisions needed: frontend wiring scope (incl. Supabase browser client = new dep); migration for audit-log read (SELECT grant). Then rest of P1.9, P1.10 retention/purge (incl. `monitor_checks`).
 
 ## Backend milestones (done | partial | not)
 
@@ -55,7 +56,7 @@ Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-11. User mer
 | P1.6 Alerts | done (merged, PR #6); email via Gmail SMTP (merged, PR #7); migration applied to Supabase; real send needs Gmail App Password + secrets (see Pending) |
 | P1.7 API health monitor + safeFetch | done (merged, PR #8) — migration applied to Supabase; egress firewall = deploy phase |
 | P1.8 Fix guidance | done (merged, PR #10) — docs/fix-guidance.md; no migration, no new dep; dashboard display + copy button = P1.9 |
-| P1.9 Dashboard API + frontend wiring | partial — P1.9a read side + incident actions, OpenAPI/client (merged), monitor run-now (unmerged) built; contract reconcile, frontend wiring, audit read open |
+| P1.9 Dashboard API + frontend wiring | partial — P1.9a read side + incident actions, OpenAPI/client (merged), monitor run-now (merged), contract reconcile (unmerged) built; frontend wiring, audit read, project rename open |
 | P1.10 Retention + self-health | not |
 | P1.11 Readiness framework | not |
 | P1.12 Early-gate smoke | not |
@@ -72,14 +73,14 @@ Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-11. User mer
 | Public marketing pages and footer | Implemented; footer is public-site only | Static presentation metadata |
 | Projects and workflow selection | Implemented | `GET/POST /projects`; server creates Test + Live atomically and authorizes tenant |
 | Project preview persistence | Non-secret project metadata persists in browser preview storage | Replace with API when `VITE_USE_MOCK_DATA=false` |
-| Shared onboarding shell | Implemented | Project-scoped API endpoints documented in `API_CONTRACT.md` |
+| Shared onboarding shell | Implemented | Real routes + required frontend changes: `API_CONTRACT.md` |
 | Workflow A: Supabase | Guided fields and setup guidance | Provider verification, Edge Function instrumentation and DB-write evidence not connected |
 | Workflow B: Vercel | Guided fields and setup guidance | Deployment, CORS, OAuth and function checks not connected |
 | Workflow C: Custom | Guided fields and setup guidance | Express/Fastify middleware, GitHub verification and response-shape evidence not connected |
 | API keys | No fake/sample key displayed; one-time secret display path exists | Server-side generation/hash storage required; preview never generates keys |
 | Test event | Preview explicitly reports not sent | Ingestion endpoint must confirm durable acceptance |
 | Readiness | Pass/fail/unknown UI; preview remains unknown | Evidence-producing checks required; no readiness score |
-| Settings | Project-scoped, blank-by-default settings; preview values persist locally | `GET/PATCH /projects/:id/settings`; key rotation endpoint |
-| Dashboard data | Data-source boundary; fixtures only in preview mode | Implement backend endpoints from `API_CONTRACT.md` |
+| Settings | Project-scoped, blank-by-default settings; preview values persist locally | Adapter calls routes that do not exist: map in `API_CONTRACT.md` |
+| Dashboard data | Data-source boundary; fixtures only in preview mode | Backend built; wire adapters per `API_CONTRACT.md` |
 
 This status describes frontend integration readiness only. It is not a claim that any workflow is operational or production-ready.

@@ -1,81 +1,73 @@
-# Proposed API contract boundary
+# API contract
 
-This contract is a frontend integration guide, not a claim that a backend currently exists. The current adapter is `src/lib/dataSource.js`; keep the response shapes below stable when implementing the backend.
+Source of truth = [docs/openapi.json](docs/openapi.json) (generated from zod, `pnpm openapi`); TypeScript types = `src/lib/api-types.d.ts`. This file does **not** define shapes. It records how the current frontend adapters differ from the real API, so wiring changes the **frontend** (never invent a backend field to fit a mock). Details per area: docs/dashboard-api.md, docs/monitor.md, docs/alerts.md.
 
-Base URL: `VITE_API_BASE_URL` (default `/api`)
+`P` = `/v1/projects/{projectId}` · `E` = `P/environments/{env}` (`env` = `test` | `live`).
 
-## Project
+## Before any screen can use the real API
 
-- `GET /project` → `{ id, name, env, region, apiKeyMasked }`
-- `PATCH /project` body `{ name, env, alertEmail }` → updated project
+1. **Base path.** Routes start `/v1/…`. Frontend default `VITE_API_BASE_URL=/api` + paths without `/v1` → set base to end in `/v1`.
+2. **Auth.** API needs `Authorization: Bearer <Supabase access JWT>`. `apiClient.js` sends cookies, no header; `authAdapter.js` = preview stub. Supabase browser client not integrated.
+3. **Origin.** API sends no CORS headers → serve dashboard + API on one origin (proxy), or add a dashboard-origin allowlist to the API.
+4. **Errors.** Body = `{ error: { code, message, request_id } }`. `apiClient.js` reads `payload.message`. 429/503 may carry `Retry-After`. Not owned / unknown id = 404.
+5. **Lists.** `{ items, nextCursor }`, keyset `cursor` + `limit`. No `total`, no `q` search.
 
-## Webhook events
+## Frontend call → real route
 
-- `GET /events?status=&provider=&q=&cursor=` → `{ items: Event[], total, nextCursor }`
-- `GET /events/:id` → `EventDetail`
-- `POST /events/:id/replay` → `{ id, status: "Queued", queuedAt }`
-- `GET /events/export.csv?...` → CSV stream
+### Projects, keys, onboarding, settings
 
-Suggested event fields: `id`, `provider`, `type`, `status`, `httpStatus`, `receivedAt`, `durationMs`, `endpoint`, `attempt`, `signatureResult`, `sanitizedError`, `environment`, `requestId`. The frontend adapter normalizes `httpStatus` to `code`, `durationMs` to `duration`, and the other service fields to the UI's display shape. Never store full request bodies or secrets by default.
+| Frontend today | Real | Frontend must change |
+|---|---|---|
+| `GET /project` | `GET P` | project comes from the selected id |
+| `PATCH /project` | none | rename not built; alert email → recipients |
+| `GET /projects` · `GET /projects/:id` | `GET /v1/projects` · `GET P` | `workflow` (not `workflowId`); `environments[] = {id, kind}`; no `health`, `workflowLabel`, counters |
+| `POST /projects` | `POST /v1/projects` | body `{ name, workflow }` |
+| (none) | `DELETE P` | |
+| `POST /projects/:id/keys` `{environment}` | `POST E/keys` `{ label }` | env in path; `label` (not `name`); `secret` once |
+| `POST /projects/:id/keys/rotate` | `POST E/keys` then `DELETE E/keys/{keyId}` | ≤2 active keys per env; list = `GET E/keys` |
+| `PUT /projects/:id/workflow-configuration` | none | keep local or drop |
+| `POST /projects/:id/test-events` | none | customer app calls SDK `sendTestEvent()`; poll `GET E/setup` (`firstTestEventAt`) |
+| `POST /projects/:id/readiness-checks` | none (P1.11) | show setup status from `GET E/setup` only |
+| `GET/PATCH /projects/:id/settings`, `GET/PATCH /settings` | `GET/POST P/alert-recipients`, `DELETE P/alert-recipients/{recipientId}`, `POST P/alert-recipients/{recipientId}/resend`, `GET E/alert-rules`, `PUT E/alert-rules/{kind}`, `POST E/alerts/test` | email must be verified; toggles are per env per kind; recovery mail is automatic; no daily summary; `retentionDays` not exposed |
+| `POST /settings/api-key/rotate` | see key rotate | |
 
-## API checks
+### Overview, events, checks, incidents
 
-- `GET /checks` → `{ items: Check[] }`
-- `POST /checks` body `{ name, url, method, intervalSeconds, expectedStatus, expectedJsonAssertions }` → `Check`
-- `POST /checks/:id/run` → `CheckRun`
-- `PATCH /checks/:id` body `{ paused }` → `Check`
-- `DELETE /checks/:id` → `{ deleted: true }`
+| Frontend today | Real | Frontend must change |
+|---|---|---|
+| `GET /overview` | `GET E/overview` | 24h/7d counts, incidents, monitors, SDK drops, usage. **No time series** (`volume` chart has no data) |
+| `GET /events` · `/events/:id` | `GET E/deliveries` · `GET E/deliveries/{deliveryId}` | see field map |
+| `POST /events/:id/replay` | none (no replay) | remove button |
+| `GET /events/export.csv` | none | remove |
+| `GET/POST /checks` | `GET/POST E/monitors` | GET only (no `method`); `intervalSeconds` ≥ 60; `expectedStatus` = array, e.g. `[200]`, returned as `[{from,to}]` |
+| (none) | `GET P/monitors/{monitorId}` | |
+| `PATCH /checks/:id` `{paused}` | `PATCH P/monitors/{monitorId}` `{ enabled }` | inverted flag |
+| `DELETE /checks/:id` | `DELETE P/monitors/{monitorId}` | 204, no body |
+| `POST /checks/:id/run` | `POST P/monitors/{monitorId}/run` | 202, **no result in reply**: poll `GET P/monitors/{monitorId}/checks` |
+| `GET /incidents` | `GET E/incidents` (`status`, `kind`) | per env; no severity filter; status `open` · `acknowledged` · `resolved` |
+| `GET /incidents/:id` | `GET P/incidents/{incidentId}` | adds `guide`, `links`; prompt: `GET P/incidents/{incidentId}/fix-prompt?builder=` |
+| `PATCH /incidents/:id` `{status:"Resolved"}` | `POST P/incidents/{incidentId}/resolve` (also `…/acknowledge`) | |
+| `GET /integrations`, connect, disconnect | none (we hold no customer credentials) | page = SDK setup instructions |
 
-The frontend check form sends `intervalSeconds` and `expectedStatus`; the adapter converts its display interval to seconds. The UI normalizes check responses to `latency`, `uptime`, `interval`, `expected` and `last`.
+### Field map
 
-Check runner security requirements: allow only supported public HTTP(S) targets; resolve and validate all DNS answers; block loopback, private, link-local, reserved and cloud metadata ranges; revalidate at connection time to mitigate DNS rebinding; restrict redirects; impose connection/read timeouts and response-size limits; use outbound network controls. Never allow arbitrary internal network access.
+| UI field | Real field |
+|---|---|
+| event `id` · `type` · `status` | `deliveryId` · `eventType` · `outcome` (`processed` \| `failed` \| `skipped_duplicate` \| null = in progress) + `flags` |
+| event `code` · `duration` · `signature` | `httpStatusReturned` · `durationMs` · `signature` (`valid` \| `invalid` \| `not_checked`) |
+| event `detail` | detail only: `errorMessage`, `rejectReason`; list has `errorCode`, `errorClass` |
+| event `endpoint`, `attempt`, `requestId` | none. Repeat runs of one event = `relatedDeliveries` |
+| check `status` · `latency` · `last` | `state` (`unknown` \| `up` \| `down`) · `lastMs` · `lastCheckedAt` |
+| check `uptime`, `region` | none: remove, do not compute from partial data |
+| incident title · `events` · `started` | `fix.title` · `occurrenceCount` · `firstSeenAt` |
+| incident `description` · `impact`, `source`, `route` | `guide.observed` (detail) · none |
 
-## Incidents
+All stored strings (names, URLs, errors, event types) are untrusted: render as text.
 
-- `GET /incidents?status=&severity=` → `{ items: Incident[] }`
-- `GET /incidents/:id` → `IncidentDetail`
-- `PATCH /incidents/:id` body `{ status: "Resolved" }` → `Incident`
+## Telemetry ingestion (SDK, API key only)
 
-## Integrations and settings
+`POST /v1/ping` and `POST /v1/ingest` (batch of records). Use the SDK (`packages/sdk`). The old `POST /v1/webhook-events` does not exist; the snippet in `src/pages/Integrations.jsx` shows it and must be replaced.
 
-- `GET /integrations` → `{ items: Integration[] }`
-- `POST /integrations/:provider/connect` → provider connection state
-- `DELETE /integrations/:provider/connect` → provider disconnected state
-- `GET /settings` → project settings with masked secrets
-- `PATCH /settings` → updated notification preferences and project metadata
-- `POST /settings/api-key/rotate` → one-time new credential response
+## Open backend gaps (P1.9)
 
-## Suggested telemetry ingestion (SDK boundary)
-
-`POST /v1/webhook-events`
-
-```json
-{
-  "eventId": "evt_provider_123",
-  "provider": "stripe",
-  "eventType": "checkout.session.completed",
-  "signatureValid": true,
-  "outcome": "processed",
-  "durationMs": 182,
-  "environment": "production",
-  "sanitizedError": null
-}
-```
-
-Signature validity is reported by the customer application after it verifies the provider signature. The SDK should send telemetry asynchronously/non-blockingly so telemetry failures never interfere with the customer's webhook response. Authenticate ingestion separately from internal scheduled API checks.
-
-
-## Projects, environments, onboarding and settings
-
-- `GET /projects` → `{ items: Project[] }`
-- `POST /projects` body `{ name, workflowId }` → `Project` with canonical `id` and exactly two environments (`test`, `live`) created atomically.
-- `GET /projects/:projectId` → `Project`
-- `GET /projects/:projectId/settings` → `{ alertEmail, notifications, retentionDays }`; never return credential secrets.
-- `PATCH /projects/:projectId/settings` body `{ alertEmail, notifications }` → updated settings.
-- `PUT /projects/:projectId/workflow-configuration` body `{ workflowId, environment, ...nonSecretConfiguration }` → persisted configuration metadata. Reject secret values and validate all declared URLs server-side.
-- `POST /projects/:projectId/keys` body `{ environment }` → `{ id, name, secret, createdAt }`. `secret` is returned once only; persist only a cryptographic hash server-side.
-- `POST /projects/:projectId/keys/rotate` body `{ environment }` → same one-time response shape.
-- `POST /projects/:projectId/test-events` body `{ environment }` → `{ accepted, eventId, receivedAt, environment }`; only confirm receipt after durable ingestion.
-- `POST /projects/:projectId/readiness-checks` body `{ environment }` → `{ checks: [{ id, label, status: "pass" | "fail" | "unknown", evidence }] }`.
-
-All project routes require an authenticated session and project-level tenant authorization. The API must derive the tenant/user identity from the session, not request bodies. Test and Live data and credentials must remain isolated.
+Project rename · own audit-log read (needs a migration).

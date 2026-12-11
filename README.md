@@ -23,9 +23,9 @@ Open the local Vite URL printed in your terminal. Build with `npm run build`.
 
 ## Frontend-only behaviour
 
-The prototype uses explicitly labelled preview fixtures from `src/lib/data.js` while `VITE_USE_MOCK_DATA=true`. Preview project records, non-secret workflow configuration and notification preferences persist in browser local storage. No credentials, provider secrets, webhook payloads or API keys are stored there. Set `VITE_USE_MOCK_DATA=false` only after deploying the API routes documented in `API_CONTRACT.md`.
+The prototype uses explicitly labelled preview fixtures from `src/lib/data.js` while `VITE_USE_MOCK_DATA=true`. Preview project records, non-secret workflow configuration and notification preferences persist in browser local storage. No credentials, provider secrets, webhook payloads or API keys are stored there. Set `VITE_USE_MOCK_DATA=false` only after the frontend adapters are wired to the real API (see `API_CONTRACT.md`).
 
-`src/lib/apiClient.js` is the shared HTTP boundary and `src/lib/dataSource.js` is the monitoring-data repository boundary. It exposes stable methods for project, events, checks, incidents and integrations. The current adapter returns fixtures by default. Set `VITE_USE_MOCK_DATA=false` and `VITE_API_BASE_URL=/api` when replacing it with a backend implementation. The corresponding backend routes and payload shapes are described in `API_CONTRACT.md`.
+`src/lib/apiClient.js` is the shared HTTP boundary and `src/lib/dataSource.js` is the monitoring-data repository boundary. It exposes stable methods for project, events, checks, incidents and integrations. The current adapter returns fixtures by default. Set `VITE_USE_MOCK_DATA=false` and `VITE_API_BASE_URL=/api` when wiring it to the backend. `API_CONTRACT.md` maps these methods to the real routes; payload shapes are in `docs/openapi.json`.
 
 ## Design notes
 
@@ -106,7 +106,7 @@ The current adapter is intentionally preview-only and does not contact a backend
 - `src/lib/settingsAdapter.js` scopes notification settings to the selected project. Preview defaults contain no personal email or credential. The API adapter never retrieves existing key secrets; a newly rotated key is returned once and held only in component memory.
 - `src/lib/onboardingAdapter.js` persists only non-secret workflow metadata in preview mode. Real key creation, test-event delivery and readiness checks call explicit API endpoints and never report preview success as a real connection.
 - Dashboard and event KPI values are read through `dataSource`; preview fixtures are not rendered as initial values when mock mode is disabled.
-- `.env.example` documents the preview/API switch. `API_CONTRACT.md` lists the expected project, settings and onboarding endpoints.
+- `.env.example` documents the preview/API switch. `API_CONTRACT.md` lists what the frontend must change to use the real API.
 
 ### Remaining backend responsibilities
 

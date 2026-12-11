@@ -1,7 +1,7 @@
 # Dashboard API (P1.9a: read side + incident actions)
 
 Scope of this slice: the data the dashboard lists and detail-views, plus acknowledge/resolve. **No migration, no new dependency.**
-Not in this slice (P1.9b): OpenAPI emission + generated client, `API_CONTRACT.md` reconcile, frontend wiring, monitor run-now (since built),
+Not in this slice (P1.9b): OpenAPI emission + generated client, `API_CONTRACT.md` reconcile, frontend wiring, monitor run-now (contract reconcile + run-now since built),
 audit-log read (needs a SELECT grant: migration).
 
 Auth for every route below: Supabase JWT + project ownership (`authz: 'dashboard:project'`, choke point in `authz.ts`). The repo
@@ -24,7 +24,7 @@ All routes share the existing per-IP + per-user rate limit (acknowledge/resolve 
 
 Resource naming: the list/detail resource is **deliveries** (one row per handler run, incl. rejected ones), not "events": an invalid
 -signature delivery carries an untrusted event id and must not look like a verified event (I5). The id in the URL is the SDK
-`deliveryId` (unique per environment). The old `API_CONTRACT.md` "events" map onto this in P1.9b.
+`deliveryId` (unique per environment). The frontend's "events" map onto this: API_CONTRACT.md.
 
 ## Contract
 Zod → docs/openapi.json → src/lib/api-types.d.ts (`pnpm openapi`). Both generated. Covers every route (all route files), not only the ones below; `/healthz` + `/readyz` excluded.

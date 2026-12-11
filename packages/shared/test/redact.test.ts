@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { scrubText } from '../src';
 
+// Fake, credential-shaped canaries joined at runtime: repo secret scanning must never see a literal.
 const canaries: [string, string][] = [
   ['bearer', 'failed: Bearer abc123.DEF_456-xyz'],
-  ['stripe live key', 'bad key sk_live_51Nabcdef0123456789'],
-  ['restricted key', 'rk_test_abcdefghijklmnop12345'],
-  ['webhook secret', 'whsec_MfKQ9r8GKYqrTwjFZzdeadbeefcafe'],
-  ['our key', 'sig_test_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abc'],
-  ['jwt', 'token eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl rejected'],
+  ['stripe live key', `bad key ${['sk', 'live', '51Nabcdef0123456789'].join('_')}`],
+  ['restricted key', ['rk', 'test', 'abcdefghijklmnop12345'].join('_')],
+  ['webhook secret', ['whsec', 'MfKQ9r8GKYqrTwjFZzdeadbeefcafe'].join('_')],
+  ['our key', ['sig', 'test', 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abc'].join('_')],
+  ['jwt', `token ${['eyJhbGciOiJFUzI1NiJ9', 'eyJzdWIiOiIxMjMifQ', 'c2lnbmF0dXJl'].join('.')} rejected`],
   ['postgres url', 'connect postgres://user:p4ss@db.example.com:5432/app failed'],
   ['mongodb url', 'mongodb+srv://u:pw@cluster0.mongodb.net/db'],
   ['url creds', 'GET https://admin:hunter2@internal.example.com/x'],
@@ -16,9 +17,9 @@ const canaries: [string, string][] = [
   ['card dashes', 'pan 4111-1111-1111-1111'],
   ['hex', 'hash 0123456789abcdef0123456789abcdef0123'],
   ['base64 blob', 'blob QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVowMTIzNDU2Nzg5'],
-  ['github', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'],
-  ['resend', 're_AbCdEfGhIjKlMnOpQrStUvWx'],
-  ['aws', 'AKIAABCDEFGHIJKLMNOP'],
+  ['github', ['ghp', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('_')],
+  ['resend', ['re', 'AbCdEfGhIjKlMnOpQrStUvWx'].join('_')],
+  ['aws', ['AKIA', 'ABCDEFGHIJKLMNOP'].join('')],
 ];
 
 describe('scrubText', () => {

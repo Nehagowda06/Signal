@@ -1,0 +1,28 @@
+{
+  "id": "evt_1TestEvent000000000008",
+  "object": "event",
+  "api_version": "2026-01-28.clover",
+  "created": 1765000008,
+  "data": {
+    "object": {
+      "id": "ch_3TestCharge0000000001",
+      "object": "charge",
+      "amount_refunded": 987654321,
+      "billing_details": {
+        "email": "canary.customer@example.com",
+        "name": "Canary Customer"
+      },
+      "refunded": true,
+      "metadata": {
+        "internal_note": "CANARY-METADATA"
+      }
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {
+    "id": null,
+    "idempotency_key": null
+  },
+  "type": "charge.refunded"
+}

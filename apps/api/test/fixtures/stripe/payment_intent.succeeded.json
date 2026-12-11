@@ -1,0 +1,26 @@
+{
+  "id": "evt_1TestEvent000000000007",
+  "object": "event",
+  "api_version": "2026-01-28.clover",
+  "created": 1765000007,
+  "data": {
+    "object": {
+      "id": "pi_3TestIntent0000000001",
+      "object": "payment_intent",
+      "amount": 987654321,
+      "client_secret": "canary-canary-canary-canary",
+      "receipt_email": "canary.customer@example.com",
+      "status": "succeeded",
+      "metadata": {
+        "internal_note": "CANARY-METADATA"
+      }
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {
+    "id": null,
+    "idempotency_key": null
+  },
+  "type": "payment_intent.succeeded"
+}

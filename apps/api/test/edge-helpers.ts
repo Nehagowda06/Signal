@@ -1,17 +1,11 @@
 // Shared setup for the example Edge Function proofs (P2.1): a workspace copy of the example, the SDK built and packed
 // from this checkout, a stand-in npm registry (the package is not published) and the real ingest API with one project.
 import { execSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { createTestDatabase, type TestDatabase } from '@signal/db/testing';
-import { createLogger, parseConfig } from '@signal/shared';
-import { FakeClock } from '@signal/shared/testing';
-import { buildApp, type App } from '../src/app';
-import { createTokenVerifier } from '../src/auth/verifier';
-import { AUDIENCE, ISSUER, makeKeys, sign } from './jwt-helpers';
+import { createTestIngest } from './test-ingest';
 
 const root = resolve(import.meta.dirname, '../../..');
 
@@ -64,33 +58,19 @@ export async function setupEdgeProof(): Promise<EdgeProof> {
 
   const registry = await startRegistry(sdk, work);
 
-  const db: TestDatabase = await createTestDatabase();
-  const clock = new FakeClock(new Date().toISOString());
-  const keys = await makeKeys();
-  const app: App = buildApp({
-    config: parseConfig({ APP_ENV: 'test', DATABASE_URL: 'postgres://localhost/x', SUPABASE_URL: 'http://localhost:54321' }),
-    pool: db.poolAs('api'),
-    logger: createLogger({ level: 'silent', name: 'test' }),
-    verifyToken: createTokenVerifier({ issuer: ISSUER, audience: AUDIENCE, clockSkewSeconds: 300, clock, keys: keys.resolver }),
-  });
-  const headers = { authorization: `Bearer ${await sign(clock, { key: keys.privateKey, claims: { sub: randomUUID(), email: 'edge@example.com' } })}` };
-  const p = await app.inject({ method: 'POST', url: '/v1/projects', headers, payload: { name: 'edge', workflow: 'supabase' } });
-  const projectId = p.json<{ id: string }>().id;
-  const k = await app.inject({ method: 'POST', url: `/v1/projects/${projectId}/environments/test/keys`, headers, payload: { label: 'edge' } });
-  const apiUrl = await app.listen({ host: '127.0.0.1', port: 0 });
+  const ingest = await createTestIngest();
 
   return {
-    project, fnDir, apiUrl,
-    apiPort: Number(new URL(apiUrl).port),
+    project, fnDir, apiUrl: ingest.apiUrl,
+    apiPort: Number(new URL(ingest.apiUrl).port),
     registryPort: registry.port,
-    key: k.json<{ secret: string }>().secret,
+    key: ingest.key,
     tarballHits: registry.hits,
-    deliveries: async () => (await db.admin.query<DeliveryRow & Record<string, unknown>>(
-      'SELECT provider, outcome, signature, sdk_runtime, steps FROM deliveries WHERE project_id = $1 ORDER BY first_received_at', [projectId])).rows,
+    deliveries: async () => ingest.q<DeliveryRow & Record<string, unknown>>(
+      'SELECT provider, outcome, signature, sdk_runtime, steps FROM deliveries WHERE project_id = $1 ORDER BY first_received_at', [ingest.projectId]),
     close: async () => {
       registry.server.close();
-      await app.close();
-      await db.drop();
+      await ingest.close();
       rmSync(work, { recursive: true, force: true, maxRetries: 5 });
     },
   };

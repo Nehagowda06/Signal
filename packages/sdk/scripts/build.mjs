@@ -26,4 +26,6 @@ for (const v of variants) {
     },
   });
 }
-execFileSync('pnpm', ['exec', 'tsc', '-p', 'tsconfig.build.json'], { cwd: root, stdio: 'inherit' });
+// shell: true — pnpm is a .cmd shim on Windows, which execFileSync cannot exec directly (EINVAL).
+// Static command (no untrusted input), given as one string so args aren't left unescaped under the shell.
+execFileSync('pnpm exec tsc -p tsconfig.build.json', { cwd: root, stdio: 'inherit', shell: true });

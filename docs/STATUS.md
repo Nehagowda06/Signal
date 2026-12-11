@@ -34,7 +34,7 @@ Deferred: P1.0 `migrator` role → deployment · P1.8 `SIG_MODE_MISMATCH` → Ph
 ## Phase 02 (workflow A: Supabase + Stripe / Resend)
 | Milestone | Status |
 |---|---|
-| P2.1 Runtime proof | partial (from P1.4: `EdgeRuntime.waitUntil` detected, Deno in CI, single-file bundle 8.5 KB gzip). Missing: example Edge function, `npm:` import path, real Supabase Edge runtime, cold-start cost, local smoke doc |
+| P2.1 Runtime proof | partial: only the CI `edge` job has not run yet. Done locally: both import paths under Deno and in the real Edge runtime, cold start measured (examples/supabase-stripe/README.md). Limits: `npm:` package unpublished; hosted Supabase not tried |
 | P2.2 Stripe adapter · P2.3 result helper · P2.4 expected steps · P2.5 wrapper + env check · P2.6 diagnosis · P2.7 Resend · P2.8 quickstarts · P2.9 readiness | not |
 
 Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested against a local stand-in registry (publishing not decided).
@@ -52,6 +52,9 @@ Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `176536
 - One unexplained one-off SDK test-file failure earlier today (probably build-hook timeout, not confirmed); not reproduced in later runs.
 - Browser-checked against a throwaway DB: sign-in, projects, overview, events, incidents, monitors list, settings, integrations, new project, setup 1–4, account delete, sign-out. Not clicked: monitor create/edit/delete, quota + undelivered banners (unit-tested).
 - Not exercised: real DNS/TLS to the internet, egress firewall, real Supabase admin delete, real mail.
+
+## Tests, Phase 02 (2026-12-11, local, with Deno)
+- 1220 pass, 7 skipped, 0 fail (adds the two edge example tests and the Deno runtime check). `pnpm smoke:edge`: 3 pass. Lint, typecheck, build clean.
 
 ## Needs the user
 1. Apply the five migrations to Supabase.

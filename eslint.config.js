@@ -2,7 +2,12 @@ import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
-// Frontend (src/, FROZEN) is not linted here. Backend = apps/** + packages/**.
+// Frontend (src/): correctness rules only (undefined or unused names, raw sinks). A build alone does not catch a
+// missing import: the page crashes in the browser instead.
+const BROWSER_GLOBALS = [
+  'window', 'document', 'navigator', 'console', 'fetch', 'Response', 'URL', 'URLSearchParams', 'AbortController', 'AbortSignal',
+  'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'sessionStorage', 'performance', 'ResizeObserver', 'IntersectionObserver',
+];
 const EGRESS_MODULES = [
   'http', 'https', 'http2', 'net', 'tls', 'dgram',
   'node:http', 'node:https', 'node:http2', 'node:net', 'node:tls', 'node:dgram',
@@ -10,8 +15,20 @@ const EGRESS_MODULES = [
 ];
 
 export default defineConfig(
-  { ignores: ['src/**', 'public/**', '**/dist/**', '**/node_modules/**', '**/coverage/**', 'vite.config.js'] },
+  { ignores: ['src/lib/api-types.d.ts', 'public/**', '**/dist/**', '**/node_modules/**', '**/coverage/**', 'vite.config.js'] },
   js.configs.recommended,
+  {
+    files: ['src/**/*.{js,jsx}', 'web-test/**/*.{js,jsx}'],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } }, globals: Object.fromEntries(BROWSER_GLOBALS.map((name) => [name, 'readonly'])) },
+    rules: { eqeqeq: ['error', 'always'], 'no-eval': 'error', 'no-implied-eval': 'error', 'no-new-func': 'error',
+      'no-unused-vars': ['error', { varsIgnorePattern: '^React$' }],
+    },
+  },
+  {
+    // Frozen marketing page: carries unused icon imports; harmless, left untouched.
+    files: ['src/pages/Home.jsx'],
+    rules: { 'no-unused-vars': 'off' },
+  },
   {
     files: ['**/*.ts'],
     extends: [tseslint.configs.strictTypeChecked],

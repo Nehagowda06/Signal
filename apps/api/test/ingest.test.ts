@@ -322,7 +322,7 @@ describe('schema fuzz (seeded: a failure names its seed)', () => {
       const names = Object.keys(out);
       const name = names[r(names.length)] ?? 'kind';
       const how = r(4);
-      if (how === 0) delete out[name];
+      if (how === 0) Reflect.deleteProperty(out, name);
       else if (how === 1) out[`extra_${r(5)}`] = junk(r);
       else if (typeof out[name] === 'object' && out[name] !== null && how === 2) out[name] = mutate(r, out[name] as Record<string, unknown>);
       else out[name] = junk(r);

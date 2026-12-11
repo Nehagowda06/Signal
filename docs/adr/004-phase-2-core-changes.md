@@ -1,4 +1,4 @@
-# ADR 004 — Phase 02 core changes (2026-12-11) — Status: PROPOSED (needs user OK)
+# ADR 004 — Phase 02 core changes (2026-12-11) — Status: ACCEPTED (user 2026-12-11)
 Phase 02 doc: "Core change needed → STOP". All expand-only (nothing dropped or retyped), one migration per milestone, each with tenant keys + RLS.
 | Change | For | Detail |
 |---|---|---|

@@ -103,6 +103,8 @@ const runtimeSchema = z.object({
   METRICS_TOKEN: secret,
   READY_MAX_JOB_LAG_MS: int(1000, 86_400_000, 300_000),
   HEARTBEAT_STALE_MS: int(5000, 3_600_000, 60_000),
+  // Readiness (P1.11): how far back "recent" reaches.
+  READINESS_WINDOW_HOURS: int(1, 720, 168),
 }).superRefine(refuseTestFlagsInProd).superRefine((v, ctx) => {
   if (v.MONITOR_DEFAULT_TIMEOUT_MS > v.MONITOR_MAX_TIMEOUT_MS) ctx.addIssue({ code: 'custom', path: ['MONITOR_DEFAULT_TIMEOUT_MS'], message: 'above max' });
   if (v.APP_ENV !== 'development' && v.APP_ENV !== 'test' && !v.SUPABASE_URL.startsWith('https://')) {
@@ -182,6 +184,8 @@ const workerSchema = z.object({
   SUPABASE_URL: urlBase.optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).max(500).optional(),
   AUTH_ADMIN_TIMEOUT_MS: int(500, 60_000, 10_000),
+  READINESS_WINDOW_HOURS: int(1, 720, 168),
+  READINESS_DEBOUNCE_MS: int(0, 3_600_000, 30_000),
 }).superRefine(refuseTestFlagsInProd).superRefine((v, ctx) => {
   const admin = [v.SUPABASE_URL, v.SUPABASE_SERVICE_ROLE_KEY].filter((x) => x !== undefined).length;
   if (admin === 1 || (admin === 0 && v.APP_ENV === 'production')) {
@@ -297,6 +301,7 @@ export interface Config {
   metricsToken: string | null;
   readyMaxJobLagMs: number;
   heartbeatStaleMs: number;
+  readinessWindowMs: number;
 }
 
 export interface MaintenanceSettings {
@@ -335,6 +340,7 @@ export interface WorkerConfig {
   mail: MailSettings | null;
   maintenance: MaintenanceSettings;
   heartbeatIntervalMs: number;
+  readiness: { windowMs: number; debounceMs: number };
   /** Auth-provider admin access for account deletion; null = not configured (dev/test only). */
   authAdmin: { url: string; serviceRoleKey: string; timeoutMs: number } | null;
 }
@@ -434,6 +440,7 @@ export function parseConfig(env: Env): Config {
     monitorsPerProject: v.MONITORS_PER_PROJECT, monitorMinIntervalS: v.MONITOR_MIN_INTERVAL_S, monitorDefaultTimeoutMs: v.MONITOR_DEFAULT_TIMEOUT_MS,
     monitorMaxTimeoutMs: v.MONITOR_MAX_TIMEOUT_MS, monitorAllowedPorts: v.MONITOR_ALLOWED_PORTS, rateLimitMonitorPerMinute: v.RATE_LIMIT_MONITOR_PER_MINUTE,
     metricsToken: v.METRICS_TOKEN ?? null, readyMaxJobLagMs: v.READY_MAX_JOB_LAG_MS, heartbeatStaleMs: v.HEARTBEAT_STALE_MS,
+    readinessWindowMs: v.READINESS_WINDOW_HOURS * 3_600_000,
   };
 }
 
@@ -462,6 +469,7 @@ export function parseWorkerConfig(env: Env): WorkerConfig {
       maxBatches: v.RETENTION_MAX_BATCHES, pauseMs: v.RETENTION_PAUSE_MS, staleOutboxMs: v.STALE_OUTBOX_MS,
     },
     heartbeatIntervalMs: v.HEARTBEAT_INTERVAL_MS,
+    readiness: { windowMs: v.READINESS_WINDOW_HOURS * 3_600_000, debounceMs: v.READINESS_DEBOUNCE_MS },
     authAdmin: v.SUPABASE_URL === undefined || v.SUPABASE_SERVICE_ROLE_KEY === undefined
       ? null
       : { url: v.SUPABASE_URL, serviceRoleKey: v.SUPABASE_SERVICE_ROLE_KEY, timeoutMs: v.AUTH_ADMIN_TIMEOUT_MS },

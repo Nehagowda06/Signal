@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BUILDERS, BUILDER_LABEL, CHECK_ERROR_CODES, CHECK_CLASSES, FAILED_PATTERNS, FIX_CATALOG_VERSION, FIX_CODES, HINTS, INCIDENT_KINDS, PROMPT_LIMITS, rejectReasonFor,
   buildFixPrompt, classifyFailure, classifyIncident, classifyMonitorCheck, fixGuide, promptValue, scrubText,
-  type Builder, type EvidenceValue, type FixCode, type FixGuide, type IncidentKind,
+  type Builder, type EvidenceValue, type FixCode, type FixGuide, type IncidentKind, READINESS_CHECKS,
 } from '../src';
 
 const fence = (n = 'a'): string => n.repeat(24);
@@ -15,7 +15,7 @@ describe('taxonomy', () => {
   it('codes are in the known families and unique; every code has a complete catalog entry', () => {
     expect(new Set(FIX_CODES).size).toBe(FIX_CODES.length);
     for (const c of FIX_CODES) {
-      expect(c).toMatch(/^(SIG|PROC|DUP|ENV|NET|MON)_[A-Z_]+$/);
+      expect(c).toMatch(/^(SIG|PROC|DUP|ENV|NET|MON|CFG)_[A-Z_]+$/);
       const h = HINTS[c];
       expect(h.title.length).toBeGreaterThan(0);
       expect(h.observed.length).toBeGreaterThan(0);
@@ -154,6 +154,7 @@ describe('catalog hygiene', () => {
     for (const p of FAILED_PATTERNS) reached.add(p.code);
     reached.add(classifyIncident({ kind: 'failed', evidence: { failed_step: 'update_sub' } }).code); // step-failure input
     for (const r of [...CHECK_CLASSES, null]) for (const e of [...CHECK_ERROR_CODES, null]) reached.add(classifyMonitorCheck({ result: r, error: e }));
+    for (const c of READINESS_CHECKS) reached.add(c.code); // CFG_*: produced by the readiness checks (P1.11)
     expect([...FIX_CODES].filter((c) => !reached.has(c))).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@ import { beatCore, every, runMaintenance } from './maintenance';
 import { CircuitBreaker } from './alerts/breaker';
 import { mailHandler } from './alerts/send';
 import { createEmailSender } from './alerts/sender';
-import { alertHandler, detectHandler, monitorHandler } from './handlers';
+import { alertHandler, detectHandler, monitorHandler, readinessHandler } from './handlers';
 import { createRunner, type QueueSpec } from './runner';
 import { sweepIncomplete } from './sweeper';
 
@@ -26,7 +26,8 @@ const pool = createPool({
 const detectCtx = () => ({ now: systemClock.now(), ...config.detect });
 
 const queues: Record<string, QueueSpec> = {
-  detect: { handler: detectHandler(pool, detectCtx), concurrency: config.detectConcurrency },
+  detect: { handler: detectHandler(pool, detectCtx, config.readiness.debounceMs), concurrency: config.detectConcurrency },
+  readiness: { handler: readinessHandler(pool, { clock: systemClock, windowMs: config.readiness.windowMs }), concurrency: 1 },
   alert: { handler: alertHandler(pool, { clock: systemClock, settings: config.alerts, logger }), concurrency: config.alertConcurrency },
   monitor: { handler: monitorHandler(pool, { clock: systemClock, logger }), concurrency: config.monitorConcurrency },
 };
@@ -61,7 +62,7 @@ let sweeping = false;
 const sweepTimer = setInterval(() => {
   if (sweeping) return; // never overlap sweeps
   sweeping = true;
-  sweepIncomplete(pool, { ctx: detectCtx(), batch: config.sweepBatch, maxBatches: config.sweepMaxBatches, maxAgeMs: config.sweepMaxAgeMs, logger })
+  sweepIncomplete(pool, { ctx: detectCtx(), batch: config.sweepBatch, maxBatches: config.sweepMaxBatches, maxAgeMs: config.sweepMaxAgeMs, logger, readinessDelayMs: config.readiness.debounceMs })
     .then((r) => { if (r.scanned > 0) logger.info(r, 'sweep'); })
     .catch((err: unknown) => { logger.error({ err }, 'sweep failed'); })
     .finally(() => { sweeping = false; });

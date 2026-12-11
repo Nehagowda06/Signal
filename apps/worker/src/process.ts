@@ -1,5 +1,5 @@
 import {
-  autoResolve, loadDeliveryFacts, lockDelivery, lockEvent, peekEventKey, recordFindings, withWorkerTx,
+  autoResolve, enqueueReadiness, loadDeliveryFacts, lockDelivery, lockEvent, peekEventKey, recordFindings, withWorkerTx,
   type Pool, type RecordResult,
 } from '@signal/db';
 import { AUTO_RESOLVE_KINDS } from '@signal/shared';
@@ -20,7 +20,7 @@ export interface ProcessResult {
  */
 export async function processDelivery(
   pool: Pool,
-  o: { projectId: string; environmentId: string; deliveryId: string; ctx: DetectContext },
+  o: { projectId: string; environmentId: string; deliveryId: string; ctx: DetectContext; readinessDelayMs?: number },
 ): Promise<ProcessResult> {
   return withWorkerTx(pool, o.projectId, async (tx) => {
     await lockDelivery(tx, o.environmentId, o.deliveryId);
@@ -40,6 +40,9 @@ export async function processDelivery(
       { provider: facts.provider, eventId: facts.eventId, deliveryId: facts.deliveryId, extraIncidentIds: record.incidentIds },
       o.ctx.now,
     );
+    if (o.readinessDelayMs !== undefined) {
+      await enqueueReadiness(tx, { projectId: o.projectId, environmentId: o.environmentId, now: o.ctx.now, delayMs: o.readinessDelayMs });
+    }
     return { status: 'processed', record, resolved, skippedRecovered: all.length - findings.length };
   });
 }

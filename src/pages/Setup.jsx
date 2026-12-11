@@ -18,6 +18,7 @@ const steps = [
   { id: 'connect', label: 'Connect stack', hint: 'Tell us what built your app' },
   { id: 'install', label: 'Install monitoring', hint: 'SDK file, key and snippet' },
   { id: 'verify', label: 'Verify connection', hint: 'Confirm data reaches Signal' },
+  { id: 'readiness', label: 'Readiness', hint: 'What your data shows so far' },
 ];
 const POLL_MS = 3000;
 const MAX_POLLS = 40;
@@ -30,6 +31,32 @@ const NOTES = {
 
 function Status({ done, title, detail }) {
   return <div className="setup-check-row"><span className={`setup-check-status ${done ? 'pass' : 'unknown'}`}>{done ? <CheckCircle2 size={15}/> : <Circle size={15}/>}</span><span><b>{title}</b><small>{detail}</small></span><em className={done ? 'pass' : 'unknown'}>{done ? 'DONE' : 'WAITING'}</em></div>;
+}
+
+const TONE = { pass: 'pass', fail: 'unknown', unknown: 'unknown' };
+const WORD = { pass: 'PASS', fail: 'NEEDS WORK', unknown: 'UNKNOWN' };
+
+/** Recomputes on open. Unknown is shown as unknown, never as done. */
+function Readiness({ projectId, env }) {
+  const run = useLoad(() => api.runReadiness({ projectId, env }), [projectId, env]);
+  if (run.error) return <ErrorState error={run.error} onRetry={run.reload}/>;
+  if (!run.data) return <Loading what="readiness"/>;
+  const { summary, checks } = run.data;
+  return <>
+    <p>{summary.pass} passed, {summary.fail} need work, {summary.unknown} unknown. Unknown means there is not enough data to say.</p>
+    <div className="setup-check-list">{checks.map(check => <div className="setup-check-row" key={check.id}>
+      <span className={`setup-check-status ${TONE[check.status]}`}>{check.status === 'pass' ? <CheckCircle2 size={15}/> : <Circle size={15}/>}</span>
+      <span><b>{check.title}</b>
+        {check.observed && <small>{check.observed}</small>}
+        {check.evidence.length > 0 && <small>{check.evidence.map(item => `${item.label}: ${item.value}`).join(' · ')}</small>}
+        {check.causes.length > 0 && <small>Possible causes: {check.causes.join(' ')}</small>}
+        {check.steps.map(item => <small key={item}>Next: {item}</small>)}
+        <small>Cannot tell: {check.cannotKnow}</small>
+      </span>
+      <em className={TONE[check.status]}>{WORD[check.status]}</em>
+    </div>)}</div>
+    <button className="button button-secondary" onClick={run.reload}>Run checks again</button>
+  </>;
 }
 
 export default function Setup() {
@@ -121,7 +148,12 @@ function SetupFlow({ project }) {
           </div>}
           {!received && polls >= MAX_POLLS && <button className="button button-secondary" onClick={() => setPolls(0)}>Check again</button>}
           <div className="setup-troubleshoot"><b>Nothing arrived?</b><p>Check that the key belongs to this environment, SIGNAL_INGEST_URL is set, the app was redeployed, and the SDK runs on the server. Never paste the key into browser code.</p></div>
-          <div className="setup-panel-actions"><span>{received ? 'Connected.' : 'Setup stays pending until an event arrives.'}</span><button className="button button-blue" onClick={() => navigate('/app/overview')}>Open workspace <ArrowRight size={14}/></button></div>
+          <div className="setup-panel-actions"><span>{received ? 'Connected.' : 'Setup stays pending until an event arrives.'}</span><button className="button button-blue" onClick={() => setStep(3)}>See readiness <ArrowRight size={14}/></button></div>
+        </>}
+        {step === 3 && <>
+          <div className="setup-panel-heading"><span className="setup-step-kicker">STEP 04 / READINESS</span><h2>What your {environment} data shows.</h2><p>Checks use only what your app has reported to Signal. Test events are left out.</p></div>
+          <Readiness key={environment} projectId={project.id} env={environment}/>
+          <div className="setup-panel-actions"><span>Checks also refresh after new webhooks.</span><button className="button button-blue" onClick={() => navigate('/app/overview')}>Open workspace <ArrowRight size={14}/></button></div>
         </>}
         {toast && <div className="setup-notice" role="status">{toast}</div>}
       </main>

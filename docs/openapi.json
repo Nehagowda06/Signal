@@ -3414,6 +3414,196 @@
         }
       }
     },
+    "/v1/projects/{projectId}/environments/{env}/readiness": {
+      "get": {
+        "operationId": "getReadiness",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "env",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Last stored results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "runReadiness",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "env",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Results computed now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{projectId}/environments/{env}/deliveries": {
       "get": {
         "operationId": "listDeliveries",
@@ -6568,6 +6758,194 @@
         ],
         "additionalProperties": false
       },
+      "Readiness": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "fail": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "pass",
+              "fail",
+              "unknown"
+            ],
+            "additionalProperties": false
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "receiving_data",
+                    "signature_verified",
+                    "mode_consistent",
+                    "outbound_timeouts",
+                    "outcomes_reported",
+                    "no_incomplete"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown"
+                  ]
+                },
+                "checkedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "label",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "cannotKnow": {
+                  "type": "string"
+                },
+                "code": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "SIG_INVALID",
+                        "SIG_MISSING_HEADER",
+                        "SIG_BODY_NOT_RAW",
+                        "SIG_TIMESTAMP_TOLERANCE",
+                        "SIG_UNVERIFIED",
+                        "PROC_UNHANDLED",
+                        "PROC_STEP_FAILED",
+                        "PROC_INCOMPLETE",
+                        "PROC_SLOW",
+                        "DUP_DOUBLE_PROCESSED",
+                        "ENV_MODE_MISMATCH",
+                        "NET_NO_TIMEOUT",
+                        "NET_TIMEOUT",
+                        "NET_HTTP_ERROR",
+                        "NET_SLOW",
+                        "MON_DOWN_STATUS",
+                        "MON_SLOW",
+                        "MON_ASSERT_FAIL",
+                        "MON_DNS",
+                        "MON_TLS",
+                        "MON_UNREACHABLE",
+                        "MON_RESPONSE",
+                        "MON_BLOCKED",
+                        "MON_INTERNAL",
+                        "MON_FAILED",
+                        "CFG_NOT_RECEIVING",
+                        "CFG_SIGNATURE_UNVERIFIED",
+                        "CFG_MODE_MIXED",
+                        "CFG_NO_TIMEOUT",
+                        "CFG_OUTCOME_MISSING",
+                        "CFG_INCOMPLETE"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "observed": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "causes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "severity",
+                "status",
+                "checkedAt",
+                "evidence",
+                "cannotKnow",
+                "code",
+                "observed",
+                "causes",
+                "steps"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "summary",
+          "checks"
+        ],
+        "additionalProperties": false,
+        "description": "`unknown` is not `pass`. `observed` is evidence; `causes` are hypotheses."
+      },
       "Delivery": {
         "type": "object",
         "properties": {
@@ -7276,7 +7654,13 @@
                   "MON_RESPONSE",
                   "MON_BLOCKED",
                   "MON_INTERNAL",
-                  "MON_FAILED"
+                  "MON_FAILED",
+                  "CFG_NOT_RECEIVING",
+                  "CFG_SIGNATURE_UNVERIFIED",
+                  "CFG_MODE_MIXED",
+                  "CFG_NO_TIMEOUT",
+                  "CFG_OUTCOME_MISSING",
+                  "CFG_INCOMPLETE"
                 ]
               },
               "title": {
@@ -7475,7 +7859,13 @@
                   "MON_RESPONSE",
                   "MON_BLOCKED",
                   "MON_INTERNAL",
-                  "MON_FAILED"
+                  "MON_FAILED",
+                  "CFG_NOT_RECEIVING",
+                  "CFG_SIGNATURE_UNVERIFIED",
+                  "CFG_MODE_MIXED",
+                  "CFG_NO_TIMEOUT",
+                  "CFG_OUTCOME_MISSING",
+                  "CFG_INCOMPLETE"
                 ]
               },
               "title": {
@@ -7527,7 +7917,13 @@
                   "MON_RESPONSE",
                   "MON_BLOCKED",
                   "MON_INTERNAL",
-                  "MON_FAILED"
+                  "MON_FAILED",
+                  "CFG_NOT_RECEIVING",
+                  "CFG_SIGNATURE_UNVERIFIED",
+                  "CFG_MODE_MIXED",
+                  "CFG_NO_TIMEOUT",
+                  "CFG_OUTCOME_MISSING",
+                  "CFG_INCOMPLETE"
                 ]
               },
               "via": {

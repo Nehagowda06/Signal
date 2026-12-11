@@ -9,6 +9,8 @@ export interface SweepOptions {
   maxBatches: number;
   maxAgeMs: number;
   logger?: Logger;
+  /** Set → a flagged delivery also schedules a readiness refresh. */
+  readinessDelayMs?: number;
 }
 
 export interface SweepResult {
@@ -43,7 +45,10 @@ export async function sweepIncomplete(pool: Pool, o: SweepOptions): Promise<Swee
       for (const c of page) {
         res.scanned++;
         try {
-          const r = await processDelivery(pool, { projectId: c.projectId, environmentId: c.environmentId, deliveryId: c.deliveryId, ctx: o.ctx });
+          const r = await processDelivery(pool, {
+            projectId: c.projectId, environmentId: c.environmentId, deliveryId: c.deliveryId, ctx: o.ctx,
+            ...(o.readinessDelayMs === undefined ? {} : { readinessDelayMs: o.readinessDelayMs }),
+          });
           res.incidentsOpened += r.record?.opened ?? 0;
         } catch (err) {
           res.failed++;

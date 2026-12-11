@@ -29,6 +29,8 @@ export const createApi = (request) => ({
   sendTestAlert: ({ projectId, env }) => request('POST', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/alerts/test`),
   getOverview: ({ projectId, env }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/overview`),
   getSetupStatus: ({ projectId, env }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/setup`),
+  getReadiness: ({ projectId, env }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/readiness`),
+  runReadiness: ({ projectId, env }) => request('POST', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/readiness`),
   listDeliveries: ({ projectId, env, query }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/deliveries`, { query }),
   getDelivery: ({ projectId, env, deliveryId }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/deliveries/${encodeURIComponent(deliveryId)}`),
   listIncidents: ({ projectId, env, query }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/incidents`, { query }),

@@ -14,6 +14,7 @@ export * from './providers';
 export * from './detect';
 export * from './alerts';
 export * from './fix-catalog';
+export * from './readiness';
 export * from './fix-classify';
 export * from './fix-guide';
 export * from './sig-patterns';

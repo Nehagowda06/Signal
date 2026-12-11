@@ -29,3 +29,7 @@ Source of truth = [docs/openapi.json](docs/openapi.json) (generated from zod, `p
 - `DELETE /v1/me` → 202. Access ends at once (token and API keys stop working); data purge and removal of the sign-in record run in the core worker.
 - `/internal/metrics`, `/internal/health` (503 when a worker stopped): operator bearer `METRICS_TOKEN`, absent when unset. Not for the dashboard.
 - `/readyz`: database + migrations at head + oldest due job younger than `READY_MAX_JOB_LAG_MS`.
+
+## Readiness
+
+`GET E/readiness` = last stored results; `POST E/readiness` = recompute now. Each check is `pass`, `fail` or `unknown` (never read `unknown` as pass) and says what it cannot know. Test events are excluded.

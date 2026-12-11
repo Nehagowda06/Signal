@@ -2244,6 +2244,371 @@
         }
       }
     },
+    "/v1/projects/{projectId}/environments/{env}/step-rules": {
+      "get": {
+        "operationId": "listStepRules",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "env",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rules of one environment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StepRule"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "putStepRule",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Creates or replaces the rule of (provider, event type); the rule becomes user-owned. At least one step in `steps` or `anyOf`. To keep a rule off, send enabled=false. 409: the per-environment limit is reached.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "env",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "pattern": "^(stripe|resend|github|custom:[a-z0-9][a-z0-9_-]{0,39})$"
+                  },
+                  "eventType": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_:.-]{1,98}(?:\\.\\*)?$"
+                  },
+                  "steps": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_.:-]{1,64}$"
+                    }
+                  },
+                  "anyOf": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_.:-]{1,64}$"
+                    }
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "eventType"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{projectId}/step-rules/{ruleId}": {
+      "delete": {
+        "operationId": "deleteStepRule",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Removes the rule: the default returns (a starter step name seen again adds an auto rule). To keep a rule off, put it with enabled=false instead.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "ruleId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{projectId}/alert-recipients": {
       "get": {
         "operationId": "listAlertRecipients",
@@ -2997,7 +3362,8 @@
                 "outbound_timeout",
                 "outbound_http_error",
                 "outbound_slow",
-                "monitor_down"
+                "monitor_down",
+                "payment_not_applied"
               ]
             },
             "required": true
@@ -4010,7 +4376,8 @@
                 "outbound_timeout",
                 "outbound_http_error",
                 "outbound_slow",
-                "monitor_down"
+                "monitor_down",
+                "payment_not_applied"
               ]
             }
           }
@@ -6206,6 +6573,75 @@
         "additionalProperties": false,
         "description": "`actual` is untrusted text from the monitored URL: render as text."
       },
+      "StepRule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "env": {
+            "type": "string",
+            "enum": [
+              "test",
+              "live"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "anyOf": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "user"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "env",
+          "provider",
+          "eventType",
+          "steps",
+          "anyOf",
+          "enabled",
+          "source",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "description": "A processed delivery of this event type must report every step in `steps` as ok, and one of `anyOf` when it is not empty. `source` auto = switched on by a starter step name; user = set here. `eventType` is exact or a family `prefix.*`."
+      },
       "AlertRecipient": {
         "type": "object",
         "properties": {
@@ -6364,7 +6800,8 @@
               "outbound_timeout",
               "outbound_http_error",
               "outbound_slow",
-              "monitor_down"
+              "monitor_down",
+              "payment_not_applied"
             ]
           },
           "enabled": {
@@ -6882,6 +7319,7 @@
                         "PROC_STEP_FAILED",
                         "PROC_DB_ERROR",
                         "PROC_DB_ZERO_ROWS",
+                        "PROC_STEP_MISSING",
                         "PROC_INCOMPLETE",
                         "PROC_SLOW",
                         "DUP_DOUBLE_PROCESSED",
@@ -7443,7 +7881,8 @@
                     "outbound_timeout",
                     "outbound_http_error",
                     "outbound_slow",
-                    "monitor_down"
+                    "monitor_down",
+                    "payment_not_applied"
                   ]
                 },
                 "status": {
@@ -7532,7 +7971,8 @@
               "outbound_timeout",
               "outbound_http_error",
               "outbound_slow",
-              "monitor_down"
+              "monitor_down",
+              "payment_not_applied"
             ]
           },
           "subjectKey": {
@@ -7649,6 +8089,7 @@
                   "PROC_STEP_FAILED",
                   "PROC_DB_ERROR",
                   "PROC_DB_ZERO_ROWS",
+                  "PROC_STEP_MISSING",
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
                   "DUP_DOUBLE_PROCESSED",
@@ -7739,7 +8180,8 @@
               "outbound_timeout",
               "outbound_http_error",
               "outbound_slow",
-              "monitor_down"
+              "monitor_down",
+              "payment_not_applied"
             ]
           },
           "subjectKey": {
@@ -7856,6 +8298,7 @@
                   "PROC_STEP_FAILED",
                   "PROC_DB_ERROR",
                   "PROC_DB_ZERO_ROWS",
+                  "PROC_STEP_MISSING",
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
                   "DUP_DOUBLE_PROCESSED",
@@ -7916,6 +8359,7 @@
                   "PROC_STEP_FAILED",
                   "PROC_DB_ERROR",
                   "PROC_DB_ZERO_ROWS",
+                  "PROC_STEP_MISSING",
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
                   "DUP_DOUBLE_PROCESSED",

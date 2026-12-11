@@ -163,6 +163,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/environments/{env}/step-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStepRules"];
+        put?: never;
+        /** @description Creates or replaces the rule of (provider, event type); the rule becomes user-owned. At least one step in `steps` or `anyOf`. To keep a rule off, send enabled=false. 409: the per-environment limit is reached. */
+        post: operations["putStepRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/step-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Removes the rule: the default returns (a starter step name seen again adds an auto rule). To keep a rule off, put it with enabled=false instead. */
+        delete: operations["deleteStepRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/alert-recipients": {
         parameters: {
             query?: never;
@@ -644,6 +678,24 @@ export interface components {
             }[];
             transition: ("up" | "down") | null;
         };
+        /** @description A processed delivery of this event type must report every step in `steps` as ok, and one of `anyOf` when it is not empty. `source` auto = switched on by a starter step name; user = set here. `eventType` is exact or a family `prefix.*`. */
+        StepRule: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            env: "test" | "live";
+            provider: string;
+            eventType: string;
+            steps: string[];
+            anyOf: string[];
+            enabled: boolean;
+            /** @enum {string} */
+            source: "auto" | "user";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         AlertRecipient: {
             /** Format: uuid */
             id: string;
@@ -674,7 +726,7 @@ export interface components {
         };
         AlertRule: {
             /** @enum {string} */
-            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down";
+            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied";
             enabled: boolean;
             default: boolean;
             overridden: boolean;
@@ -763,7 +815,7 @@ export interface components {
                     value: string;
                 }[];
                 cannotKnow: string;
-                code: ("SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE") | null;
+                code: ("SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE") | null;
                 observed: string | null;
                 causes: string[];
                 steps: string[];
@@ -854,7 +906,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
-                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down";
+                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied";
                 /** @enum {string} */
                 status: "open" | "acknowledged" | "resolved";
                 /** @enum {string} */
@@ -867,7 +919,7 @@ export interface components {
             /** @enum {string} */
             env: "test" | "live";
             /** @enum {string} */
-            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down";
+            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied";
             subjectKey: string;
             /** @enum {string} */
             severity: "low" | "medium" | "high";
@@ -888,7 +940,7 @@ export interface components {
             previousIncidentId: string | null;
             fix: {
                 /** @enum {string} */
-                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE";
+                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE";
                 title: string;
                 generic: boolean;
             };
@@ -900,7 +952,7 @@ export interface components {
             /** @enum {string} */
             env: "test" | "live";
             /** @enum {string} */
-            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down";
+            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied";
             subjectKey: string;
             /** @enum {string} */
             severity: "low" | "medium" | "high";
@@ -921,14 +973,14 @@ export interface components {
             previousIncidentId: string | null;
             fix: {
                 /** @enum {string} */
-                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE";
+                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE";
                 title: string;
                 generic: boolean;
             };
             guide: {
                 catalogVersion: number;
                 /** @enum {string} */
-                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE";
+                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE";
                 /** @enum {string} */
                 via: "pattern" | "kind";
                 generic: boolean;
@@ -2429,6 +2481,247 @@ export interface operations {
             };
         };
     };
+    listStepRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                env: "test" | "live";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rules of one environment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StepRule"][];
+                    };
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putStepRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                env: "test" | "live";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider: string;
+                    eventType: string;
+                    steps?: string[];
+                    anyOf?: string[];
+                    enabled?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepRule"];
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteStepRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listAlertRecipients: {
         parameters: {
             query?: {
@@ -2922,7 +3215,7 @@ export interface operations {
             path: {
                 projectId: string;
                 env: "test" | "live";
-                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down";
+                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied";
             };
             cookie?: never;
         };
@@ -3525,7 +3818,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
                 status?: "open" | "acknowledged" | "resolved" | "active";
-                kind?: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down";
+                kind?: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied";
             };
             header?: never;
             path: {

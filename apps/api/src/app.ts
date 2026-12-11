@@ -10,6 +10,7 @@ import { alertLinkRoutes, emailWebhookRoutes } from './routes/alert-links';
 import { alertRoutes } from './routes/alerts';
 import { dashboardRoutes } from './routes/dashboard';
 import { monitorRoutes } from './routes/monitors';
+import { stepRuleRoutes } from './routes/step-rules';
 import { ingestRoutes } from './routes/ingest';
 import { internalRoutes } from './routes/internal';
 import { createIngestMetrics } from './metrics';
@@ -141,6 +142,7 @@ export function buildApp(deps: AppDeps): App {
     projectRoutes(scope, { config, pool, clock });
     alertRoutes(scope, { config, pool, clock });
     monitorRoutes(scope, { config, pool, clock });
+    stepRuleRoutes(scope, { config, pool, clock });
     dashboardRoutes(scope, { config, pool, clock });
     done();
   });

@@ -49,6 +49,7 @@ const LABEL: Record<IncidentKind, string> = {
   outbound_http_error: 'Outbound call returned an error',
   outbound_slow: 'Outbound call is slow',
   monitor_down: 'API monitor reports your API as down',
+  payment_not_applied: 'Webhook finished but a required step did not run',
 };
 
 export const kindLabel = (kind: IncidentKind): string => LABEL[kind];

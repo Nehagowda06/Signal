@@ -68,6 +68,14 @@ export const FAILED_PATTERNS: readonly TextPattern[] = [
 /** Safe slice: input is already scrubbed upstream, but bound it again so a pattern never sees more than this. */
 const bound = (v: EvidenceValue | undefined, max: number): string => (typeof v === 'string' ? scrubText(v, max) : '');
 
+/** A database step reported through ctx.db: its code names the failure (`db_error[:<pg code>]` | `db_zero_rows`). */
+function dbStepClassification(evidence: Readonly<Record<string, EvidenceValue>>): Classification | null {
+  const stepCode = bound(evidence['step_code'], 64);
+  if (/^db_error(?::|$)/.test(stepCode)) return { code: 'PROC_DB_ERROR', via: 'kind', patternId: null };
+  if (stepCode === 'db_zero_rows') return { code: 'PROC_DB_ZERO_ROWS', via: 'kind', patternId: null };
+  return null;
+}
+
 export function classifyFailure(evidence: Readonly<Record<string, EvidenceValue>>): Classification {
   const cls = bound(evidence['error_class'], 80);
   const text = `${bound(evidence['error_code'], 80)} ${bound(evidence['error_message'], 200)}`;
@@ -75,10 +83,8 @@ export function classifyFailure(evidence: Readonly<Record<string, EvidenceValue>
     if (p.alsoCls !== undefined && !p.alsoCls.test(cls)) continue;
     if ((p.text !== undefined && p.text.test(text)) || (p.cls !== undefined && p.cls.test(cls))) return { code: p.code, via: 'pattern', patternId: p.id };
   }
-  // A database step reported through ctx.db: its code names the failure (`db_error[:<pg code>]` | `db_zero_rows`).
-  const stepCode = bound(evidence['step_code'], 64);
-  if (/^db_error(?::|$)/.test(stepCode)) return { code: 'PROC_DB_ERROR', via: 'kind', patternId: null };
-  if (stepCode === 'db_zero_rows') return { code: 'PROC_DB_ZERO_ROWS', via: 'kind', patternId: null };
+  const db = dbStepClassification(evidence);
+  if (db !== null) return db;
   const step = bound(evidence['failed_step'], 64);
   return { code: step === '' ? 'PROC_UNHANDLED' : 'PROC_STEP_FAILED', via: 'kind', patternId: null };
 }
@@ -114,7 +120,7 @@ export function classifyMonitorCheck(i: { result: string | null; error: string |
   }
 }
 
-const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' | 'signature_invalid'>, FixCode>> = {
+const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' | 'signature_invalid' | 'payment_not_applied'>, FixCode>> = {
   unverified: 'SIG_UNVERIFIED',
   double_processed: 'DUP_DOUBLE_PROCESSED',
   incomplete: 'PROC_INCOMPLETE',
@@ -132,6 +138,8 @@ export function classifyIncident(i: { kind: IncidentKind; evidence: Readonly<Rec
     const reason = i.evidence['reason'];
     return { code: (typeof reason === 'string' ? REJECT_CODES.get(reason) : undefined) ?? 'SIG_INVALID', via: 'kind', patternId: null };
   }
+  // A failed ctx.db step is the more specific cause (RLS, zero rows); otherwise the generic missing-step guidance.
+  if (i.kind === 'payment_not_applied') return dbStepClassification(i.evidence) ?? { code: 'PROC_STEP_MISSING', via: 'kind', patternId: null };
   if (i.kind === 'monitor_down') {
     const str = (v: EvidenceValue | undefined): string | null => (typeof v === 'string' ? scrubText(v, 40) : null);
     return { code: classifyMonitorCheck({ result: str(i.evidence['last_result']), error: str(i.evidence['last_error']) }), via: 'kind', patternId: null };

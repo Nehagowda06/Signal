@@ -4,9 +4,9 @@ import { INCIDENT_KINDS, type IncidentKind } from './detect';
 // Alert vocabulary shared by db (stores it), worker (plans + sends) and api (settings). Defined once.
 // Web-standard APIs only (crypto.subtle, TextEncoder, btoa/atob).
 
-/** Live defaults ON (spec P1.6 + `monitor_down` from P1.7). Others (slow, outbound_*) default OFF. */
+/** Live defaults ON (spec P1.6 + `monitor_down` from P1.7 + `payment_not_applied` from P2.4). Others (slow, outbound_*) default OFF. */
 export const ALERT_DEFAULT_LIVE_KINDS: readonly IncidentKind[] = [
-  'failed', 'incomplete', 'double_processed', 'signature_invalid', 'unverified', 'env_mismatch', 'monitor_down',
+  'failed', 'incomplete', 'double_processed', 'signature_invalid', 'unverified', 'env_mismatch', 'monitor_down', 'payment_not_applied',
 ];
 
 /** Test environment alerts default OFF (I10). */

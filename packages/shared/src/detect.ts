@@ -2,6 +2,8 @@
 export const INCIDENT_KINDS = [
   'failed', 'signature_invalid', 'unverified', 'double_processed', 'incomplete', 'slow', 'env_mismatch',
   'outbound_no_timeout', 'outbound_timeout', 'outbound_http_error', 'outbound_slow', 'monitor_down',
+  // P2.4: a processed delivery did not report a step the environment's rule requires.
+  'payment_not_applied',
 ] as const;
 export type IncidentKind = (typeof INCIDENT_KINDS)[number];
 
@@ -18,7 +20,7 @@ export const AUTO_RESOLVE_KINDS: readonly IncidentKind[] = ['failed', 'incomplet
 export const SEVERITY_BY_KIND: Readonly<Record<IncidentKind, Severity>> = {
   failed: 'high', signature_invalid: 'medium', unverified: 'high', double_processed: 'high', incomplete: 'high',
   slow: 'low', env_mismatch: 'high', outbound_no_timeout: 'low', outbound_timeout: 'medium', outbound_http_error: 'medium',
-  outbound_slow: 'low', monitor_down: 'high',
+  outbound_slow: 'low', monitor_down: 'high', payment_not_applied: 'high',
 };
 
 export type EvidenceValue = string | number | boolean | null;
@@ -69,6 +71,15 @@ export interface DeliveryFacts {
   rejectReason?: string | null;
   /** First step the SDK reported as failed. */
   failedStep?: { name: string; code: string | null } | null;
+  /** Steps the SDK reported (name + ok only), in order. null/undefined: none reported. */
+  steps?: readonly { name: string; ok: boolean }[] | null;
+  /**
+   * P2.4: the enabled expected-step rule that applies to this delivery's (provider, event type). Set only for a processed
+   * delivery of a trusted event; undefined = no rule or rule off (an unannotated handler never alarms).
+   */
+  stepRule?: { id: string; steps: readonly string[]; anyOf: readonly string[] } | undefined;
+  /** P2.4: some processed valid delivery of THIS event (any arrival order) satisfies `stepRule`. */
+  ruleEventSatisfied?: boolean | undefined;
   synthetic: boolean;
   envMismatch: boolean;
   /** Server clock (I13). */

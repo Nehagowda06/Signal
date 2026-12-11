@@ -2,8 +2,8 @@
 
 Rules: CLAUDE.md. Decisions: docs/adr/ (002 = PROPOSED). Updated 2026-12-11. User merges; nothing deployed.
 
-## Phase 01: merged, CI green, exit criteria met. NOT closed.
-Left: P1.0 + P1.8 partial (build or waive) · user OK (CLAUDE.md: all milestones done + tests green + user OK). Phase 02 not started.
+## Phase 01: COMPLETE WITH ACCEPTED DEFERRALS (not fully implemented), closed 2026-12-11 on user OK
+Deferred: P1.0 `migrator` role → deployment · P1.8 `SIG_MODE_MISMATCH` → Phase 02 planning (docs/adr/003, docs/backlog.md). Next: Phase 02 only on user go; not started.
 
 ### Exit criteria
 | Criterion | Status |
@@ -16,15 +16,15 @@ Left: P1.0 + P1.8 partial (build or waive) · user OK (CLAUDE.md: all milestones
 ### Milestones (done | partial | not)
 | Milestone | Status |
 |---|---|
-| P1.0 Foundations | partial: no separate `migrator` DB role (migrations run as the DB admin user); gitleaks only in CI (not installed locally) |
+| P1.0 Foundations | partial, **deferred to deployment** (ADR 003): no `migrator` DB role; migrations run as DB admin; ownership change on live DB is the migration risk. Also: gitleaks runs in CI only (not installed on dev machine) |
 | P1.1 Identity | done: account delete added. Removal of the Supabase sign-in record tested with a fake only |
-| P1.2 Tenancy + keys | done: project purge added. Awaiting user OK |
+| P1.2 Tenancy + keys | done: project purge added |
 | P1.3 Ingest + model + state | done: randomized schema fuzz added |
 | P1.4 SDK | done: real Vercel Edge / Supabase Edge only via harness; package name provisional |
 | P1.5 Jobs + detectors + incidents | done: three interpretations to confirm (below) |
 | P1.6 Alerts | done: undelivered banner added. No real mail send yet (needs Gmail App Password) |
 | P1.7 Monitor + safeFetch | done in code: egress firewall = deploy phase |
-| P1.8 Fix guidance | partial: SIG_MODE_MISMATCH not built (not detectable, docs/fix-guidance.md) |
+| P1.8 Fix guidance | partial, **deferred** (ADR 003): `SIG_MODE_MISMATCH` not built; test-vs-live secret is indistinguishable from any wrong secret. Shows as `SIG_INVALID` |
 | P1.9 Dashboard API + frontend | done: wired to the real API, OpenAPI client, XSS render test (docs/ui-deviations.md) |
 | P1.10 Retention + self-health | done: docs/operations.md |
 | P1.11 Readiness | done: six checks, setup step 4 |
@@ -49,7 +49,6 @@ Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `176536
 1. Apply the five migrations to Supabase.
 2. Deploy secrets: `SUPABASE_SERVICE_ROLE_KEY` (core worker only, required in production), `METRICS_TOKEN`, Gmail SMTP set. Supabase "Confirm email" on.
 3. Accept or change ADR 002 (limits + Gmail).
-4. Decide `migrator` role: keep admin-run migrations, or add an owner role (changes table ownership on the live DB).
 
 ## Commits (main, first-parent)
 - #1 P1/foundations · #2 react-router-dom 7.18.7 (audit) · #3 commit-trailer rule · #4 P1/sdk · #5 P1.5 jobs/detectors/incidents · #6 P1.6 alerts · #7 Gmail SMTP provider · #8 P1.7 monitor + safeFetch · #9 RLS policies for global tables (migration 9) · #10 P1.8 fix guidance.

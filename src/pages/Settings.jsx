@@ -3,7 +3,7 @@ import { Copy, KeyRound, Shield } from 'lucide-react';
 import ProjectGate from '../components/console/ProjectGate';
 import { Empty, ErrorState, Loading } from '../components/console/States';
 import { Button, PageHeading, StatusBadge } from '../components/UI';
-import { useProjects } from '../context/AppContext';
+import { useAuth, useProjects } from '../context/AppContext';
 import { api } from '../lib/api';
 import { formatTime, label, RULE_TEXT } from '../lib/format';
 import { useLoad, usePages } from '../lib/useLoad';
@@ -123,13 +123,28 @@ function Activity() {
   </Card>;
 }
 
+/** Shown even with no project: leaving must always be possible. */
+function Account({ notify }) {
+  const { signOut } = useAuth();
+  const remove = async () => {
+    if (window.prompt('This deletes your account, every project and their data. It cannot be undone. Type DELETE to confirm.') !== 'DELETE') return;
+    try {
+      await api.deleteMe();
+      await signOut();
+    } catch (error) { notify(error.message); }
+  };
+  return <Card id="account" number="06" title="Account" subtitle="Access ends at once. Project data and the sign-in record are removed shortly after.">
+    <div className="credential-bottom"><span><Shield size={14}/> Deleting cannot be undone</span><button type="button" onClick={remove}>Delete my account</button></div>
+  </Card>;
+}
+
 function Body({ project, env }) {
   const { setEnvironment } = useProjects();
   const [toast, notify] = useToast();
   return <>
     <PageHeading eyebrow="PROJECT / CONFIGURATION" title="Settings" subtitle={`${project.name} · credentials are only shown once, when created.`} actions={<><Button variant={env === 'test' ? 'blue' : 'secondary'} onClick={() => setEnvironment('test')}>Test</Button><Button variant={env === 'live' ? 'blue' : 'secondary'} onClick={() => setEnvironment('live')}>Live</Button></>}/>
     <div className="settings-layout">
-      <aside className="settings-anchor"><a className="active" href="#general">General</a><a href="#credentials">API credentials</a><a href="#notifications">Recipients</a><a href="#rules">Alert rules</a><a href="#activity">Activity</a></aside>
+      <aside className="settings-anchor"><a className="active" href="#general">General</a><a href="#credentials">API credentials</a><a href="#notifications">Recipients</a><a href="#rules">Alert rules</a><a href="#activity">Activity</a><a href="#account">Account</a></aside>
       <div className="settings-main-column">
         <General project={project} notify={notify}/>
         <Keys project={project} env={env} notify={notify}/>
@@ -143,5 +158,10 @@ function Body({ project, env }) {
 }
 
 export default function SettingsPage() {
-  return <ProjectGate>{(project, env) => <Body key={`${project.id}:${env}`} project={project} env={env}/>}</ProjectGate>;
+  const [toast, notify] = useToast();
+  return <>
+    <ProjectGate>{(project, env) => <Body key={`${project.id}:${env}`} project={project} env={env}/>}</ProjectGate>
+    <div className="settings-main-column"><Account notify={notify}/></div>
+    {toast && <div className="toast-message" role="status">{toast}</div>}
+  </>;
 }

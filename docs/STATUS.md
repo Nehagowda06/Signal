@@ -36,7 +36,8 @@ Deferred: P1.0 `migrator` role → deployment · P1.8 `SIG_MODE_MISMATCH` → Ph
 |---|---|
 | P2.1 Runtime proof | done (CI run #13 green incl. `edge`): both import paths under Deno and in the real Edge runtime, cold start measured (examples/supabase-stripe/README.md). Limits: `npm:` package unpublished; hosted Supabase not tried |
 | P2.2 Stripe adapter | partial: event fields (id, type, livemode, created, api_version, object type + id) read from the verified event only, stored order-independently; planted customer data never leaves; real Stripe 23.3.0 signing + verification in tests; 8 event types; object ID limit 64 → 100. Open: fixtures are written from docs, not real events (replace when you send real ones); Stripe timeout stays unset (docs give no number) |
-| P2.3 result helper · P2.4 expected steps · P2.5 wrapper + env check · P2.6 diagnosis · P2.7 Resend · P2.8 quickstarts · P2.9 readiness | not |
+| P2.3 Supabase result helper | done: `ctx.db(name, result, {expectRows})` returns the result untouched; `error` → failed step with only the PG/PostgREST code; fewer rows than `expectRows` → failed step; no row info (a write without `.select()`/count) is never judged, one warning. Fix codes PROC_DB_ERROR, PROC_DB_ZERO_ROWS (hints: RLS, wrong filter, missing row, admin key server-side only; builder notes checked against Supabase docs). Limit: the incident exists only when the handler FAILS after the step; a handler that swallows the error and answers 2xx needs P2.4 |
+| P2.4 expected steps · P2.5 wrapper + env check · P2.6 diagnosis · P2.7 Resend · P2.8 quickstarts · P2.9 readiness | not |
 
 Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested against a local stand-in registry (publishing not decided).
 
@@ -45,7 +46,7 @@ All Phase 01 work merged into `main` (PR #5, f931ae0, 2026-12-11).
 Redundant old locals: `p1/win-portability-fixes`, `p1/openapi-monitors`, `p1/monitor-run-now`, `p1/api-contract`.
 
 ## Migrations
-Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `1765361000000_alert_delivery_read`, `1765361100000_env_pings`, `1765361200000_retention_health` (creates role `worker_retention`; needs CREATEROLE), `1765361300000_readiness`. `/readyz` fails on Supabase until applied.
+Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `1765361000000_alert_delivery_read`, `1765361100000_env_pings`, `1765361200000_retention_health` (creates role `worker_retention`; needs CREATEROLE), `1765361300000_readiness`, `1765361400000_event_provider_meta` (nullable columns, P2.2). `/readyz` fails on Supabase until applied.
 
 ## Tests (full local run 2026-12-11, Windows 11 + Testcontainers, top of the stack)
 - 1217 pass, 5 skipped, 0 fail: shared 444, sdk 69 (+4 runtime-matrix: runtimes not installed here), db 182, api 251 (+1 opt-in live), worker 254, web 17. Lint, typecheck, build clean. Both new migrations down + up checked once by temp test.

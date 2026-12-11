@@ -75,6 +75,10 @@ export function classifyFailure(evidence: Readonly<Record<string, EvidenceValue>
     if (p.alsoCls !== undefined && !p.alsoCls.test(cls)) continue;
     if ((p.text !== undefined && p.text.test(text)) || (p.cls !== undefined && p.cls.test(cls))) return { code: p.code, via: 'pattern', patternId: p.id };
   }
+  // A database step reported through ctx.db: its code names the failure (`db_error[:<pg code>]` | `db_zero_rows`).
+  const stepCode = bound(evidence['step_code'], 64);
+  if (/^db_error(?::|$)/.test(stepCode)) return { code: 'PROC_DB_ERROR', via: 'kind', patternId: null };
+  if (stepCode === 'db_zero_rows') return { code: 'PROC_DB_ZERO_ROWS', via: 'kind', patternId: null };
   const step = bound(evidence['failed_step'], 64);
   return { code: step === '' ? 'PROC_UNHANDLED' : 'PROC_STEP_FAILED', via: 'kind', patternId: null };
 }

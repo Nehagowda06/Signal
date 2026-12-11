@@ -71,6 +71,38 @@ export function safeId(v: unknown, max = 100): string | undefined {
 const TYPE_RE = /^[a-z0-9_.:-]{1,100}$/;
 export const safeType = (v: unknown, max = 100): string | undefined => (typeof v === 'string' && v.length <= max && TYPE_RE.test(v) ? v : undefined);
 
+export interface DbJudgement {
+  ok: boolean;
+  /** Rows the result shows, when it shows any. Undefined = the result carries no row information. */
+  rows?: number;
+  /** `db_error[:<pg code>]` | `db_zero_rows`. Never any error text: details/hint can hold row data (I3). */
+  code?: string;
+}
+
+/**
+ * Duck-typed Supabase / PostgREST result `{ data, error, count, status }`. Reads ONLY: error (present?, its `code`), data
+ * (array length / present), count. Never reads or keeps message, details or hint. undefined = not a result shape.
+ * Writes return no rows unless `.select()` or a `count` option was used, so "no row info" is unknown, not a failure.
+ */
+export function judgeDbResult(result: unknown, expectRows: number | undefined): DbJudgement | undefined {
+  if (typeof result !== 'object' || result === null) return undefined;
+  const r = result as { data?: unknown; error?: unknown; count?: unknown };
+  if (!('data' in r || 'error' in r || 'count' in r)) return undefined;
+  if (r.error !== null && r.error !== undefined) {
+    const raw = typeof r.error === 'object' ? (r.error as { code?: unknown }).code : undefined;
+    const pg = typeof raw === 'string' && raw.trim() !== '' ? slug(raw.trim(), 40) : undefined;
+    return { ok: false, code: pg === undefined ? 'db_error' : `db_error:${pg}` };
+  }
+  let rows: number | undefined;
+  if (Array.isArray(r.data)) rows = r.data.length;
+  else if (r.data !== null && r.data !== undefined) rows = 1;
+  else if (typeof r.count === 'number' && Number.isInteger(r.count) && r.count >= 0) rows = r.count;
+  if (rows !== undefined) rows = Math.min(rows, 2_147_483_647);
+  if (rows === undefined) return { ok: true };
+  if (expectRows !== undefined && rows < expectRows) return { ok: false, rows, code: 'db_zero_rows' };
+  return { ok: true, rows };
+}
+
 export function clampMs(n: number): number {
   return Number.isFinite(n) ? Math.round(Math.max(0, Math.min(LIMITS.maxMs, n))) : 0;
 }

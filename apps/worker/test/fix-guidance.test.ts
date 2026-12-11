@@ -22,6 +22,8 @@ const only = (fs: Finding[], kind: string): Finding => {
 const ROWS: { name: string; f: Partial<DeliveryFacts>; kind: Finding['kind']; code: FixCode; keys: string[] }[] = [
   { name: 'failed (stripe signature error)', f: { outcome: 'failed', errorClass: 'StripeSignatureVerificationError', errorMessage: 'No signatures found matching the expected signature for payload.' }, kind: 'failed', code: 'SIG_INVALID', keys: ['provider', 'event_type', 'error_class', 'error_message'] },
   { name: 'failed (unknown error)', f: { outcome: 'failed', errorClass: 'TypeError', errorMessage: 'x is undefined' }, kind: 'failed', code: 'PROC_UNHANDLED', keys: ['error_class', 'error_message'] },
+  { name: 'failed (ctx.db error step, P2.3)', f: { outcome: 'failed', errorClass: 'Error', errorMessage: 'write failed', failedStep: { name: 'update_subscription', code: 'db_error:42501' } }, kind: 'failed', code: 'PROC_DB_ERROR', keys: ['failed_step', 'step_code', 'error_message'] },
+  { name: 'failed (ctx.db zero rows step, P2.3)', f: { outcome: 'failed', errorClass: 'Error', errorMessage: 'no row updated', failedStep: { name: 'update_subscription', code: 'db_zero_rows' } }, kind: 'failed', code: 'PROC_DB_ZERO_ROWS', keys: ['failed_step', 'step_code', 'error_message'] },
   { name: 'signature_invalid', f: { signature: 'invalid', outcome: null, eventId: null }, kind: 'signature_invalid', code: 'SIG_INVALID', keys: ['provider'] },
   { name: 'unverified', f: { signature: 'not_checked', eventId: null }, kind: 'unverified', code: 'SIG_UNVERIFIED', keys: ['provider'] },
   { name: 'double_processed', f: { eventProcessedDeliveries: 2 }, kind: 'double_processed', code: 'DUP_DOUBLE_PROCESSED', keys: ['provider', 'event_type', 'processed_deliveries'] },

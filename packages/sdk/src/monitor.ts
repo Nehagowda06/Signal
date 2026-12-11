@@ -1,11 +1,11 @@
 import { rejectReasonFor } from '@signal/shared/sig-patterns';
 import { Transport } from './transport';
 import type {
-  EventMeta, FetchOptions, FlushResult, Internals, Monitor, MonitorOptions, MonitorStats, PingResult, TestEventResult, VerifyOptions,
+  DbOptions, EventMeta, FetchOptions, FlushResult, Internals, Monitor, MonitorOptions, MonitorStats, PingResult, TestEventResult, VerifyOptions,
   WebhookContext, WebhookOptions,
 } from './types';
 import {
-  ENV_PREFIX, KEY_RE, LIMITS, PROVIDER_RE, VERSION, clampMs, contentClass, detectRuntime, errorInfo, g, hostOf, isBrowser, isThenable, safeId, safeType, slug,
+  ENV_PREFIX, KEY_RE, LIMITS, PROVIDER_RE, VERSION, clampMs, contentClass, detectRuntime, errorInfo, g, hostOf, isBrowser, isThenable, judgeDbResult, safeId, safeType, slug,
 } from './util';
 
 const DEPLOY_ENVS = new Set(['production', 'preview', 'development', 'unknown']);
@@ -55,6 +55,7 @@ function warnRaw(sink: ((m: string) => void) | undefined, message: string): void
 const NOOP_CTX: WebhookContext = {
   verify: (fn) => fn(),
   step: async (_name, fn) => fn(),
+  db: (_name, result) => result,
   skippedDuplicate: () => undefined,
   meta: () => undefined,
   fetch: (_label, input, init) => globalThis.fetch(input, init),
@@ -213,6 +214,18 @@ function build(options: MonitorOptions): Monitor {
     const deliveryId = internals.uuid();
     const startedAt = now();
     const steps: { name: string; ok: boolean; ms: number; rows?: number; code?: string }[] = [];
+    const recordStep = (name: string, elapsed: number, ok: boolean, rows: number | undefined, code: string | undefined): void => {
+      guard(() => {
+        if (steps.length >= LIMITS.maxSteps) {
+          transport.stats.dropped++;
+          return;
+        }
+        const s: { name: string; ok: boolean; ms: number; rows?: number; code?: string } = { name: slug(name, 64), ok, ms: clampMs(elapsed) };
+        if (rows !== undefined) s.rows = rows;
+        if (code !== undefined) s.code = code;
+        steps.push(s);
+      }, undefined);
+    };
     let calls = 0;
     let signature: 'valid' | 'invalid' | undefined;
     let skipped = false;
@@ -315,16 +328,7 @@ function build(options: MonitorOptions): Monitor {
       async step<T>(name: string, fn: () => T | Promise<T>): Promise<T> {
         const t0 = guard(now, 0);
         const record = (ok: boolean, rows: number | undefined, code: string | undefined): void => {
-          guard(() => {
-            if (steps.length >= LIMITS.maxSteps) {
-              transport.stats.dropped++;
-              return;
-            }
-            const s: { name: string; ok: boolean; ms: number; rows?: number; code?: string } = { name: slug(name, 64), ok, ms: clampMs(now() - t0) };
-            if (rows !== undefined) s.rows = rows;
-            if (code !== undefined) s.code = code;
-            steps.push(s);
-          }, undefined);
+          recordStep(name, guard(() => now() - t0, 0), ok, rows, code);
         };
         try {
           const v = await fn();
@@ -334,6 +338,23 @@ function build(options: MonitorOptions): Monitor {
           record(false, undefined, guard(() => errorInfo(err).code, undefined));
           throw err;
         }
+      },
+
+      // Safe to repeat: only appends one step record. The result goes back untouched; nothing here can throw into the host.
+      db<T>(stepName: string, result: T, options?: DbOptions): T {
+        guard(() => {
+          const asked = options?.expectRows;
+          const valid = typeof asked === 'number' && Number.isInteger(asked) && asked >= 1 && asked <= 2_147_483_647;
+          if (asked !== undefined && !valid) warn('db_option', 'ctx.db(): expectRows must be a whole number of at least 1; ignored');
+          const j = judgeDbResult(result, valid ? asked : undefined);
+          if (j === undefined) {
+            warn('db_shape', 'ctx.db(): expected a Supabase result ({ data, error, count, status }); nothing recorded');
+            return;
+          }
+          if (valid && j.rows === undefined && j.ok) warn('db_rows', 'ctx.db(): expectRows needs rows in the result: add .select() to the write or pass a count option; this call was not judged');
+          recordStep(stepName, 0, j.ok, j.rows, j.code); // ms 0: the query ran before this call (wrap it in ctx.step to time it)
+        }, undefined);
+        return result;
       },
 
       skippedDuplicate(): void {

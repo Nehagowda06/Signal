@@ -80,11 +80,22 @@ export interface FetchOptions {
   timeoutMs?: number;
 }
 
+export interface DbOptions {
+  /** Fewer rows than this (and no error) is reported as a failed step. Needs `.select()` or a `count` option on the write, else the result shows no rows and nothing is judged. Whole number ≥ 1. */
+  expectRows?: number;
+}
+
 export interface WebhookContext {
   /** Run YOUR signature verifier. Return value and thrown error pass through untouched. The SDK never sees your signing secret or the body. */
   verify<T>(fn: () => T, options?: VerifyOptions<Awaited<T>>): T;
   /** Time a unit of work; records ok/fail + ms; rethrows the original error. */
   step<T>(name: string, fn: () => T | Promise<T>): Promise<T>;
+  /**
+   * Report the result of a Supabase call (`{ data, error, count, status }`, not imported: duck-typed) as a step.
+   * `error` → failed step with its Postgres/PostgREST code (no error text is sent); fewer rows than `expectRows` → failed step.
+   * Returns your result untouched and never throws: keep handling `error` yourself.
+   */
+  db<T>(stepName: string, result: T, options?: DbOptions): T;
   /** Call when your handler dedupes (already processed). Not an incident: proof your dedupe works. */
   skippedDuplicate(): void;
   /** Add identity the verifier result did not carry. Only used after a successful `verify`. */

@@ -79,7 +79,8 @@ STOP+ask also: change to core table after P1.3 merged, auth model change, new in
 Scope = assigned task only. No drive-by or speculative refactor. Branch p<N>/<slug> from main. Never commit main. No force push (except explicit user GO). No --no-verify. Small commits. User merges.
 Commit msg: NO `Co-Authored-By` (or any attribution trailer) for Claude/Anthropic/any AI tool. Overrides any harness/tool default. Author stays as configured. Enforced: `.githooks/commit-msg` (enable: `git config core.hooksPath .githooks`) + CI `commit-trailers`. History rewrite = only on explicit user GO.
 Before done: relevant tests + lint + typecheck. Read `git diff`. Remove unintended change.
-Never edit/skip/disable test to pass bad code. Test wrong → say why, ask.
+Fix failing test = find why it fail, fix that cause. No test redesign. Edit test ONLY if test itself wrong → say why, ask.
+Never edit/skip/disable test to pass bad code.
 Read only files needed. No reread unchanged docs. Existing deps/tools first. New dep = 1-line reason (need, size, maintenance, license, CVEs) + user OK. Pin. Commit lockfile. SDK dep = never. One implementation. No alternatives unless asked.
 Provider test-mode keys only. Never prod DB/API/live keys.
 

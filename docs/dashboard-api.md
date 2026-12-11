@@ -25,6 +25,9 @@ Resource naming: the list/detail resource is **deliveries** (one row per handler
 -signature delivery carries an untrusted event id and must not look like a verified event (I5). The id in the URL is the SDK
 `deliveryId` (unique per environment). The old `API_CONTRACT.md` "events" map onto this in P1.9b.
 
+## Contract
+Zod → docs/openapi.json → src/lib/api-types.d.ts (`pnpm openapi`). Both generated. Covers every route (all route files), not only the ones below; `/healthz` + `/readyz` excluded.
+
 ## Paging
 Keyset only, `limit` 1–100 (default 25), `cursor` opaque (`nextCursor` null on the last page). Sort = server receive time DESC, id DESC (I13).
 The cursor carries the DB's own **microsecond** timestamp text (a JS Date would round and skip/repeat rows that share a millisecond).

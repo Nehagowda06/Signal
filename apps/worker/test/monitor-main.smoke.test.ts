@@ -18,12 +18,15 @@ afterAll(async () => {
 
 // Child gets ONLY an explicit env (no inherited secrets).
 const SAFE_PATH = `${dirname(process.execPath)}:/usr/local/bin:/usr/bin:/bin`;
-const TSX = resolve(import.meta.dirname, '../../../node_modules/.bin/tsx');
+// node + tsx loader, one process: .bin/tsx is a shell shim that Windows cannot spawn.
+const NODE_ARGS = ['--import', 'tsx'];
+// Windows has no SIGTERM (kill() terminates the process), so a graceful exit 0 is only provable on POSIX.
+const STOPPED = process.platform === 'win32' ? null : 0;
 const MAIN = resolve(import.meta.dirname, '../src/monitor-main.ts');
 const q = async <R extends Record<string, unknown>>(sql: string, p: unknown[] = []): Promise<R[]> => (await db.admin.query<R>(sql, p)).rows;
 
 function spawnMonitor(extraEnv: Record<string, string>): { out: () => string; exit: Promise<number | null>; kill: (s: NodeJS.Signals) => void } {
-  const child = spawn(TSX, [MAIN], { env: { PATH: SAFE_PATH, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [...NODE_ARGS, MAIN], { env: { PATH: SAFE_PATH, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', (d: Buffer) => { out += d.toString(); });
   child.stderr.on('data', (d: Buffer) => { out += d.toString(); });
@@ -88,7 +91,7 @@ describe('monitor process (real binary)', () => {
       w.kill('SIGTERM');
       tgt.server.close();
     }
-    expect(await w.exit).toBe(0);
+    expect(await w.exit).toBe(STOPPED);
     expect(w.out()).toContain('monitor started');
     const password = new URL(db.url).password;
     if (password !== '') expect(w.out()).not.toContain(password);
@@ -111,7 +114,7 @@ describe('monitor process (real binary)', () => {
       w.kill('SIGTERM');
       tgt.server.close();
     }
-    expect(await w.exit).toBe(0);
+    expect(await w.exit).toBe(STOPPED);
   }, 60_000);
 
   it('invalid config → exits non-zero, names the keys, never the values', async () => {

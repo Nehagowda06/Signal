@@ -1,7 +1,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,7 +9,8 @@ import { KEY, kinds, ofKind, startStub, stripeEvent, type Stub } from './helpers
 
 // Async spawn: the stub server lives in THIS process, so a blocking spawnSync would deadlock the request.
 const run = promisify(execFile);
-const root = new URL('..', import.meta.url).pathname;
+// fileURLToPath, not .pathname: .pathname keeps a leading "/" before a Windows drive letter, which breaks cwd/spawn there.
+const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = `${root}dist/`;
 // CI installs every runtime (setup-node/deno/bun); locally a missing runtime is skipped, in CI it is a failure.
 const REQUIRED = process.env.CI !== undefined;

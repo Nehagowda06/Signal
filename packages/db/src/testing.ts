@@ -44,7 +44,8 @@ export async function createTestDatabase(opts: { migrate?: boolean } = {}): Prom
   u.pathname = `/${name}`;
   const url = u.toString();
   const admin = track(new pg.Pool({ connectionString: url, max: 4 }));
-  const rolePools: pg.Pool[] = [];
+  // One pool per role: a new pool per call piles up connections past Postgres max_connections across parallel suites.
+  const rolePools = new Map<DbRole, pg.Pool>();
   // Advisory locks are per-database → lock on the server DB connection all suites share.
   async function withClusterLock<T>(fn: () => Promise<T>): Promise<T> {
     const lockClient = await serverPool.connect();
@@ -75,12 +76,15 @@ export async function createTestDatabase(opts: { migrate?: boolean } = {}): Prom
     migrate,
     withClusterLock,
     poolAs(role) {
-      const p = track(new pg.Pool({ connectionString: url, max: 4, options: `-c role=${role}` }));
-      rolePools.push(p);
+      let p = rolePools.get(role);
+      if (!p) {
+        p = track(new pg.Pool({ connectionString: url, max: 4, options: `-c role=${role}` }));
+        rolePools.set(role, p);
+      }
       return p;
     },
     async drop() {
-      await Promise.all([admin.end(), ...rolePools.map((p) => p.end())]);
+      await Promise.all([admin.end(), ...[...rolePools.values()].map((p) => p.end())]);
       await serverPool.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
       await serverPool.end();
     },

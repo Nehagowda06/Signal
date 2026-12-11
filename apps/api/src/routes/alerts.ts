@@ -12,8 +12,8 @@ import { RateLimiter } from '../rate-limit';
 // Dashboard side of alerts (JWT + project ownership via the choke point). Bodies are .strict(): project/owner/status
 // can never be mass-assigned. Recipient status changes ONLY through the signed-token links (DB trigger enforces it).
 
-const addBody = z.object({ email: z.string().max(254) }).strict();
-const ruleBody = z.object({ enabled: z.boolean() }).strict();
+export const addBody = z.object({ email: z.string().max(254) }).strict();
+export const ruleBody = z.object({ enabled: z.boolean() }).strict();
 const pathParams = z.object({
   env: z.enum(ENV_KINDS).optional(),
   kind: z.enum(INCIDENT_KINDS).optional(),

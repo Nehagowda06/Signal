@@ -31,17 +31,17 @@ const baseFields = {
   recoverThreshold: threshold,
   enabled: z.boolean(),
 };
-const createBody = z.object({
+export const createBody = z.object({
   name: baseFields.name, url: baseFields.url, intervalSeconds: baseFields.intervalSeconds.optional(), timeoutMs: baseFields.timeoutMs.optional(),
   expectedStatus: baseFields.expectedStatus.optional(), latencyThresholdMs: baseFields.latencyThresholdMs.optional(), assertions: baseFields.assertions.optional(),
   failThreshold: baseFields.failThreshold.optional(), recoverThreshold: baseFields.recoverThreshold.optional(), enabled: baseFields.enabled.optional(),
 }).strict();
-const patchBody = z.object({
+export const patchBody = z.object({
   name: baseFields.name.optional(), url: baseFields.url.optional(), intervalSeconds: baseFields.intervalSeconds.optional(), timeoutMs: baseFields.timeoutMs.optional(),
   expectedStatus: baseFields.expectedStatus.optional(), latencyThresholdMs: baseFields.latencyThresholdMs.optional(), assertions: baseFields.assertions.optional(),
   failThreshold: baseFields.failThreshold.optional(), recoverThreshold: baseFields.recoverThreshold.optional(), enabled: baseFields.enabled.optional(),
 }).strict().refine((b) => Object.keys(b).length > 0);
-const checksQuery = z.object({ ...pageQuery }).strict();
+export const checksQuery = z.object({ ...pageQuery }).strict();
 const pathParams = z.object({ env: z.enum(ENV_KINDS).optional(), monitorId: z.uuid().optional() });
 
 function parse<T>(schema: z.ZodType<T>, input: unknown): T {

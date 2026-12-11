@@ -16,7 +16,7 @@ import { verifySvix } from '../webhooks/svix';
 //  - Token → recipient ctx (RLS: exactly that row). Invalid / expired / reused / unknown all look the same.
 //  - Per-IP rate limit on everything here. Fail closed (503) when the secret is not configured.
 
-const tokenQuery = z.object({ token: z.string().max(100) });
+export const tokenQuery = z.object({ token: z.string().max(100) });
 const CSP = "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
 function page(reply: FastifyReply, status: number, title: string, message: string, button?: string): FastifyReply {
@@ -44,7 +44,7 @@ const wellFormed = (req: FastifyRequest): boolean => {
   return t !== null && parseAlertToken(t) !== null;
 };
 
-const webhookEvent = z.object({
+export const webhookEvent = z.object({
   type: z.string().max(100),
   data: z.object({
     to: z.array(z.string().max(320)).max(50).default([]),

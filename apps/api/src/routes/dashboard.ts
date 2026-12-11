@@ -23,7 +23,7 @@ const uuid = z.uuid();
 const incidentKind = z.enum(INCIDENT_KINDS);
 const SIGNATURES = ['valid', 'invalid', 'not_checked'] as const;
 
-const incidentsQuery = z
+export const incidentsQuery = z
   .object({
     ...pageQuery,
     status: z.enum(['open', 'acknowledged', 'resolved', 'active']).optional(),
@@ -31,7 +31,7 @@ const incidentsQuery = z
   })
   .strict();
 
-const deliveriesQuery = z
+export const deliveriesQuery = z
   .object({
     ...pageQuery,
     provider: z.string().regex(PROVIDER_RE).optional(),
@@ -44,7 +44,7 @@ const deliveriesQuery = z
   })
   .strict();
 
-const promptQuery = z.object({ builder: z.enum(BUILDERS) }).strict();
+export const promptQuery = z.object({ builder: z.enum(BUILDERS) }).strict();
 
 function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const r = schema.safeParse(input);

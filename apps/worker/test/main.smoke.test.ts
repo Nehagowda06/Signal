@@ -19,11 +19,14 @@ afterAll(async () => {
 
 // Child gets ONLY an explicit env (no inherited secrets). PATH is a fixed system path + the node dir.
 const SAFE_PATH = `${dirname(process.execPath)}:/usr/local/bin:/usr/bin:/bin`;
-const TSX = resolve(import.meta.dirname, '../../../node_modules/.bin/tsx');
+// node + tsx loader, one process: .bin/tsx is a shell shim that Windows cannot spawn.
+const NODE_ARGS = ['--import', 'tsx'];
+// Windows has no SIGTERM (kill() terminates the process), so a graceful exit 0 is only provable on POSIX.
+const STOPPED = process.platform === 'win32' ? null : 0;
 const MAIN = resolve(import.meta.dirname, '../src/main.ts');
 
 function spawnWorker(extraEnv: Record<string, string>): { out: () => string; exit: Promise<number | null>; kill: (s: NodeJS.Signals) => void } {
-  const child = spawn(TSX, [MAIN], { env: { PATH: SAFE_PATH, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [...NODE_ARGS, MAIN], { env: { PATH: SAFE_PATH, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', (d: Buffer) => { out += d.toString(); });
   child.stderr.on('data', (d: Buffer) => { out += d.toString(); });
@@ -56,7 +59,7 @@ describe('worker process (real binary)', () => {
     } finally {
       w.kill('SIGTERM');
     }
-    expect(await w.exit).toBe(0);
+    expect(await w.exit).toBe(STOPPED);
     expect(w.out()).toContain('worker started');
     expect(w.out()).toContain('email not configured'); // planning runs, mails wait queued
     const password = new URL(env.db.url).password;
@@ -106,7 +109,7 @@ describe('worker process (real binary)', () => {
       w.kill('SIGTERM');
       server.close();
     }
-    expect(await w.exit).toBe(0);
+    expect(await w.exit).toBe(STOPPED);
     for (const secret of [KEY, SECRET, r.email]) expect(w.out()).not.toContain(secret);
   }, 60_000);
 
@@ -145,7 +148,7 @@ describe('worker process (real binary)', () => {
       w.kill('SIGTERM');
       await smtp.close();
     }
-    expect(await w.exit).toBe(0);
+    expect(await w.exit).toBe(STOPPED);
     for (const secret of [PASS, SECRET, r.email, USER]) expect(w.out()).not.toContain(secret);
   }, 60_000);
 

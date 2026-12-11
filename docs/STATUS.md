@@ -3,7 +3,7 @@
 Rules: CLAUDE.md. Decisions: docs/adr/ (002 = PROPOSED). Updated 2026-12-11. User merges; nothing deployed.
 
 ## Phase 01: built and green locally. NOT closed.
-Left: CI run (needs push) · merge · user OK on the items under "Needs the user". Phase 02 not started.
+Left: CI run (needs PRs) · merge · user OK on the items under "Needs the user". Phase 02 not started.
 
 ### Exit criteria
 | Criterion | Status |
@@ -31,8 +31,8 @@ Left: CI run (needs push) · merge · user OK on the items under "Needs the user
 | P1.12 Early-gate smoke | partial: CI job written, never run |
 | P2 / P3 / P4 | not (not started) |
 
-## Branches (stacked, local unless said; merge in this order)
-`p1/project-rename` (PR #4, open, pushed) → `p1/alert-delivery-status` → `p1/ingest-fuzz` → `p1/fix-codes` → `p1/dashboard-wiring` → `p1/retention-health` → `p1/readiness` → `p1/exit-demo`.
+## Branches (stacked, all pushed 2026-12-11; merge in this order)
+`p1/project-rename` (PR #4, open) → `p1/alert-delivery-status` → `p1/ingest-fuzz` → `p1/fix-codes` → `p1/dashboard-wiring` → `p1/retention-health` → `p1/readiness` → `p1/exit-demo`.
 Redundant old locals: `p1/win-portability-fixes`, `p1/openapi-monitors`, `p1/monitor-run-now`, `p1/api-contract`.
 
 ## Migrations (order = merge order)
@@ -46,7 +46,7 @@ Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `176536
 - Not exercised: real DNS/TLS to the internet, egress firewall, real Supabase admin delete, real mail.
 
 ## Needs the user
-1. Approve push of the stack + PRs (merge PR #4 first). CI has not seen any of it.
+1. Open the PRs (merge PR #4 first). CI runs on pull requests only, so it has not seen any of it.
 2. Apply the five migrations to Supabase.
 3. Deploy secrets: `SUPABASE_SERVICE_ROLE_KEY` (core worker only, required in production), `METRICS_TOKEN`, Gmail SMTP set. Supabase "Confirm email" on.
 4. Accept or change ADR 002 (limits + Gmail).

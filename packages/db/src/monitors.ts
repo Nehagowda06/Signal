@@ -158,6 +158,28 @@ export async function updateMonitor(
 }
 
 /**
+ * "Run now": only makes the row due; the monitor process does the fetch (safeFetch never runs in the API).
+ * Safe for retry/double click (row lock): already due or in flight → no-op. A result younger than `minGapSeconds`
+ * refuses, so run-now cannot beat the minimum interval against a target.
+ */
+export async function runMonitorNow(tx: UserTx, i: { projectId: string; id: string; now: Date; minGapSeconds: number }): Promise<MonitorRecord> {
+  const c = clientOf(tx);
+  const r = await c.query<{ enabled: boolean; in_flight: boolean; next_run_at: Date; last_checked_at: Date | null }>(
+    'SELECT enabled, lease_id IS NOT NULL AS in_flight, next_run_at, last_checked_at FROM monitors WHERE id = $1 AND project_id = $2 FOR UPDATE',
+    [i.id, i.projectId],
+  );
+  const m = r.rows[0];
+  if (!m) throw new PermanentError('not_found');
+  if (!m.enabled) throw new PermanentError('invalid_request');
+  if (!m.in_flight && m.next_run_at > i.now) {
+    const waitMs = m.last_checked_at === null ? 0 : m.last_checked_at.getTime() + i.minGapSeconds * 1000 - i.now.getTime();
+    if (waitMs > 0) throw new PermanentError('rate_limited', { retryAfterSeconds: Math.ceil(waitMs / 1000) });
+    await c.query('UPDATE monitors SET next_run_at = $3 WHERE id = $1 AND project_id = $2', [i.id, i.projectId, i.now.toISOString()]);
+  }
+  return getMonitor(tx, i.projectId, i.id);
+}
+
+/**
  * Delete + silently resolve its live incident (no "recovered" mail: nothing recovered, the monitor was removed).
  * Checks cascade. Idempotent: unknown id → not_found.
  */

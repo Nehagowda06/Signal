@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { claimDueMonitors } from '@signal/db';
 import { createTestDatabase, type TestDatabase } from '@signal/db/testing';
 import { createLogger, parseConfig } from '@signal/shared';
 import { FakeClock } from '@signal/shared/testing';
@@ -103,7 +104,7 @@ describe('authn + tenant isolation (I1)', () => {
   it('no token → 401 on every route', async () => {
     const app = build();
     const id = randomUUID();
-    for (const [m, url] of [['GET', coll(id)], ['POST', coll(id)], ['GET', item(id, id)], ['PATCH', item(id, id)], ['DELETE', item(id, id)]] as const) {
+    for (const [m, url] of [['GET', coll(id)], ['POST', coll(id)], ['GET', item(id, id)], ['PATCH', item(id, id)], ['DELETE', item(id, id)], ['POST', `${item(id, id)}/run`]] as const) {
       expect((await call(app, undefined, m, url, m === 'GET' || m === 'DELETE' ? undefined : good)).status).toBe(401);
     }
   });
@@ -120,10 +121,12 @@ describe('authn + tenant isolation (I1)', () => {
     expect((await call(app, b, 'GET', item(pa, m.json.id))).status).toBe(404);
     expect((await call(app, b, 'PATCH', item(pa, m.json.id), { name: 'x' })).status).toBe(404);
     expect((await call(app, b, 'DELETE', item(pa, m.json.id))).status).toBe(404);
+    expect((await call(app, b, 'POST', `${item(pa, m.json.id)}/run`)).status).toBe(404);
     // own project id + foreign monitor id → also 404
     expect((await call(app, b, 'GET', item(pb, m.json.id))).status).toBe(404);
     expect((await call(app, b, 'PATCH', item(pb, m.json.id), { name: 'x' })).status).toBe(404);
     expect((await call(app, b, 'DELETE', item(pb, m.json.id))).status).toBe(404);
+    expect((await call(app, b, 'POST', `${item(pb, m.json.id)}/run`)).status).toBe(404);
     expect((await q('SELECT name FROM monitors WHERE id = $1', [m.json.id]))[0]).toEqual({ name: 'Health' });
   });
 
@@ -289,5 +292,61 @@ describe('quota + rate limit (I14)', () => {
     const pid = await project(app, u);
     expect((await call(app, u, 'POST', coll(pid), { ...good, intervalSeconds: 120 })).status).toBe(400);
     expect((await call(app, u, 'POST', coll(pid), { ...good, intervalSeconds: 300 })).status).toBe(201);
+  });
+});
+
+describe('run now', () => {
+  const HOUR = 3_600_000;
+  const at = (ms: number): string => new Date(clock.now().getTime() + ms).toISOString();
+  async function idle(app: App, lastCheckedAgoMs: number | null): Promise<{ u: U; pid: string; id: string; run: string }> {
+    const u = await user();
+    const pid = await project(app, u);
+    const id = (await call(app, u, 'POST', coll(pid), good)).json.id;
+    await q('UPDATE monitors SET next_run_at = $2, last_checked_at = $3 WHERE id = $1', [id, at(HOUR), lastCheckedAgoMs === null ? null : at(-lastCheckedAgoMs)]);
+    return { u, pid, id, run: `${item(pid, id)}/run` };
+  }
+  const schedule = async (id: string): Promise<{ due: string; lease: string | null }> => {
+    const r = (await q<{ next_run_at: Date; lease_id: string | null }>('SELECT next_run_at, lease_id FROM monitors WHERE id = $1', [id]))[0];
+    return { due: r?.next_run_at.toISOString() ?? '', lease: r?.lease_id ?? null };
+  };
+
+  it('202: makes the monitor due, the scheduler claims it; repeat while in flight is a no-op', async () => {
+    const app = build();
+    const m = await idle(app, HOUR);
+    const res = await Promise.all(Array.from({ length: 5 }, () => call(app, m.u, 'POST', m.run)));
+    expect(res.map((r) => r.status)).toEqual([202, 202, 202, 202, 202]);
+    expect((await schedule(m.id)).due).toBe(at(0));
+    const claimed = await claimDueMonitors(db.poolAs('worker_monitor'), { now: clock.now(), limit: 100, leaseMs: 60_000, workerId: 'w' });
+    expect(claimed.map((c) => c.id)).toContain(m.id);
+    const leased = await schedule(m.id);
+    expect((await call(app, m.u, 'POST', m.run)).status).toBe(202);
+    expect(await schedule(m.id)).toEqual(leased);
+  });
+
+  it('cannot beat the minimum interval: 429 + Retry-After, schedule untouched; allowed at the boundary', async () => {
+    const app = build();
+    const recent = await idle(app, 20_000);
+    const r = await call(app, recent.u, 'POST', recent.run);
+    expect([r.status, r.json.error.code, r.headers['retry-after']]).toEqual([429, 'rate_limited', '40']);
+    expect((await schedule(recent.id)).due).toBe(at(HOUR));
+    const boundary = await idle(app, 60_000);
+    expect((await call(app, boundary.u, 'POST', boundary.run)).status).toBe(202);
+    const never = await idle(app, null);
+    expect((await call(app, never.u, 'POST', never.run)).status).toBe(202);
+  });
+
+  it('disabled monitor → 400, stays unscheduled', async () => {
+    const app = build();
+    const m = await idle(app, HOUR);
+    await call(app, m.u, 'PATCH', item(m.pid, m.id), { enabled: false });
+    expect((await call(app, m.u, 'POST', m.run)).status).toBe(400);
+    expect((await schedule(m.id)).due).toBe(at(HOUR));
+  });
+
+  it('shares the per-user monitor rate limit', async () => {
+    const app = build({ RATE_LIMIT_MONITOR_PER_MINUTE: '1' });
+    const m = await idle(app, HOUR);
+    expect((await call(app, m.u, 'POST', m.run)).status).toBe(429);
+    expect((await schedule(m.id)).due).toBe(at(HOUR));
   });
 });

@@ -135,6 +135,7 @@ describe('responses match the documented schemas', () => {
     const byMonitor = { projectId, monitorId: monitor.id as string };
     await hit('get', monitorColl, 200, as({ params: inEnv }));
     await hit('get', monitorItem, 200, as({ params: byMonitor }));
+    await hit('post', `${monitorItem}/run`, 202, as({ params: byMonitor }));
     await hit('patch', monitorItem, 200, as({ params: byMonitor, payload: { enabled: false } }));
     await q(
       `INSERT INTO monitor_checks (id, project_id, environment_id, monitor_id, checked_at, class, status, ms, error_code, bytes, assertions, transition)

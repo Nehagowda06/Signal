@@ -1,76 +1,147 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Copy, KeyRound, Mail, RefreshCw, Shield, TriangleAlert } from 'lucide-react';
-import { Button, PageHeading } from '../components/UI';
+import React, { useState } from 'react';
+import { Copy, KeyRound, Shield } from 'lucide-react';
+import ProjectGate from '../components/console/ProjectGate';
+import { Empty, ErrorState, Loading } from '../components/console/States';
+import { Button, PageHeading, StatusBadge } from '../components/UI';
 import { useProjects } from '../context/AppContext';
-import * as settingsAdapter from '../lib/settingsAdapter';
+import { api } from '../lib/api';
+import { formatTime, label, RULE_TEXT } from '../lib/format';
+import { useLoad, usePages } from '../lib/useLoad';
+import { useToast } from '../lib/useToast';
 
-const notificationOptions = [
-  ['critical', 'Critical incidents', 'Send an alert as soon as a critical issue is detected.'],
-  ['failed', 'Webhook processing failures', 'Notify when an application-reported handler outcome fails.'],
-  ['recovered', 'Incident recovery', 'Send a follow-up when an incident returns to normal.'],
-  ['daily', 'Daily reliability summary', 'A short summary of event volume and API health.'],
-];
+function Card({ id, number, title, subtitle, children }) {
+  return <section className="settings-card" id={id}><div className="settings-card-head"><div><h3>{title}</h3><p>{subtitle}</p></div><span className="settings-card-number">{number}</span></div>{children}</section>;
+}
 
-export default function SettingsPage() {
-  const { projects, activeProject } = useProjects();
-  const [email, setEmail] = useState('');
-  const [notifications, setNotifications] = useState({ critical: true, failed: true, recovered: false, daily: false });
-  const [environment, setEnvironment] = useState('test');
-  const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [toast, setToast] = useState('');
-  const [oneTimeSecret, setOneTimeSecret] = useState('');
+function Row({ title, detail, children }) {
+  return <div className="notification-option"><div><b>{title}</b><small>{detail}</small></div><div>{children}</div></div>;
+}
 
-  useEffect(() => {
-    let active = true;
-    if (!activeProject?.id) return () => { active = false; };
-    settingsAdapter.getProjectSettings(activeProject.id).then(settings => {
-      if (!active) return;
-      setEmail(settings.alertEmail || '');
-      setNotifications(current => ({ ...current, ...(settings.notifications || {}) }));
-    }).catch(error => { if (active) setToast(error.message || 'Could not load project settings.'); });
-    setOneTimeSecret('');
-    return () => { active = false; };
-  }, [activeProject?.id]);
+function State({ state, what }) {
+  if (state.error) return <ErrorState error={state.error} onRetry={state.reload}/>;
+  return state.loading ? <Loading what={what}/> : null;
+}
 
-  const notify = message => { setToast(message); window.setTimeout(() => setToast(''), 3000); };
-  const toggle = key => setNotifications(current => ({ ...current, [key]: !current[key] }));
+function General({ project, notify }) {
+  const { renameProject, deleteProject } = useProjects();
+  const [name, setName] = useState(project.name);
   const save = async event => {
     event.preventDefault();
-    if (!activeProject?.id) return;
-    setBusy(true); setSaved(false);
-    try {
-      const result = await settingsAdapter.updateProjectSettings(activeProject.id, { alertEmail: email, notifications });
-      setSaved(true);
-      notify(result.mode === 'preview' ? 'Saved in this browser preview.' : 'Project settings saved.');
-    } catch (error) { notify(error.message || 'Could not save settings.'); }
-    finally { setBusy(false); }
+    try { await renameProject(project.id, name.trim()); notify('Project renamed.'); }
+    catch (error) { notify(error.message); }
   };
-  const rotateKey = async () => {
-    if (!activeProject?.id) return;
-    setBusy(true); setOneTimeSecret('');
-    try {
-      const result = await settingsAdapter.rotateProjectApiKey(activeProject.id, environment);
-      setOneTimeSecret(result.secret);
-      notify('New key created. Copy it now; it will not be shown again.');
-    } catch (error) { notify(error.message || 'Key rotation is unavailable.'); }
-    finally { setBusy(false); }
+  const remove = async () => {
+    if (window.prompt(`This deletes "${project.name}", revokes its keys and removes its data. Type the project name to confirm.`) !== project.name) return;
+    try { await deleteProject(project.id); notify('Project deleted.'); }
+    catch (error) { notify(error.message); }
   };
-
-  if (!projects.length || !activeProject) return <><PageHeading eyebrow="WORKSPACE / CONFIGURATION" title="Settings" subtitle="Project settings become available after you create a project."/><div className="settings-card"><p>No project is selected. Create a project to configure notifications and credentials.</p></div></>;
-
-  return <>
-    <PageHeading eyebrow="PROJECT / CONFIGURATION" title="Settings" subtitle={`Manage settings for ${activeProject.name}. Credentials are never displayed unless a server returns a newly created key.`}/>
-    <form className="settings-layout" onSubmit={save}>
-      <aside className="settings-anchor"><a className="active" href="#general">General</a><a href="#credentials">API credentials</a><a href="#notifications">Notifications</a><a href="#privacy">Data & privacy</a></aside>
-      <div className="settings-main-column">
-        <section className="settings-card" id="general"><div className="settings-card-head"><div><h3>General</h3><p>Project identity and alert destination.</p></div><span className="settings-card-number">01</span></div><div className="settings-form-grid"><label>Project name<input value={activeProject.name} readOnly aria-readonly="true"/><small>Project names are managed from the project directory.</small></label><label>Environment<select value={environment} onChange={event => { setEnvironment(event.target.value); setOneTimeSecret(''); }}><option value="test">Test</option><option value="live">Live</option></select></label><label className="full-field">Alert recipient email<input type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="alerts@yourcompany.com"/><small>No address is prefilled. Add the inbox that should receive reliability alerts.</small></label></div></section>
-        <section className="settings-card" id="credentials"><div className="settings-card-head"><div><h3>API credentials</h3><p>Keys are environment-scoped and generated by the server.</p></div><span className="settings-card-number">02</span></div><div className="api-key-card"><div className="api-key-label"><KeyRound size={14}/> {environment.toUpperCase()} INGESTION KEY</div><div className="api-key-empty"><Shield size={17}/><span><b>Secret not available in this view</b><small>For security, existing keys are never retrievable. Rotate or create a key to receive a new one-time secret.</small></span></div>{oneTimeSecret && <div className="api-key-value"><code>{oneTimeSecret}</code><button type="button" onClick={() => { navigator.clipboard?.writeText(oneTimeSecret); notify('One-time key copied. Store it securely now.'); }} aria-label="Copy new API key"><Copy size={15}/></button></div>}<p>Keep ingestion keys on your server. Never expose them in browser code, URLs, screenshots or public repositories.</p></div><div className="credential-bottom"><span><Shield size={14}/> Existing secrets are never shown again</span><button type="button" disabled={busy} onClick={rotateKey}><RefreshCw size={13}/> Create / rotate {environment} key</button></div></section>
-        <section className="settings-card" id="notifications"><div className="settings-card-head"><div><h3>Notifications</h3><p>Choose which reliability events should reach your inbox.</p></div><span className="settings-card-number">03</span></div><div className="notification-options">{notificationOptions.map(([key, title, description]) => <div className="notification-option" key={key}><div><b>{title}</b><small>{description}</small></div><button type="button" className={`toggle-switch ${notifications[key] ? 'on' : ''}`} onClick={() => toggle(key)} aria-label={`Toggle ${title}`} aria-pressed={Boolean(notifications[key])}><i/></button></div>)}</div><div className="notification-recipient"><Mail size={14}/><span>Sending to <b>{email || 'no recipient configured'}</b></span></div></section>
-        <section className="settings-card privacy-settings" id="privacy"><div className="settings-card-head"><div><h3>Data & privacy</h3><p>Telemetry is designed to capture operational metadata, not full customer payloads.</p></div><span className="settings-card-number">04</span></div><div className="privacy-points"><div><Check size={14}/><span>Payload bodies are not collected by default.</span></div><div><Check size={14}/><span>Sanitized error messages are stored for debugging.</span></div><div><Check size={14}/><span>Ingestion credentials are intended for server-side use.</span></div></div><div className="retention-row"><span>Event history retention</span><b>Defined by workspace plan <small>provided by the service when connected</small></b></div></section>
-        <div className="settings-save-row"><span>{saved ? <><Check size={14}/> Saved</> : 'Settings are scoped to the selected project.'}</span><Button variant="blue" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</Button></div>
-      </div>
+  return <Card id="general" number="01" title="General" subtitle="Project identity.">
+    <form className="settings-form-grid" onSubmit={save}>
+      <label className="full-field">Project name<input required maxLength={80} value={name} onChange={event => setName(event.target.value)}/><small>Stack: {label(project.workflow)}. It is fixed when the project is created.</small></label>
+      <Button variant="blue" type="submit">Save name</Button>
     </form>
+    <div className="credential-bottom"><span><Shield size={14}/> Deleting cannot be undone</span><button type="button" onClick={remove}>Delete project</button></div>
+  </Card>;
+}
+
+function Keys({ project, env, notify }) {
+  const keys = usePages(cursor => api.listApiKeys({ projectId: project.id, env, query: { limit: 10, cursor } }), [project.id, env]);
+  const [name, setName] = useState('');
+  const [secret, setSecret] = useState('');
+  const create = async event => {
+    event.preventDefault();
+    try {
+      const created = await api.createApiKey({ projectId: project.id, env, body: { label: name.trim() } });
+      setSecret(created.secret); setName(''); keys.reload();
+    } catch (error) { notify(error.code === 'limit_reached' ? 'Two keys are already active. Revoke one first.' : error.message); }
+  };
+  const revoke = async key => {
+    if (!window.confirm(`Revoke "${key.label}"? Apps using it stop reporting immediately.`)) return;
+    try { await api.revokeApiKey({ projectId: project.id, env, keyId: key.id }); notify('Key revoked.'); keys.reload(); }
+    catch (error) { notify(error.message); }
+  };
+  const copy = () => navigator.clipboard.writeText(secret).then(() => notify('Key copied.'), () => notify('Select the key and copy it.'));
+  return <Card id="credentials" number="02" title="API credentials" subtitle={`Keys for the ${env} environment. Two can be active, so you can rotate without downtime.`}>
+    <div className="api-key-card">
+      <div className="api-key-label"><KeyRound size={14}/> {env.toUpperCase()} INGESTION KEYS</div>
+      {secret && <><div className="api-key-value"><code>{secret}</code><button type="button" onClick={copy} aria-label="Copy new API key"><Copy size={15}/></button></div><p>Copy it now: it is not shown again.</p></>}
+      <p>Keep ingestion keys on your server. Never expose them in browser code, URLs or screenshots.</p>
+    </div>
+    <div className="notification-options">{keys.items.map(key => <Row key={key.id} title={`${key.label} · ${key.prefix}…`} detail={key.revokedAt ? `Revoked ${formatTime(key.revokedAt)}` : `Created ${formatTime(key.createdAt)} · last used ${key.lastUsedAt ? formatTime(key.lastUsedAt) : 'never'}`}>
+      {key.revokedAt ? <StatusBadge value="Revoked"/> : <Button onClick={() => revoke(key)}>Revoke</Button>}
+    </Row>)}</div>
+    <State state={keys} what="keys"/>
+    {keys.next && <Button onClick={keys.loadMore} disabled={keys.loading}>Show older keys</Button>}
+    <form className="settings-form-grid" onSubmit={create}><label>New key label<input required maxLength={60} value={name} onChange={event => setName(event.target.value)} placeholder="e.g. production server"/></label><Button type="submit">Create {env} key</Button></form>
+  </Card>;
+}
+
+function Recipients({ project, env, notify }) {
+  const list = usePages(cursor => api.listAlertRecipients({ projectId: project.id, query: { limit: 25, cursor } }), [project.id]);
+  const [email, setEmail] = useState('');
+  const run = async (action, done) => {
+    try { await action(); notify(done); list.reload(); }
+    catch (error) { notify(error.message); }
+  };
+  const add = event => {
+    event.preventDefault();
+    run(async () => { await api.addAlertRecipient({ projectId: project.id, body: { email: email.trim() } }); setEmail(''); }, 'Added. The address must confirm before it receives alerts.');
+  };
+  return <Card id="notifications" number="03" title="Alert recipients" subtitle="Each address confirms by email before anything is sent to it.">
+    <div className="notification-options">{list.items.map(item => <Row key={item.id} title={item.email} detail={item.suppressed ? 'Blocked after a bounce or complaint' : item.status === 'verified' ? 'Confirmed' : item.status === 'muted' ? 'Muted from an alert email' : 'Waiting for confirmation'}>
+      {item.status === 'pending' && <Button onClick={() => run(() => api.resendAlertVerification({ projectId: project.id, recipientId: item.id }), 'Confirmation sent again.')}>Resend</Button>}{' '}
+      <Button onClick={() => run(() => api.removeAlertRecipient({ projectId: project.id, recipientId: item.id }), 'Recipient removed.')}>Remove</Button>
+    </Row>)}</div>
+    <State state={list} what="recipients"/>
+    {!list.loading && !list.error && list.items.length === 0 && <Empty title="No recipients yet">Alerts are not sent until one address is confirmed.</Empty>}
+    {list.next && <Button onClick={list.loadMore} disabled={list.loading}>Show more</Button>}
+    <form className="settings-form-grid" onSubmit={add}><label>Email address<input type="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} placeholder="alerts@yourcompany.com"/></label><Button type="submit">Add recipient</Button></form>
+    <Button onClick={() => run(() => api.sendTestAlert({ projectId: project.id, env }), 'Test alert queued.')}>Send a test alert</Button>
+  </Card>;
+}
+
+function Rules({ project, env, notify }) {
+  const rules = useLoad(() => api.listAlertRules({ projectId: project.id, env }), [project.id, env]);
+  const toggle = async rule => {
+    try { await api.setAlertRule({ projectId: project.id, env, kind: rule.kind, body: { enabled: !rule.enabled } }); rules.reload(); }
+    catch (error) { notify(error.message); }
+  };
+  return <Card id="rules" number="04" title="Which problems send email" subtitle={`Rules for ${env}. Test alerts are off unless you turn them on.`}>
+    <div className="notification-options">{rules.data?.items.map(rule => <Row key={rule.kind} title={label(rule.kind)} detail={RULE_TEXT[rule.kind] ?? ''}>
+      <button type="button" className={`toggle-switch ${rule.enabled ? 'on' : ''}`} onClick={() => toggle(rule)} aria-label={`Toggle ${label(rule.kind)}`} aria-pressed={rule.enabled}><i/></button>
+    </Row>)}</div>
+    <State state={rules} what="rules"/>
+  </Card>;
+}
+
+function Activity() {
+  const log = usePages(cursor => api.listMyAuditLog({ query: { limit: 10, cursor } }), []);
+  return <Card id="activity" number="05" title="Your activity" subtitle="Security-relevant actions on your account.">
+    <div className="notification-options">{log.items.map(entry => <Row key={entry.id} title={label(entry.action.replaceAll('.', ' '))} detail={formatTime(entry.createdAt)}/>)}</div>
+    <State state={log} what="activity"/>
+    {log.next && <Button onClick={log.loadMore} disabled={log.loading}>Show older</Button>}
+  </Card>;
+}
+
+function Body({ project, env }) {
+  const { setEnvironment } = useProjects();
+  const [toast, notify] = useToast();
+  return <>
+    <PageHeading eyebrow="PROJECT / CONFIGURATION" title="Settings" subtitle={`${project.name} · credentials are only shown once, when created.`} actions={<><Button variant={env === 'test' ? 'blue' : 'secondary'} onClick={() => setEnvironment('test')}>Test</Button><Button variant={env === 'live' ? 'blue' : 'secondary'} onClick={() => setEnvironment('live')}>Live</Button></>}/>
+    <div className="settings-layout">
+      <aside className="settings-anchor"><a className="active" href="#general">General</a><a href="#credentials">API credentials</a><a href="#notifications">Recipients</a><a href="#rules">Alert rules</a><a href="#activity">Activity</a></aside>
+      <div className="settings-main-column">
+        <General project={project} notify={notify}/>
+        <Keys project={project} env={env} notify={notify}/>
+        <Recipients project={project} env={env} notify={notify}/>
+        <Rules project={project} env={env} notify={notify}/>
+        <Activity/>
+      </div>
+    </div>
     {toast && <div className="toast-message" role="status">{toast}</div>}
   </>;
+}
+
+export default function SettingsPage() {
+  return <ProjectGate>{(project, env) => <Body key={`${project.id}:${env}`} project={project} env={env}/>}</ProjectGate>;
 }

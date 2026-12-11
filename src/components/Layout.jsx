@@ -3,13 +3,14 @@ import { NavLink, Outlet, useLocation, Link, useNavigate } from 'react-router-do
 import { Activity, AlertTriangle, Blocks, ChevronDown, CircleHelp, Globe2, Menu, Webhook, X, Bell, Search, Command, FolderKanban, Settings, UserRound, LogOut, BookOpen, CreditCard } from 'lucide-react';
 import { BrandMark } from './UI';
 import { useAuth, useProjects } from '../context/AppContext';
+import ProjectBanners from './console/ProjectBanners';
 
 const nav = [
   { label: 'Projects', to: '/app/projects', icon: FolderKanban },
   { label: 'Overview', to: '/app/overview', icon: Activity },
-  { label: 'Webhook events', to: '/app/events', icon: Webhook, count: '2' },
+  { label: 'Webhook events', to: '/app/events', icon: Webhook },
   { label: 'API checks', to: '/app/checks', icon: Globe2 },
-  { label: 'Incidents', to: '/app/incidents', icon: AlertTriangle, count: '2' },
+  { label: 'Incidents', to: '/app/incidents', icon: AlertTriangle },
   { label: 'Integrations', to: '/app/integrations', icon: Blocks }
 ];
 
@@ -21,7 +22,7 @@ export default function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { activeProject } = useProjects();
+  const { activeProject, environment, setEnvironment } = useProjects();
   const title = nav.find(n => n.to === location.pathname)?.label || (location.pathname.endsWith('/settings') ? 'Settings' : location.pathname.endsWith('/new') ? 'New project' : 'Project setup');
 
   useEffect(() => {
@@ -47,9 +48,9 @@ export default function Layout() {
       <div className="sidebar-brand-row"><Link to="/app/projects" aria-label="Signal projects"><BrandMark/></Link><button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={18}/></button></div>
       <Link className="workspace-select" to="/app/projects"><span className="workspace-cube">{activeProject?.name?.slice(0, 1).toUpperCase() || 'S'}</span><span><b>{activeProject?.name || 'Your projects'}</b><small>Project workspace</small></span><ChevronDown size={14}/></Link>
       <div className="nav-label">WORKSPACE</div>
-      <nav className="console-nav" aria-label="Workspace navigation">{nav.map(({ label, to, icon: Icon, count }) => <NavLink key={to} to={to} onClick={() => setMobileOpen(false)}><Icon size={16}/><span>{label}</span>{count && <em>{count}</em>}</NavLink>)}</nav>
+      <nav className="console-nav" aria-label="Workspace navigation">{nav.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to} onClick={() => setMobileOpen(false)}><Icon size={16}/><span>{label}</span></NavLink>)}</nav>
       <div className="sidebar-bottom">
-        <div className="sidebar-mini-status"><span className="pulse-green"/><div><b>Preview workspace</b><small>Connect your project to begin</small></div></div>
+        <div className="sidebar-mini-status"><span className="pulse-green"/><div><b>{environment === 'live' ? 'Live' : 'Test'} environment</b><small>{activeProject?.name || 'No project yet'}</small></div></div>
       </div>
     </aside>
 
@@ -59,7 +60,7 @@ export default function Layout() {
         <div className="crumbs"><Link to="/app/projects">Projects</Link><b>/</b><span>{activeProject?.name || 'Workspace'}</span><b>/</b><strong>{title}</strong></div>
         <div className="topbar-actions">
           <div className="top-search"><Search size={14}/><span>Search anything</span><kbd><Command size={10}/> K</kbd></div>
-          <div className="env-select-wrap"><button className="env-select" onClick={() => setEnvOpen(v => !v)}><i/>Test environment<ChevronDown size={12}/></button>{envOpen && <div className="env-menu"><button onClick={() => setEnvOpen(false)}><i/>Test <small>isolated</small></button><button onClick={() => setEnvOpen(false)}><span className="env-dot-preview"/>Live <small>production</small></button></div>}</div>
+          <div className="env-select-wrap"><button className="env-select" onClick={() => setEnvOpen(v => !v)}><i/>{environment === 'live' ? 'Live' : 'Test'} environment<ChevronDown size={12}/></button>{envOpen && <div className="env-menu"><button onClick={() => { setEnvironment('test'); setEnvOpen(false); }}><i/>Test <small>isolated</small></button><button onClick={() => { setEnvironment('live'); setEnvOpen(false); }}><span className="env-dot-preview"/>Live <small>production</small></button></div>}</div>
           <button className="top-icon" aria-label="Notifications"><Bell size={16}/></button>
           <button className="top-help" onClick={() => navigate('/docs')}><CircleHelp size={15}/> Help</button>
           <div className="profile-menu-wrap" ref={profileRef}>
@@ -77,7 +78,7 @@ export default function Layout() {
           </div>
         </div>
       </header>
-      <div className="console-content"><Outlet/></div>
+      <div className="console-content"><ProjectBanners/><Outlet/></div>
     </main>
     {mobileOpen && <button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Close menu"/>}
   </div>;

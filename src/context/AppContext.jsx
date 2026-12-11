@@ -1,70 +1,97 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import * as authAdapter from '../lib/authAdapter';
-import * as projectRepository from '../lib/projectRepository';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api } from '../lib/api';
+import * as auth from '../lib/auth';
+import { useLoad } from '../lib/useLoad';
 
 const AuthContext = createContext(null);
 const ProjectContext = createContext(null);
+const ACTIVE_KEY = 'signal.activeProject';
+const MAX_PAGES = 10;
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const runAuth = async action => {
+  useEffect(() => auth.watchUser(next => {
+    // Same person after a token refresh keeps the same object, so views do not reload.
+    setUser(current => (current && next && current.id === next.id ? current : next));
+    setReady(true);
+  }), []);
+
+  const run = useCallback(async action => {
     setBusy(true);
     try {
-      const result = await action();
-      setUser(result.user);
-      return result;
+      return await action();
     } finally {
       setBusy(false);
     }
-  };
+  }, []);
 
   const value = useMemo(() => ({
     user,
+    ready,
     busy,
-    signIn: credentials => runAuth(() => authAdapter.signInWithCredentials(credentials)),
-    signUp: credentials => runAuth(() => authAdapter.signUpWithCredentials(credentials)),
-    devBypass: () => runAuth(() => authAdapter.createDevelopmentSession()),
-    signOut: async () => {
-      await authAdapter.signOutSession();
-      setUser(null);
-    }
-  }), [user, busy]);
+    signIn: credentials => run(() => auth.signIn(credentials)),
+    signUp: credentials => run(() => auth.signUp(credentials)),
+    signOut: () => run(() => auth.signOut()),
+  }), [user, ready, busy, run]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-export function ProjectProvider({ children }) {
-  const [projects, setProjects] = useState([]);
-  const [activeProjectId, setActiveProjectId] = useState(null);
+/** Every project of the signed-in user. The count is capped by the server quota; the page loop is bounded too. */
+async function allProjects() {
+  const items = [];
+  let cursor;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const result = await api.listProjects({ query: { limit: 100, cursor } });
+    items.push(...result.items);
+    if (!result.nextCursor) break;
+    cursor = result.nextCursor;
+  }
+  return items;
+}
 
-  useEffect(() => {
-    let mounted = true;
-    projectRepository.listProjects().then(items => {
-      if (mounted) {
-        setProjects(items);
-        const storedId = projectRepository.getStoredActiveProjectId();
-        const preferred = items.some(item => item.id === storedId) ? storedId : items[0]?.id || null;
-        setActiveProjectId(current => current || preferred);
-      }
-    }).catch(error => { if (mounted) console.error('Could not load projects:', error); });
-    return () => { mounted = false; };
+export function ProjectProvider({ children }) {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  const loaded = useLoad(() => (userId ? allProjects() : Promise.resolve([])), [userId]);
+  const [selectedId, setSelectedId] = useState(() => sessionStorage.getItem(ACTIVE_KEY));
+  const [environment, setEnvironment] = useState('test');
+
+  const projects = loaded.data ?? [];
+  const activeProject = projects.find(project => project.id === selectedId) ?? projects[0] ?? null;
+
+  const selectProject = useCallback(id => {
+    setSelectedId(id);
+    sessionStorage.setItem(ACTIVE_KEY, id);
   }, []);
 
-  const activeProject = projects.find(project => project.id === activeProjectId) || null;
-  const value = useMemo(() => ({
+  const value = {
     projects,
     activeProject,
-    selectProject: projectId => { setActiveProjectId(projectId); projectRepository.storeActiveProjectId(projectId); },
+    environment,
+    setEnvironment,
+    selectProject,
+    loading: Boolean(userId) && loaded.loading && loaded.data === null,
+    error: loaded.error,
+    reload: loaded.reload,
     createProject: async input => {
-      const project = await projectRepository.createProject(input);
-      setProjects(current => [project, ...current]);
-      setActiveProjectId(project.id);
-      projectRepository.storeActiveProjectId(project.id);
+      const project = await api.createProject({ body: input });
+      selectProject(project.id);
+      loaded.reload();
       return project;
-    }
-  }), [projects, activeProject]);
+    },
+    renameProject: async (projectId, name) => {
+      await api.updateProject({ projectId, body: { name } });
+      loaded.reload();
+    },
+    deleteProject: async projectId => {
+      await api.deleteProject({ projectId });
+      loaded.reload();
+    },
+  };
 
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;
 }

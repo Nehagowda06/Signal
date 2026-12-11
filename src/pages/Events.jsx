@@ -1,56 +1,88 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDownToLine, ArrowUpRight, Check, ChevronDown, Clock3, Copy, Filter, RefreshCw, Search, X } from 'lucide-react';
-import { events as seedEvents } from '../lib/data';
-import { dataSource } from '../lib/dataSource';
-import { Button, PageHeading, ProviderMark, StatusBadge } from '../components/UI';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronDown, Filter, RefreshCw, Search, X } from 'lucide-react';
+import { DeliveryDetail, DeliveryTable } from '../components/console/Deliveries';
+import { FixPrompt } from '../components/console/FixPrompt';
+import ProjectGate from '../components/console/ProjectGate';
+import { Empty, ErrorState, Loading } from '../components/console/States';
+import { Button, PageHeading } from '../components/UI';
+import { api } from '../lib/api';
+import { useLoad, usePages } from '../lib/useLoad';
 
-export default function Events() {
-  const [rows, setRows] = useState(dataSource.config.USE_MOCK_DATA ? seedEvents.map(e => ({ ...e })) : []);
-  const [activeFilter, setActiveFilter] = useState('All events');
-  const [providerFilter, setProviderFilter] = useState('All sources');
-  const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState(dataSource.config.USE_MOCK_DATA ? seedEvents[0] || null : null);
-  const [tab, setTab] = useState('Request');
-  const [toast, setToast] = useState('');
-  const [replaying, setReplaying] = useState(false);
-  const [metrics, setMetrics] = useState(null);
-  useEffect(() => { let active = true; Promise.all([dataSource.getEvents(), dataSource.getOverview()]).then(([items, overview]) => { if (active) { if (items) { setRows(items); setSelected(items[0] || null); } setMetrics(overview || null); } }).catch(() => {}); return () => { active = false; }; }, []);
-  const filters = ['All events', 'Failed', 'Processed', 'Duplicate'];
-  const filtered = useMemo(() => rows.filter(ev => (activeFilter === 'All events' || ev.status === activeFilter) && (providerFilter === 'All sources' || ev.provider === providerFilter) && `${ev.id} ${ev.type} ${ev.provider} ${ev.endpoint}`.toLowerCase().includes(search.toLowerCase())), [rows, activeFilter, providerFilter, search]);
-  const notify = message => { setToast(message); window.setTimeout(() => setToast(''), 2600); };
-  const exportCsv = () => {
-    const header = ['id','provider','type','status','code','time','duration_ms','endpoint'];
-    const csv = [header.join(','), ...filtered.map(row => header.map(k => JSON.stringify(row[k] ?? '')).join(','))].join('\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    const a = document.createElement('a'); a.href = url; a.download = 'signal-events.csv'; a.click(); URL.revokeObjectURL(url);
-    notify('Event export prepared');
-  };
-  const replay = async () => {
-    if (!selected) return;
-    setReplaying(true);
-    try { await dataSource.replayEvent(selected.id); setRows(prev => prev.map(e => e.id === selected.id ? { ...e, status: 'Queued', attempt: e.attempt + 1 } : e)); setSelected(prev => ({ ...prev, status: 'Queued', attempt: prev.attempt + 1 })); notify(`Replay queued for ${selected.id}`); }
-    catch { notify('Could not queue replay'); }
-    finally { setReplaying(false); }
-  };
+const TABS = [
+  ['All events', {}], ['Failed', { outcome: 'failed' }], ['Processed', { outcome: 'processed' }],
+  ['Duplicate', { outcome: 'skipped_duplicate' }], ['Unfinished', { outcome: 'in_progress' }], ['Invalid signature', { signature: 'invalid' }],
+];
+const FLAGS = [['', 'Any flag'], ['synthetic', 'Test events'], ['conflict', 'Conflicting reports'], ['envMismatch', 'Mode mismatch']];
+
+/** Plain-English hint and fix prompt of the incident this run belongs to. */
+function Hint({ projectId, incidentId }) {
+  const incident = useLoad(() => api.getIncident({ projectId, incidentId }), [projectId, incidentId]);
+  if (incident.error) return <ErrorState error={incident.error} onRetry={incident.reload}/>;
+  if (!incident.data) return <Loading what="the explanation"/>;
+  const { guide } = incident.data;
+  return <div className="inspector-section">
+    <div className="inspector-label">WHAT THIS MEANS</div>
+    <p><b>{guide.title}</b></p>
+    <p>{guide.observed}</p>
+    <Link to={`/app/incidents?incident=${incidentId}`}>Open the incident</Link>
+    <FixPrompt loadPrompt={builder => api.getFixPrompt({ projectId, incidentId, query: { builder } })}/>
+  </div>;
+}
+
+function Inspector({ project, env, deliveryId, onClose }) {
+  const detail = useLoad(() => api.getDelivery({ projectId: project.id, env, deliveryId }), [project.id, env, deliveryId]);
+  return <aside className="event-inspector">
+    <div className="inspector-header"><div><span className="inspector-eyebrow">EVENT DETAILS</span><h3>Inspect event</h3></div><button type="button" onClick={onClose} className="inspector-close" aria-label="Close details"><X size={16}/></button></div>
+    {detail.error && <ErrorState error={detail.error} onRetry={detail.reload}/>}
+    {!detail.error && !detail.data && <Loading what="the event"/>}
+    {detail.data && <>
+      <DeliveryDetail detail={detail.data}/>
+      {detail.data.incidents[0] && <Hint projectId={project.id} incidentId={detail.data.incidents[0].id}/>}
+    </>}
+  </aside>;
+}
+
+function Body({ project, env }) {
+  const [tab, setTab] = useState(0);
+  const [provider, setProvider] = useState('');
+  const [typed, setTyped] = useState('');
+  const [eventType, setEventType] = useState('');
+  const [flag, setFlag] = useState('');
+  const [selected, setSelected] = useState(null);
+  const query = { ...TABS[tab][1], provider, eventType, ...(flag ? { [flag]: true } : {}), limit: 25 };
+  const list = usePages(cursor => api.listDeliveries({ projectId: project.id, env, query: { ...query, cursor } }), [project.id, env, tab, provider, eventType, flag]);
+  const filtered = tab !== 0 || provider || eventType || flag;
+  const reset = () => { setTab(0); setProvider(''); setTyped(''); setEventType(''); setFlag(''); };
+
   return <>
-    <PageHeading eyebrow="EVENT LOG / PRODUCTION" title="Webhook events" subtitle="Inspect application-reported outcomes across every connected provider." actions={<Button onClick={exportCsv}><ArrowDownToLine size={14}/> Export CSV</Button>}/>
-    <div className="event-kpis"><div><small>EVENTS TODAY</small><b>{metrics ? metrics.eventsReceived.toLocaleString() : '—'}</b><span className="kpi-positive">{metrics ? `↗ ${metrics.eventsChange}` : 'Waiting for data'}</span></div><div><small>SUCCESS RATE</small><b>{metrics?.successRate || '—'}</b><span className="kpi-positive">{metrics ? `↗ ${metrics.successChange}` : 'Not connected'}</span></div><div><small>FAILED</small><b>{metrics?.failedHandlers ?? '—'}</b><span className="kpi-negative">{metrics ? `${metrics.newFailures} new in last hour` : 'Not connected'}</span></div><div><small>AVG. PROCESSING</small><b>{metrics?.avgProcessingMs ?? '—'} <i>ms</i></b><span className="kpi-subtle">across handlers</span></div></div>
+    <PageHeading eyebrow={`EVENT LOG / ${env.toUpperCase()}`} title="Webhook events" subtitle="What your handler reported for every run, newest first." actions={<Button onClick={list.reload}><RefreshCw size={14}/> Refresh</Button>}/>
     <div className="event-workspace">
       <section className="events-list-panel">
-        <div className="event-volume-strip"><div className="event-volume-head"><span>EVENT ACTIVITY</span><b>LAST 24 HOURS</b></div><div className="event-volume-bars">{Array.from({ length: 72 }, (_, i) => <i key={i} style={{ height: `${10 + ((i * 19 + i * i * 7) % 68)}%` }} className={i === 45 || i === 46 ? 'event-volume-fail' : ''}/>)}</div><div className="event-volume-scale"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>NOW</span></div></div>
-        <div className="event-toolbar"><div className="event-tabs">{filters.map(f => <button key={f} onClick={() => setActiveFilter(f)} className={activeFilter === f ? 'active' : ''}>{f}<small>{f === 'All events' ? rows.length : rows.filter(e => e.status === f).length}</small></button>)}</div><div className="event-filter-row"><label className="search-input"><Search size={14}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search events, IDs, routes..."/><kbd>/</kbd></label><label className="select-filter"><Filter size={13}/><select value={providerFilter} onChange={e => setProviderFilter(e.target.value)}><option>All sources</option><option>Stripe</option><option>Supabase</option><option>Resend</option><option>GitHub</option></select><ChevronDown size={12}/></label><button className="filter-icon-button" onClick={() => {setSearch(''); setProviderFilter('All sources'); setActiveFilter('All events');}} title="Reset filters"><RefreshCw size={14}/></button></div></div>
-        <div className="event-table-scroll"><table className="event-table"><thead><tr><th>STATUS</th><th>EVENT / SOURCE</th><th>TIME</th><th>ATTEMPTS</th><th>DURATION</th><th></th></tr></thead><tbody>{filtered.map(ev=><tr key={ev.id} onClick={() => {setSelected(ev); setTab('Request');}} className={selected?.id === ev.id ? 'selected' : ''}><td><StatusBadge value={ev.status}/></td><td><div className="event-source-cell"><ProviderMark name={ev.provider} size="sm"/><span><b>{ev.type}</b><small>{ev.id} · {ev.provider}</small></span></div></td><td className="mono-cell">{ev.time}</td><td>{ev.attempt}</td><td>{ev.duration} ms</td><td><button className="row-open" aria-label="Inspect event"><ArrowUpRight size={13}/></button></td></tr>)}</tbody></table>{filtered.length === 0 && <div className="empty-state"><Search size={22}/><b>No events found</b><span>Try another filter or search term.</span></div>}</div>
-        <div className="table-footer"><span>Showing <b>{filtered.length}</b> of <b>{rows.length}</b> events</span><div><button disabled>←</button><button className="current-page">1</button><button disabled>→</button></div></div>
+        <div className="event-toolbar">
+          <div className="event-tabs">{TABS.map(([name], index) => <button type="button" key={name} onClick={() => setTab(index)} className={tab === index ? 'active' : ''}>{name}</button>)}</div>
+          <div className="event-filter-row">
+            <form className="search-input" onSubmit={event => { event.preventDefault(); setEventType(typed.trim()); }}><Search size={14}/><input value={typed} maxLength={100} onChange={event => setTyped(event.target.value)} placeholder="Exact event type, then Enter" aria-label="Event type"/></form>
+            <label className="select-filter"><Filter size={13}/><select value={provider} onChange={event => setProvider(event.target.value)} aria-label="Provider"><option value="">All sources</option><option value="stripe">Stripe</option><option value="resend">Resend</option><option value="github">GitHub</option></select><ChevronDown size={12}/></label>
+            <label className="select-filter"><select value={flag} onChange={event => setFlag(event.target.value)} aria-label="Flag">{FLAGS.map(([value, name]) => <option key={name} value={value}>{name}</option>)}</select><ChevronDown size={12}/></label>
+            <button type="button" className="filter-icon-button" onClick={reset} title="Reset filters"><RefreshCw size={14}/></button>
+          </div>
+        </div>
+        <div className="event-table-scroll">
+          <DeliveryTable items={list.items} selectedId={selected} onSelect={setSelected}/>
+          {list.error && <ErrorState error={list.error} onRetry={list.reload}/>}
+          {list.loading && <Loading what="events"/>}
+          {!list.loading && !list.error && list.items.length === 0 && (filtered
+            ? <Empty title="No events match these filters"/>
+            : <Empty title="No events yet"><Link to={`/app/projects/${project.id}/setup`}>Finish setup</Link> to start receiving them.</Empty>)}
+        </div>
+        <div className="table-footer"><span>Showing <b>{list.items.length}</b> events</span>{list.next && <Button onClick={list.loadMore} disabled={list.loading}>Load older</Button>}</div>
       </section>
-      {selected && <aside className="event-inspector">
-        <div className="inspector-header"><div><span className="inspector-eyebrow">EVENT DETAILS</span><h3>Inspect event</h3></div><button onClick={() => setSelected(null)} className="inspector-close"><X size={16}/></button></div>
-        <div className="inspector-event-title"><div className="inspector-provider"><ProviderMark name={selected.provider}/><div><b>{selected.type}</b><small>{selected.id}</small></div></div><StatusBadge value={selected.status}/></div>
-        <div className="inspector-metrics"><div><small>HTTP</small><b className={selected.code >= 400 ? 'text-danger' : ''}>{selected.code}</b></div><div><small>DURATION</small><b>{selected.duration} <i>ms</i></b></div><div><small>ATTEMPTS</small><b>{selected.attempt}</b></div></div>
-        <div className="inspector-section"><div className="inspector-label">PROCESSING TIMELINE</div><div className="inspect-timeline"><div className="inspect-step"><i className="step-green"><Check size={10}/></i><div><b>Webhook received</b><small>{selected.time}.101 · {selected.endpoint}</small></div></div><div className="inspect-step"><i className="step-green"><Check size={10}/></i><div><b>Signature result reported</b><small>{selected.signature} · application telemetry</small></div></div><div className="inspect-step"><i className={selected.status === 'Failed' ? 'step-red' : 'step-green'}>{selected.status === 'Failed' ? '!' : <Check size={10}/>}</i><div><b>Handler {selected.status === 'Failed' ? 'failed' : selected.status === 'Queued' ? 'queued for replay' : 'completed'}</b><small>{selected.detail}</small></div></div></div></div>
-        <div className="inspector-section"><div className="inspector-label inspector-tab-row"><span>REQUEST DATA</span><div><button className={tab === 'Request' ? 'active' : ''} onClick={() => setTab('Request')}>Request</button><button className={tab === 'Response' ? 'active' : ''} onClick={() => setTab('Response')}>Response</button></div></div><div className="inspector-code-head"><span>{tab === 'Request' ? 'application/json' : 'application/http'}</span><button onClick={() => {navigator.clipboard?.writeText(tab === 'Request' ? JSON.stringify({ id: selected.id, type: selected.type, provider: selected.provider, endpoint: selected.endpoint }, null, 2) : selected.response); notify('Copied to clipboard');}}><Copy size={12}/> Copy</button></div><pre className="inspector-code">{tab === 'Request' ? JSON.stringify({ id: selected.id, type: selected.type, provider: selected.provider, endpoint: selected.endpoint, signature: selected.signature, environment: selected.env, request_id: selected.requestId }, null, 2) : `HTTP/1.1 ${selected.response}\nX-Request-ID: ${selected.requestId}\nX-Processing-Time: ${selected.duration}ms\n\n${selected.detail}`}</pre></div>
-        <div className="inspector-footer"><span><Clock3 size={12}/> {selected.ago}</span><Button variant="blue" onClick={replay} disabled={replaying || selected.status === 'Processed'}><RefreshCw size={13} className={replaying ? 'spin' : ''}/> {replaying ? 'Queueing…' : 'Replay event'}</Button></div>
-      </aside>}
+      {selected && <Inspector project={project} env={env} deliveryId={selected} onClose={() => setSelected(null)}/>}
     </div>
-    {toast && <div className="toast-message">{toast}</div>}
   </>;
+}
+
+export default function Events() {
+  return <ProjectGate>{(project, env) => <Body key={`${project.id}:${env}`} project={project} env={env}/>}</ProjectGate>;
 }

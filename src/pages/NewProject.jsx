@@ -20,8 +20,8 @@ export default function NewProject() {
   const continueToWorkflow = event => {
     event.preventDefault();
     const cleanName = name.trim();
-    if (cleanName.length < 2 || cleanName.length > 60) {
-      setError('Use a project name between 2 and 60 characters.');
+    if (cleanName.length < 2 || cleanName.length > 80) {
+      setError('Use a project name between 2 and 80 characters.');
       return;
     }
     setError('');
@@ -33,7 +33,7 @@ export default function NewProject() {
     setSaving(true);
     setError('');
     try {
-      const project = await createProject({ name: name.trim(), workflowId, workflowLabel: selectedWorkflow.title });
+      const project = await createProject({ name: name.trim(), workflow: workflowId });
       navigate(`/app/projects/${project.id}/setup`);
     } catch (cause) {
       setError(cause?.message || 'We could not create this project. Please try again.');
@@ -49,8 +49,8 @@ export default function NewProject() {
       <div className="creation-heading"><Eyebrow>START WITH THE BASICS</Eyebrow><h1>Give your project<br/><em>a name.</em></h1><p>This is the application you want Signal to monitor. You can change the name later.</p></div>
       <form className="creation-name-panel" onSubmit={continueToWorkflow}>
         <label htmlFor="project-name">Project name</label>
-        <input id="project-name" autoFocus maxLength={60} value={name} onChange={event => { setName(event.target.value); setError(''); }} placeholder="e.g. Acme Commerce" aria-describedby="project-name-help project-name-error"/>
-        <div className="creation-input-meta"><small id="project-name-help">Use a name you'll recognize in your project directory.</small><small>{name.trim().length}/60</small></div>
+        <input id="project-name" autoFocus maxLength={80} value={name} onChange={event => { setName(event.target.value); setError(''); }} placeholder="e.g. Acme Commerce" aria-describedby="project-name-help project-name-error"/>
+        <div className="creation-input-meta"><small id="project-name-help">Use a name you'll recognize in your project directory.</small><small>{name.trim().length}/80</small></div>
         {error && <p className="creation-error" id="project-name-error" role="alert">{error}</p>}
         <div className="creation-environments"><div className="creation-environment-icon"><Layers3 size={17}/></div><div><b>Two environments, created automatically</b><p>Every project starts with isolated Test and Live environments. You can configure them separately later.</p><div className="environment-preview-pills"><span><i/> Test</span><span><i/> Live</span></div></div><ShieldCheck size={17} className="creation-shield"/></div>
         <div className="creation-actions"><span>STEP 01 <b>PROJECT DETAILS</b></span><button className="button button-blue" type="submit" disabled={name.trim().length < 2}>Choose a workflow <ArrowRight size={15}/></button></div>

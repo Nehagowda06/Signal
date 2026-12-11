@@ -34,6 +34,8 @@ interface Patch {
   livemode: boolean | null;
   object_type: string | null;
   object_id: string | null;
+  provider_created_at: Date | null;
+  api_version: string | null;
   signature: string | null;
   reject_reason: string | null;
   outcome: string | null;
@@ -55,7 +57,7 @@ interface Patch {
 }
 
 const EMPTY: Omit<Patch, 'provider'> = {
-  event_id: null, event_type: null, livemode: null, object_type: null, object_id: null, signature: null, reject_reason: null,
+  event_id: null, event_type: null, livemode: null, object_type: null, object_id: null, signature: null, reject_reason: null, provider_created_at: null, api_version: null,
   outcome: null, http_status: null, duration_ms: null, error_code: null, error_class: null, error_message: null, steps: null,
   finish_canon: null, started_at: null, clock_suspect: false, sdk_version: null, sdk_runtime: null, sdk_instance: null,
   release: null, deploy_env: null, synthetic: null,
@@ -80,6 +82,7 @@ function startPatch(r: StartRecord, now: Date): Patch {
 const verifiedPatch = (r: VerifiedRecord, eventType: string): Patch => ({
   ...EMPTY, provider: r.provider, signature: 'valid', event_id: r.event_id, event_type: eventType,
   livemode: r.livemode ?? null, object_type: r.object_type ?? null, object_id: r.object_id ?? null,
+  provider_created_at: r.provider_created === undefined ? null : new Date(r.provider_created * 1000), api_version: r.api_version ?? null,
 });
 
 const rejectPatch = (r: RejectRecord): Patch => ({ ...EMPTY, provider: r.provider, signature: 'invalid', reject_reason: r.reason });
@@ -113,10 +116,10 @@ const UPSERT_DELIVERY = `
 INSERT INTO deliveries (project_id, environment_id, delivery_id, provider, event_id, event_type, livemode, object_type, object_id,
   signature, reject_reason, outcome, http_status_returned, duration_ms, error_code, error_class, error_message, steps, finish_canon,
   started_at, clock_suspect, sdk_version, sdk_runtime, sdk_instance, release, deploy_env, synthetic, env_mismatch,
-  first_received_at, last_received_at)
+  first_received_at, last_received_at, provider_created_at, api_version)
 VALUES ($1, $2, $3, $4, $5, $6, $7::boolean, $8, $9, COALESCE($10, 'not_checked'), $11, $12, $13::smallint, $14::integer, $15, $16, $17,
   $18::jsonb, $19, $20::timestamptz, $21::boolean, $22, $23, $24::uuid, $25, $26, COALESCE($27::boolean, false),
-  ($7::boolean IS NOT NULL AND $7::boolean <> ($29 = 'live')), $28::timestamptz, $28::timestamptz)
+  ($7::boolean IS NOT NULL AND $7::boolean <> ($29 = 'live')), $28::timestamptz, $28::timestamptz, $30::timestamptz, $31)
 ON CONFLICT (environment_id, delivery_id) DO UPDATE SET
   provider = LEAST(deliveries.provider, EXCLUDED.provider),
   event_id = LEAST(deliveries.event_id, EXCLUDED.event_id),
@@ -124,6 +127,8 @@ ON CONFLICT (environment_id, delivery_id) DO UPDATE SET
   livemode = ${MERGED_LIVEMODE},
   object_type = LEAST(deliveries.object_type, EXCLUDED.object_type),
   object_id = LEAST(deliveries.object_id, EXCLUDED.object_id),
+  provider_created_at = LEAST(deliveries.provider_created_at, EXCLUDED.provider_created_at),
+  api_version = LEAST(deliveries.api_version, EXCLUDED.api_version),
   signature = CASE WHEN signature_rank(EXCLUDED.signature) > signature_rank(deliveries.signature) THEN EXCLUDED.signature ELSE deliveries.signature END,
   reject_reason = LEAST(deliveries.reject_reason, EXCLUDED.reject_reason),
   ${fin('outcome')}, ${fin('http_status_returned')}, ${fin('duration_ms')}, ${fin('error_code')}, ${fin('error_class')},
@@ -136,7 +141,7 @@ ON CONFLICT (environment_id, delivery_id) DO UPDATE SET
   release = LEAST(deliveries.release, EXCLUDED.release),
   deploy_env = LEAST(deliveries.deploy_env, EXCLUDED.deploy_env),
   synthetic = deliveries.synthetic OR EXCLUDED.synthetic,
-  conflict = deliveries.conflict OR ${['provider', 'event_id', 'event_type', 'livemode', 'object_type', 'object_id', 'outcome'].map(differs).join(' OR ')},
+  conflict = deliveries.conflict OR ${['provider', 'event_id', 'event_type', 'livemode', 'object_type', 'object_id', 'provider_created_at', 'api_version', 'outcome'].map(differs).join(' OR ')},
   env_mismatch = (${MERGED_LIVEMODE} IS NOT NULL AND ${MERGED_LIVEMODE} <> ($29 = 'live')),
   first_received_at = LEAST(deliveries.first_received_at, EXCLUDED.first_received_at),
   last_received_at = GREATEST(deliveries.last_received_at, EXCLUDED.last_received_at)
@@ -176,12 +181,15 @@ ON CONFLICT (environment_id, sdk_instance) DO UPDATE SET
 // Event row is DERIVED from valid deliveries (I5/I6): recomputed under a per-event lock, so it depends only on the
 // final delivery set, never on arrival order. No valid delivery left → row removed.
 const REFRESH_EVENT = `
-INSERT INTO events (project_id, environment_id, provider, event_id, event_type, livemode, object_type, object_id, created_at)
-SELECT $1, $2, $3, $4, min(event_type), bool_and(livemode), min(object_type), min(object_id), $5::timestamptz
+INSERT INTO events (project_id, environment_id, provider, event_id, event_type, livemode, object_type, object_id, created_at,
+  provider_created_at, api_version)
+SELECT $1, $2, $3, $4, min(event_type), bool_and(livemode), min(object_type), min(object_id), $5::timestamptz,
+  min(provider_created_at), min(api_version)
 FROM deliveries WHERE environment_id = $2 AND provider = $3 AND event_id = $4 AND signature = 'valid'
 HAVING count(*) > 0
 ON CONFLICT (environment_id, provider, event_id, trust) DO UPDATE SET
-  event_type = EXCLUDED.event_type, livemode = EXCLUDED.livemode, object_type = EXCLUDED.object_type, object_id = EXCLUDED.object_id`;
+  event_type = EXCLUDED.event_type, livemode = EXCLUDED.livemode, object_type = EXCLUDED.object_type, object_id = EXCLUDED.object_id,
+  provider_created_at = EXCLUDED.provider_created_at, api_version = EXCLUDED.api_version`;
 
 /**
  * Apply one validated batch in the caller's tx (I7: data + detect job commit together; 202 only after commit).
@@ -258,7 +266,7 @@ export async function applyBatch(tx: IngestTx, records: readonly IngestRecord[],
         tx.projectId, tx.environmentId, id, p.provider, p.event_id, p.event_type, p.livemode, p.object_type, p.object_id,
         p.signature, p.reject_reason, p.outcome, p.http_status, p.duration_ms, p.error_code, p.error_class, p.error_message,
         p.steps, p.finish_canon, p.started_at, p.clock_suspect, p.sdk_version, p.sdk_runtime, p.sdk_instance, p.release,
-        p.deploy_env, p.synthetic, nowIso, tx.env,
+        p.deploy_env, p.synthetic, nowIso, tx.env, p.provider_created_at, p.api_version,
       ]);
       const row = res.rows[0];
       if (!row) throw new Error('delivery upsert returned no row');

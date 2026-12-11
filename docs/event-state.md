@@ -12,7 +12,7 @@ Rules it must satisfy: I4 dedupe by constraint · I5 trust · I6 order-independe
 | kind | carries | notes |
 |---|---|---|
 | start | delivery_id, provider, started_at, sdk{version,runtime,instance}, release, deploy_env, synthetic | |
-| verified | delivery_id, provider, signature=valid, event_id, event_type, livemode, object_type, object_id | only way to link an event |
+| verified | delivery_id, provider, signature=valid, event_id, event_type, livemode, object_type, object_id, provider_created?, api_version? | only way to link an event |
 | reject | delivery_id, provider, signature=invalid, reason code | no event_id accepted |
 | finish | delivery_id, provider, outcome, http_status_returned, duration_ms, error{code,class,message≤500 scrubbed}, steps[≤20] | self-sufficient (works if start lost/late) |
 | call | delivery_id, seq, outbound summary (host only, status, ms, timeout_set, outcome) | union by seq |
@@ -20,7 +20,7 @@ Rules it must satisfy: I4 dedupe by constraint · I5 trust · I6 order-independe
 
 ## Merge (field-wise, commutative + idempotent → I6)
 - Absent field never overwrites. Same record re-applied = no-op. Telemetry retry (same delivery_id) = same row.
-- Identity fields (provider, event_id, event_type, livemode, object_*): equal → keep; null→value → set; **conflict → smallest value wins, `conflict=true`** (deterministic, not arrival-based).
+- Identity fields (provider, event_id, event_type, livemode, object_*, provider_created_at, api_version; the last two are the sender's claim, never ordered by): equal → keep; null→value → set; **conflict → smallest value wins, `conflict=true`** (deterministic, not arrival-based).
 - `signature`: rank invalid > valid > not_checked (highest wins). `outcome`: rank failed > processed > skipped_duplicate > none (highest wins; conflict flagged). `synthetic`: true wins.
 - finish payload (status, duration, error, steps) comes from the winning-outcome finish record; tie → smallest canonical JSON. `calls`: union by seq, first value per seq by same tie rule.
 - Counters (event counts, stats) change only when the delivery row is first inserted (`ON CONFLICT DO NOTHING RETURNING`, I4). Event row: atomic upsert in same tx.

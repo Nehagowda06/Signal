@@ -1,9 +1,9 @@
 # PROGRESS — source of truth (update after every milestone)
 
-Rules: CLAUDE.md. Decisions: docs/adr/ (002 = PROPOSED). Updated 2026-12-11. User merges; nothing deployed.
+Rules: CLAUDE.md. Decisions: docs/adr/ (002, 004 = PROPOSED). Updated 2026-12-11. User merges; nothing deployed.
 
 ## Phase 01: COMPLETE WITH ACCEPTED DEFERRALS (not fully implemented), closed 2026-12-11 on user OK
-Deferred: P1.0 `migrator` role → deployment · P1.8 `SIG_MODE_MISMATCH` → Phase 02 planning (docs/adr/003, docs/backlog.md). Next: Phase 02 only on user go; not started.
+Deferred: P1.0 `migrator` role → deployment · P1.8 `SIG_MODE_MISMATCH` → Phase 02 planning (docs/adr/003, docs/backlog.md). Phase 02 started 2026-12-11.
 
 ### Exit criteria
 | Criterion | Status |
@@ -29,7 +29,15 @@ Deferred: P1.0 `migrator` role → deployment · P1.8 `SIG_MODE_MISMATCH` → Ph
 | P1.10 Retention + self-health | done: docs/operations.md |
 | P1.11 Readiness | done: six checks, setup step 4 |
 | P1.12 Early-gate smoke | done: runs in CI |
-| P2 / P3 / P4 | not (not started) |
+| P3 / P4 | not (not started) |
+
+## Phase 02 (workflow A: Supabase + Stripe / Resend)
+| Milestone | Status |
+|---|---|
+| P2.1 Runtime proof | partial (from P1.4: `EdgeRuntime.waitUntil` detected, Deno in CI, single-file bundle 8.5 KB gzip). Missing: example Edge function, `npm:` import path, real Supabase Edge runtime, cold-start cost, local smoke doc |
+| P2.2 Stripe adapter · P2.3 result helper · P2.4 expected steps · P2.5 wrapper + env check · P2.6 diagnosis · P2.7 Resend · P2.8 quickstarts · P2.9 readiness | not |
+
+Blocked on: ADR 004 OK (core changes, P2.2+), tool downloads (P2.1), npm publish choice (P2.1).
 
 ## Branches
 All Phase 01 work merged into `main` (PR #5, f931ae0, 2026-12-11).

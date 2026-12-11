@@ -1,0 +1,10 @@
+# ADR 004 — Phase 02 core changes (2026-12-11) — Status: PROPOSED (needs user OK)
+Phase 02 doc: "Core change needed → STOP". All expand-only (nothing dropped or retyped), one migration per milestone, each with tenant keys + RLS.
+| Change | For | Detail |
+|---|---|---|
+| incident kinds `payment_not_applied`, `env_var_missing`, `email_status_not_applied` | P2.4, 2.5, 2.7 | widen CHECK on `incidents` + `alert_rules`; alert defaults, fix codes, OpenAPI enums |
+| new table: expected-step rules (per environment) | P2.4 | provider, event_type, steps, any_of, enabled; off until user or quickstart enables |
+| new ingest record `config` + table `config_reports` | P2.5 | env var NAMES only, bounded, latest per environment; server ships before SDK |
+| `monitors.kind` column (`http` default, `endpoint_probe`) | P2.6 | same safeFetch path, different classification |
+| optional event fields `provider_created_at`, `api_version` | P2.2 | allowlisted; never used for ordering (I13) |
+Unchanged: auth, tenant model, safeFetch. DB result codes (P2.3) fit the existing step `code` field: no schema change.

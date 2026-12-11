@@ -47,6 +47,13 @@ export const monitorPaths: ZodOpenApiPathsObject = {
       responses: { '204': noContent('Deleted'), ...resourceErrors() },
     },
   },
+  '/v1/projects/{projectId}/monitors/{monitorId}/run': {
+    post: {
+      operationId: 'runMonitor', security: session, requestParams: { path: byId },
+      description: 'Schedules a check now; the result appears in the check history. 400: monitor disabled. 429: checked too recently.',
+      responses: { '202': json(monitorSchema, 'Scheduled'), ...resourceErrors(400) },
+    },
+  },
   '/v1/projects/{projectId}/monitors/{monitorId}/checks': {
     get: {
       operationId: 'listMonitorChecks', security: session, requestParams: { path: byId, query: checksQuery },

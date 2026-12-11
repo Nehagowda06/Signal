@@ -1,7 +1,7 @@
 # Dashboard API (P1.9a: read side + incident actions)
 
 Scope of this slice: the data the dashboard lists and detail-views, plus acknowledge/resolve. **No migration, no new dependency.**
-Not in this slice (P1.9b): OpenAPI emission + generated client, `API_CONTRACT.md` reconcile, frontend wiring, monitor run-now,
+Not in this slice (P1.9b): OpenAPI emission + generated client, `API_CONTRACT.md` reconcile, frontend wiring, monitor run-now (since built),
 audit-log read (needs a SELECT grant: migration).
 
 Auth for every route below: Supabase JWT + project ownership (`authz: 'dashboard:project'`, choke point in `authz.ts`). The repo
@@ -20,6 +20,7 @@ All routes share the existing per-IP + per-user rate limit (acknowledge/resolve 
 | `GET  …/incidents/:incidentId/fix-prompt?builder=` | Copy-fix-prompt for one of the 6 builders (built per request, `no-store`) |
 | `POST …/incidents/:incidentId/acknowledge` · `…/resolve` | State change, idempotent, audited (`incident.acknowledge`, `incident.resolve`) |
 | `GET  /v1/projects/:projectId/monitors/:monitorId/checks` | Monitor history, newest first |
+| `POST /v1/projects/:projectId/monitors/:monitorId/run` | Run now (202, async): see docs/monitor.md |
 
 Resource naming: the list/detail resource is **deliveries** (one row per handler run, incl. rejected ones), not "events": an invalid
 -signature delivery carries an untrusted event id and must not look like a verified event (I5). The id in the URL is the SDK

@@ -1,9 +1,10 @@
 # PROGRESS — source of truth (update after every milestone)
 
-Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-10. User merges; nothing deployed.
+Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-11. User merges; nothing deployed.
 
 ## Done
-- **P1.9b OpenAPI contract (branch `p1/openapi-monitors`, local, not merged):** OpenAPI 3.1 from zod for every route except `/healthz` + `/readyz`. `pnpm openapi` writes docs/openapi.json + src/lib/api-types.d.ts. Tests fail when: committed files drift, a registered route is undocumented (or reverse), a real response stops matching its schema. Dev deps zod-openapi 6.0.3, openapi-typescript 7.13.0 (peer wants TS 5, repo on TS 6: output compiles). Not yet: run-now, audit read (migration), API_CONTRACT reconcile, frontend wiring.
+- **P1.9b monitor run-now (branch `p1/monitor-run-now`, not merged):** `POST /v1/projects/:projectId/monitors/:monitorId/run` → 202. Only makes the monitor due; the monitor process fetches. Refused: disabled (400), last result younger than `MONITOR_MIN_INTERVAL_S` (429 + Retry-After), per-user monitor rate limit (429). Already due / in flight → no-op. No migration, no new dep.
+- **P1.9b OpenAPI contract (merged, PR #1 of the new repo):** OpenAPI 3.1 from zod for every route except `/healthz` + `/readyz`. `pnpm openapi` writes docs/openapi.json + src/lib/api-types.d.ts. Tests fail when: committed files drift, a registered route is undocumented (or reverse), a real response stops matching its schema. Dev deps zod-openapi 6.0.3, openapi-typescript 7.13.0 (peer wants TS 5, repo on TS 6: output compiles). Not yet then: run-now (see above), audit read (migration), API_CONTRACT reconcile, frontend wiring.
 - **Test + CI fixes (same branch):** (1) intermittent API failures = test harness opened a new pg pool per `poolAs` call → Postgres `too many clients`; now one pool per role (peak connections 64–95 → 18–25). (2) Windows: SDK build script + runtime test path, worker smoke tests spawn node directly (on Windows SIGTERM exit-0 not assertable). (3) Gitleaks: credential-shaped test literals now joined at runtime. History still holds the old literals (commit 45bba9a): a re-scan of that commit still fails.
 - **P1.9a dashboard API, read side (branch `p1/dashboard-api`, PR open, awaiting review):** docs/dashboard-api.md. Overview, setup status, deliveries list/detail, incidents list/detail/acknowledge/resolve, fix guide + copy-fix-prompt endpoint, monitor check history. Keyset paging (microsecond cursor), shaped output, 404 for foreign ids, row-locked idempotent transitions. No migration, no new dep. Not yet: OpenAPI/client, API_CONTRACT reconcile, frontend wiring, monitor run-now, audit read (P1.9b).
 - **P1.8 fix guidance (merged, PR #10):** docs/fix-guidance.md. 23 fix codes, verified-message classifier, static catalog, copy-fix-prompt per builder (injection-fenced), wired into alert emails. Seeds not built: SIG_MISSING_HEADER, SIG_MODE_MISMATCH, PROC_STEP_FAILED, CFG_* (see doc).
@@ -17,9 +18,10 @@ Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-10. User mer
 - #1 P1/foundations · #2 react-router-dom 7.18.7 (audit) · #3 commit-trailer rule · #4 P1/sdk · #5 P1.5 jobs/detectors/incidents · #6 P1.6 alerts · #7 Gmail SMTP provider · #8 P1.7 monitor + safeFetch · #9 RLS policies for global tables (migration 9) · #10 P1.8 fix guidance.
 - Commit rules: NO `Co-Authored-By`, `Claude-Session` or any AI attribution trailer; no Claude as author/committer/reference in commits or PR text. Git identity = repo owner. Enforced by `.githooks/commit-msg` (`git config core.hooksPath .githooks`) + CI `commit-trailers`. No force-push without explicit user GO.
 
-## Tests (last full run, Windows 11 + Testcontainers, branch `p1/openapi-monitors`)
-- 1096 pass, 5 skipped: shared 424, sdk 68 (+4 runtime-matrix skipped: Node20/24/Deno/Bun not installed), db 168, api 190 (+1 opt-in live skipped), worker 246. Lint + typecheck clean. Migration 8 zero→head, populated→head, down verified by the db migration tests.
-- Gitleaks not run locally (not installed).
+## Tests (last full run, Windows 11 + Testcontainers, branch `p1/monitor-run-now`)
+- 1100 pass, 5 skipped: shared 424, sdk 68 (+4 runtime-matrix skipped: Node20/24/Deno/Bun not installed), db 168, api 194 (+1 opt-in live skipped), worker 246 (with `--maxWorkers=2`). Lint + typecheck clean. Migration 8 zero→head, populated→head, down verified by the db migration tests.
+- Gitleaks not run locally (not installed); CI green on `main` after PR #1.
+- Worker timing flakes on a memory-starved Windows machine at default parallelism (fixed-deadline waits expire). `runner.test.ts` "lease lost" also had a race in the test itself (subscribed to `abort` without checking `signal.aborted`); fixed.
 - P1.7 adds 429 tests vs the P1.6 run (shared +250, db +22, api +62, worker +95): SSRF corpus + assertion table + state machine + config; safeFetch vs local servers (rebinding flip, slow-drip, huge body, redirect-to-private, identity encoding); monitor repos, fencing, least-privilege; runner/scheduler double-run, kill mid-check, caps; API authz/tenant/mass-assignment/SSRF/quota/rate; real-binary monitor process.
 - Known flaky (pre-existing, not P1.7): `apps/api/test/app.test.ts` "request id … replaces malformed" fails ~1 run in 100 when the random UUID contains the letters `bad`. Not touched (out of scope).
 - Not exercised here: CI workflow remotely, real DNS/TLS to the internet, egress firewall.
@@ -38,7 +40,7 @@ Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-10. User mer
 - None. Sandbox: `service postgresql start`; `export TEST_DATABASE_ADMIN_URL=<local superuser URL>` in every shell (throwaway PG only).
 
 ## Next step
-- User: review `p1/openapi-monitors`. Decision needed: frontend wiring scope. Then rest of P1.9b (run-now, audit read, API_CONTRACT reconcile), P1.10 retention/purge (incl. `monitor_checks`).
+- User: review `p1/monitor-run-now`. Decisions needed: frontend wiring scope; migration for audit-log read (SELECT grant). Then API_CONTRACT reconcile, P1.10 retention/purge (incl. `monitor_checks`).
 
 ## Backend milestones (done | partial | not)
 
@@ -53,7 +55,7 @@ Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-10. User mer
 | P1.6 Alerts | done (merged, PR #6); email via Gmail SMTP (merged, PR #7); migration applied to Supabase; real send needs Gmail App Password + secrets (see Pending) |
 | P1.7 API health monitor + safeFetch | done (merged, PR #8) — migration applied to Supabase; egress firewall = deploy phase |
 | P1.8 Fix guidance | done (merged, PR #10) — docs/fix-guidance.md; no migration, no new dep; dashboard display + copy button = P1.9 |
-| P1.9 Dashboard API + frontend wiring | partial — P1.9a read side + incident actions built (PR open); OpenAPI/client, contract reconcile, frontend wiring, run-now, audit read = P1.9b |
+| P1.9 Dashboard API + frontend wiring | partial — P1.9a read side + incident actions, OpenAPI/client (merged), monitor run-now (unmerged) built; contract reconcile, frontend wiring, audit read open |
 | P1.10 Retention + self-health | not |
 | P1.11 Readiness framework | not |
 | P1.12 Early-gate smoke | not |

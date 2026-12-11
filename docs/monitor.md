@@ -5,6 +5,8 @@ Code: SSRF/URL rules `packages/shared/src/net.ts`; assertions, classes, state ma
 ## Flow
 dashboard CRUD (API, JWT) → `monitors` row → **monitor process** claims due rows → safeFetch → judge → `monitor_checks` row + state change + `monitor` job (one tx) → **core worker** `monitor` queue → incident `monitor_down` → `alert` job (P1.6 planner/mail).
 
+Run now (`POST …/monitors/:monitorId/run`, 202): sets `next_run_at = now`, nothing else; the fetch stays in the monitor process. Disabled → 400. Last result younger than `MONITOR_MIN_INTERVAL_S` → 429 (run-now cannot beat the minimum interval). Already due or leased → no-op. Not audited (no config change).
+
 ## Monitor config (GET only, MVP)
 url, interval (≥ `MONITOR_MIN_INTERVAL_S`, default 60 s), timeout (default 10 s, cap 30 s), expected status (`200` or `[200,299]`, default 2xx), optional latency threshold, ≤10 assertions, fail/recover thresholds (default 2/2), enabled. Quota per project (`MONITORS_PER_PROJECT`, across envs). Bodies are `.strict()`: project/env/state/lease fields cannot be mass-assigned. No customer headers or secrets stored. URL is stored in WHATWG-normalized form: what we vet = what we fetch.
 Judging fields (url, status, assertions, thresholds, timeout, latency, enabled) bump `config_version` and reset state: an in-flight result for the old config is dropped (fenced).

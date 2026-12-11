@@ -1,5 +1,5 @@
 import {
-  createMonitor, deleteMonitor, getMonitor, listMonitorChecks, listMonitors, updateMonitor, withUserTx,
+  createMonitor, deleteMonitor, getMonitor, listMonitorChecks, listMonitors, runMonitorNow, updateMonitor, withUserTx,
   type MonitorCheckView, type MonitorConfig, type MonitorPatch, type MonitorRecord, type Pool,
 } from '@signal/db';
 import {
@@ -143,6 +143,18 @@ export function monitorRoutes(scope: FastifyInstance, deps: { config: Config; po
       listMonitorChecks(tx, { projectId: projectOf(req).id, monitorId, after: q.cursor === undefined ? undefined : decodeCursor(q.cursor), limit: q.limit }),
     );
     return pageOf(page, checkView);
+  });
+
+  // 202: only scheduled here. The monitor process fetches; poll /checks for the result.
+  scope.post('/v1/projects/:projectId/monitors/:monitorId/run', { config: { authz: 'dashboard:project' } }, async (req, reply) => {
+    const { userId } = authOf(req);
+    limited(userId);
+    const { monitorId } = ids(req.params);
+    if (monitorId === undefined) throw new PermanentError('not_found');
+    const m = await withUserTx(pool, userId, (tx) =>
+      runMonitorNow(tx, { projectId: projectOf(req).id, id: monitorId, now: clock.now(), minGapSeconds: config.monitorMinIntervalS }),
+    );
+    return reply.status(202).send(view(m));
   });
 
   scope.patch('/v1/projects/:projectId/monitors/:monitorId', { config: { authz: 'dashboard:project' } }, async (req) => {

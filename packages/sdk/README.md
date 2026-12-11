@@ -27,6 +27,7 @@ export const POST = monitor.webhook({ provider: 'stripe' }, async (ctx, req: Req
 | `monitor.webhook({provider}, (ctx, ...args) => …)` | Wraps a handler; returns the same result / throws the same error. `provider`: `stripe`, `resend`, `github`, `custom:<slug>`. |
 | `ctx.verify(fn, {event?})` | Runs **your** verifier. Success → signature valid + event identity (Stripe-shaped events auto-read; else pass `event`). Throw → reported as rejected, same error rethrown. Never calling it ⇒ "signature not checked" (a security finding). |
 | `ctx.step(name, fn)` | Times a unit of work (ok/fail, ms, row count of array results). |
+| `ctx.db(name, result, {expectRows?})` | Reports a Supabase result (`{ data, error, count, status }`, duck-typed, no supabase-js import) as a step and **returns it untouched**. `error` → failed step with only its Postgres/PostgREST code (`42501` RLS/privilege, `23505` unique, `23503` foreign key, `PGRST116` no row for `.single()`), never the error text. Fewer rows than `expectRows` → failed step. Writes return no rows unless you add `.select()` or a `count` option; without row information nothing is judged (one warning). Keep handling `error` yourself. |
 | `ctx.skippedDuplicate()` | Your dedupe worked (good, not an incident). |
 | `ctx.meta({…})` | Add identity the verifier result lacked; only used after a successful `verify`. |
 | `ctx.fetch(label, url, init?, {timeoutMs?})` | `fetch` + report of **host only** (never path/query), status, ms, `timeout_set`. Timeouts are opt-in: the SDK never changes yours. |

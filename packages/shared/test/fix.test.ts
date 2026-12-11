@@ -153,6 +153,7 @@ describe('catalog hygiene', () => {
     for (const k of INCIDENT_KINDS) reached.add(classifyIncident({ kind: k, evidence: {} }).code);
     for (const p of FAILED_PATTERNS) reached.add(p.code);
     reached.add(classifyIncident({ kind: 'failed', evidence: { failed_step: 'update_sub' } }).code); // step-failure input
+    for (const step_code of ['db_error:42501', 'db_zero_rows']) reached.add(classifyIncident({ kind: 'failed', evidence: { failed_step: 'update_sub', step_code } }).code); // ctx.db steps (P2.3)
     for (const r of [...CHECK_CLASSES, null]) for (const e of [...CHECK_ERROR_CODES, null]) reached.add(classifyMonitorCheck({ result: r, error: e }));
     for (const c of READINESS_CHECKS) reached.add(c.code); // CFG_*: produced by the readiness checks (P1.11)
     expect([...FIX_CODES].filter((c) => !reached.has(c))).toEqual([]);
@@ -369,6 +370,35 @@ describe('classifier: signature reject reasons and failed steps', () => {
     for (const [reason, code] of [['sig_missing_header', 'SIG_MISSING_HEADER'], ['sig_body_not_raw', 'SIG_BODY_NOT_RAW'], ['sig_timestamp_tolerance', 'SIG_TIMESTAMP_TOLERANCE'], ['stripesignatureverificationerror', 'SIG_INVALID'], ['constructor', 'SIG_INVALID']]) {
       expect(classifyIncident({ kind: 'signature_invalid', evidence: { reason: reason ?? '' } }).code).toBe(code);
     }
+  });
+
+  it('ctx.db steps (P2.3): the step code picks the database codes; patterns still win; anything else stays generic', () => {
+    const c = (step_code: string, extra: Record<string, string> = {}): string => classifyFailure({ failed_step: 'update_sub', step_code, ...extra }).code;
+    for (const code of ['db_error', 'db_error:42501', 'db_error:23505', 'db_error:23503', 'db_error:pgrst116', 'db_error:econnrefused']) expect(c(code)).toBe('PROC_DB_ERROR');
+    expect(c('db_zero_rows')).toBe('PROC_DB_ZERO_ROWS');
+    expect(classifyIncident({ kind: 'failed', evidence: { failed_step: 'x', step_code: 'db_error:42501' } })).toMatchObject({ code: 'PROC_DB_ERROR', via: 'kind' });
+    // look-alikes and unrelated codes are not database failures
+    for (const code of ['db_errors', 'xdb_error', 'db_error_x', 'DB_ERROR', 'db_zero_rows_x', 'db_zero_row', 'pgrst301', '', '42501']) expect(c(code)).toBe('PROC_STEP_FAILED');
+    expect(classifyFailure({ step_code: 'db_error:42501' }).code).toBe('PROC_DB_ERROR'); // evidence from a handler that named no step
+    expect(c('db_error:42501', { error_message: NO_HEADER })).toBe('SIG_MISSING_HEADER'); // a recognised message still wins
+    expect(classifyFailure({ step_code: 7 }).code).toBe('PROC_UNHANDLED'); // non-string tolerated
+  });
+
+  it('ctx.db guidance: shows the step and the database code, labels hypotheses, names the admin key server-side only', () => {
+    const e = { provider: 'stripe', event_type: 'invoice.paid', failed_step: 'update_sub', step_code: 'db_error:42501', error_message: 'boom' };
+    const g = guideFor('failed', e);
+    expect(g).toMatchObject({ code: 'PROC_DB_ERROR', generic: false });
+    expect(g.evidence.map((x) => [x.key, x.value])).toEqual([
+      ['provider', 'stripe'], ['event_type', 'invoice.paid'], ['failed_step', 'update_sub'], ['step_code', 'db_error:42501'], ['error_message', 'boom'],
+    ]);
+    const z = guideFor('failed', { ...e, step_code: 'db_zero_rows' });
+    expect(z.code).toBe('PROC_DB_ZERO_ROWS');
+    for (const guide of [g, z]) {
+      expect(guide.causes.length).toBeGreaterThan(0);
+      expect(JSON.stringify(guide.steps)).toMatch(/admin key/);
+      expect(JSON.stringify([guide.steps, guide.notes])).toMatch(/never|server/i);
+    }
+    expect(JSON.stringify(z.causes)).toMatch(/row-level security/);
   });
 
   it('failed step → PROC_STEP_FAILED, but a recognised error message still wins', () => {

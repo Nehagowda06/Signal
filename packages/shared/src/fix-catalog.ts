@@ -8,7 +8,7 @@ export const FIX_CATALOG_VERSION = 1;
 /** Code families. A code exists only if something produces it (no dead entries). */
 export const FIX_CODES = [
   'SIG_INVALID', 'SIG_MISSING_HEADER', 'SIG_BODY_NOT_RAW', 'SIG_TIMESTAMP_TOLERANCE', 'SIG_UNVERIFIED',
-  'PROC_UNHANDLED', 'PROC_STEP_FAILED', 'PROC_INCOMPLETE', 'PROC_SLOW',
+  'PROC_UNHANDLED', 'PROC_STEP_FAILED', 'PROC_DB_ERROR', 'PROC_DB_ZERO_ROWS', 'PROC_INCOMPLETE', 'PROC_SLOW',
   'DUP_DOUBLE_PROCESSED',
   'ENV_MODE_MISMATCH',
   'NET_NO_TIMEOUT', 'NET_TIMEOUT', 'NET_HTTP_ERROR', 'NET_SLOW',
@@ -55,6 +55,12 @@ const RAW_BODY_NOTES: Hint['notes'] = {
   cursor: 'With Express, mount the webhook route with `express.raw({ type: "application/json" })` BEFORE `app.use(express.json())`.',
   claude_code: 'With Express, mount the webhook route with `express.raw({ type: "application/json" })` BEFORE `app.use(express.json())`.',
   replit: 'With Express, mount the webhook route with `express.raw({ type: "application/json" })` BEFORE `app.use(express.json())`. Keep the signing secret in Replit Secrets, not in code.',
+};
+
+const DB_NOTES: Hint['notes'] = {
+  lovable: 'In a Supabase Edge Function the admin key is already in the function environment (the service role key, or a secret key in newer projects). Create a separate admin client from it for the webhook and keep it out of any code that reaches the browser. It bypasses row-level security.',
+  bolt: 'Create the database client for the webhook route with the admin key from your server environment, not the public key used in the browser. The admin key bypasses row-level security, so it must never reach client code.',
+  claude_code: 'Create the Supabase client for the webhook with the admin key from the server environment, not the public key used in the browser. The admin key bypasses row-level security.',
 };
 
 const BACKGROUND_NOTES: Hint['notes'] = {
@@ -161,6 +167,43 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     ],
     fields: [...WEBHOOK_FIELDS, ['failed_step', 'Failed step'], ['step_code', 'Step error code'], ...ERROR_FIELDS],
     generic: true,
+  },
+  PROC_DB_ERROR: {
+    title: 'A database call in your webhook handler returned an error',
+    observed: 'Your handler reported the result of a database call, and the result carried an error. The step name and the database error code are shown below.',
+    causes: [
+      'Code 42501 can mean a permission or row-level security block: the call ran with a key that may not write this table. A webhook has no signed-in user.',
+      'Code 23505 can mean a row with the same unique value already exists, for example because the provider delivered the same event twice.',
+      'Code 23503 can mean a row refers to another row that does not exist yet.',
+      'Code PGRST116 (shown in lower case) can mean a call that expects exactly one row found none or several.',
+      'Any other code: look it up in the Postgres or PostgREST error list.',
+    ],
+    steps: [
+      'Open the code of the step named below and read the database error code.',
+      'For code 42501: do the webhook\'s database writes with the admin key (service role or secret key), kept in the function secrets and used on the server only.',
+      'Check the error of every database call and make the handler fail, so the provider retries, instead of answering 2xx.',
+      'Make the write safe to repeat (a UNIQUE column on the provider event id), redeliver the event from the provider dashboard and check that this incident clears.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ['failed_step', 'Failed step'], ['step_code', 'Database error code'], ...ERROR_FIELDS],
+    notes: DB_NOTES,
+  },
+  PROC_DB_ZERO_ROWS: {
+    title: 'A database call in your webhook handler returned fewer rows than expected',
+    observed: 'Your handler reported a database call that finished without an error but returned fewer rows than the handler expected. Nothing may have been written.',
+    causes: [
+      'A row-level security policy can hide rows from the key the handler uses, so an update or select matches nothing and returns no error.',
+      'The filter can be wrong, for example an id read from the wrong place in the event.',
+      'The row can be missing, for example because it was not created yet when the webhook arrived.',
+    ],
+    steps: [
+      'Run the same query in the Supabase SQL editor with the same filter values and compare the result.',
+      'Check that the handler creates its database client with the admin key (service role or secret key) from the function secrets. Use it on the server only, never in browser code.',
+      'Check the filter values against the event data and the table.',
+      'Treat zero rows as a failure in the handler: return an error so the provider retries.',
+      'Redeliver the event from the provider dashboard and check that this incident clears.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ['failed_step', 'Failed step'], ['step_code', 'Step result'], ...ERROR_FIELDS],
+    notes: DB_NOTES,
   },
   PROC_INCOMPLETE: {
     title: 'Webhook handler started but never finished',

@@ -151,6 +151,7 @@ function Body({ project, env }) {
         <Recipients project={project} env={env} notify={notify}/>
         <Rules project={project} env={env} notify={notify}/>
         <Activity/>
+        <Account notify={notify}/>
       </div>
     </div>
     {toast && <div className="toast-message" role="status">{toast}</div>}
@@ -158,10 +159,11 @@ function Body({ project, env }) {
 }
 
 export default function SettingsPage() {
+  const { activeProject, loading } = useProjects();
   const [toast, notify] = useToast();
   return <>
     <ProjectGate>{(project, env) => <Body key={`${project.id}:${env}`} project={project} env={env}/>}</ProjectGate>
-    <div className="settings-main-column"><Account notify={notify}/></div>
+    {!loading && !activeProject && <div className="settings-main-column"><Account notify={notify}/></div>}
     {toast && <div className="toast-message" role="status">{toast}</div>}
   </>;
 }

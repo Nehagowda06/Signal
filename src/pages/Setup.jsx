@@ -43,12 +43,12 @@ function Readiness({ projectId, env }) {
   if (!run.data) return <Loading what="readiness"/>;
   const { summary, checks } = run.data;
   return <>
-    <p>{summary.pass} passed, {summary.fail} need work, {summary.unknown} unknown. Unknown means there is not enough data to say.</p>
+    <p>{summary.pass} passed, {summary.fail} to fix, {summary.unknown} unknown. Unknown means there is not enough data to say.</p>
     <div className="setup-check-list">{checks.map(check => <div className="setup-check-row" key={check.id}>
       <span className={`setup-check-status ${TONE[check.status]}`}>{check.status === 'pass' ? <CheckCircle2 size={15}/> : <Circle size={15}/>}</span>
       <span><b>{check.title}</b>
         {check.observed && <small>{check.observed}</small>}
-        {check.evidence.length > 0 && <small>{check.evidence.map(item => `${item.label}: ${item.value}`).join(' · ')}</small>}
+        {check.evidence.length > 0 && <small>{check.evidence.map(item => `${item.label}: ${item.key.startsWith('last_') ? formatTime(item.value) : item.value}`).join(' · ')}</small>}
         {check.causes.length > 0 && <small>Possible causes: {check.causes.join(' ')}</small>}
         {check.steps.map(item => <small key={item}>Next: {item}</small>)}
         <small>Cannot tell: {check.cannotKnow}</small>

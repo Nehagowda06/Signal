@@ -16,3 +16,4 @@ export * from './alerts';
 export * from './fix-catalog';
 export * from './fix-classify';
 export * from './fix-guide';
+export * from './sig-patterns';

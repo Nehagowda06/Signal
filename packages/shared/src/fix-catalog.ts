@@ -5,10 +5,10 @@
 
 export const FIX_CATALOG_VERSION = 1;
 
-/** Code families. CFG_* is reserved: nothing produces a configuration finding yet, so no code exists for it (no dead entries). */
+/** Code families. A code exists only if something produces it (no dead entries). */
 export const FIX_CODES = [
-  'SIG_INVALID', 'SIG_BODY_NOT_RAW', 'SIG_TIMESTAMP_TOLERANCE', 'SIG_UNVERIFIED',
-  'PROC_UNHANDLED', 'PROC_INCOMPLETE', 'PROC_SLOW',
+  'SIG_INVALID', 'SIG_MISSING_HEADER', 'SIG_BODY_NOT_RAW', 'SIG_TIMESTAMP_TOLERANCE', 'SIG_UNVERIFIED',
+  'PROC_UNHANDLED', 'PROC_STEP_FAILED', 'PROC_INCOMPLETE', 'PROC_SLOW',
   'DUP_DOUBLE_PROCESSED',
   'ENV_MODE_MISMATCH',
   'NET_NO_TIMEOUT', 'NET_TIMEOUT', 'NET_HTTP_ERROR', 'NET_SLOW',
@@ -79,6 +79,21 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
     notes: RAW_BODY_NOTES,
   },
+  SIG_MISSING_HEADER: {
+    title: 'Webhook signature header was missing',
+    observed: 'Your handler\'s error says the webhook signature header was missing or unreadable.',
+    causes: [
+      'The code reads the wrong header name, or reads it with the wrong capitalisation from a plain object.',
+      'A proxy, gateway or middleware removed the header before your handler.',
+      'The request did not come from the provider, for example a health check or a manual call to the webhook URL.',
+    ],
+    steps: [
+      'Read the signature header from the incoming request and pass its value to the verifier (for Stripe the header is stripe-signature).',
+      'Check that nothing in front of your handler strips request headers.',
+      'Send a test event from the provider dashboard and check that this incident clears.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
+  },
   SIG_BODY_NOT_RAW: {
     title: 'Webhook body was parsed before verification',
     observed: 'Your handler\'s error says the webhook body was not the raw text the provider sent.',
@@ -130,6 +145,19 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
       'Redeliver the event from the provider dashboard and check that this incident clears.',
     ],
     fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
+    generic: true,
+  },
+  PROC_STEP_FAILED: {
+    title: 'A step in your webhook handler failed',
+    observed: 'Your handler reported an error while processing a webhook, and one of its named steps failed.',
+    causes: ['Signal could not match the error to a known cause. The failed step and the error text below are the best clues.'],
+    steps: [
+      'Open the code of the failed step named below.',
+      'Reproduce it with the provider\'s test event.',
+      'Make the step safe to repeat, so a provider retry finishes the work without doing it twice.',
+      'Redeliver the event from the provider dashboard and check that this incident clears.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ['failed_step', 'Failed step'], ['step_code', 'Step error code'], ...ERROR_FIELDS],
     generic: true,
   },
   PROC_INCOMPLETE: {

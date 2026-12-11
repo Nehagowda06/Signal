@@ -83,6 +83,18 @@ describe('webhook wrapper', () => {
     expect(ofKind(stub.records, 'reject')[0]?.reason).toBe('stripesignatureverificationerror');
   });
 
+  it('a recognised verifier error travels as a reason code, never as text', async () => {
+    reset();
+    const m = monitorFor(stub);
+    const err = Object.assign(new Error('No stripe-signature header value was provided.'), { name: 'StripeSignatureVerificationError' });
+    const h = m.webhook({ provider: 'stripe' }, async (ctx) => {
+      await ctx.verify(() => Promise.reject(err));
+    });
+    await expect(h()).rejects.toBe(err);
+    expect(ofKind(stub.records, 'reject')[0]?.reason).toBe('sig_missing_header');
+    expect(JSON.stringify(stub.records)).not.toContain('stripe-signature header');
+  });
+
   it('async verify success + sync verify success both link identity', async () => {
     reset();
     const m = monitorFor(stub);

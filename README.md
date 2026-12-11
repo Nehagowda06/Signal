@@ -10,7 +10,7 @@ pnpm dev:api   # API on its configured port
 pnpm dev       # dashboard (Vite)
 ```
 
-The dashboard needs `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; the API needs `DASHBOARD_ORIGINS` to include the dashboard's origin. All names: `.env.example`. Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
+The dashboard needs `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; the API needs `DASHBOARD_ORIGINS` to include the dashboard's origin. All names: `.env.example`. Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. End-to-end walk through Phase 1: `pnpm demo` (Docker). Operations: docs/operations.md.
 
 ## Pages
 

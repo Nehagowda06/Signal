@@ -1,0 +1,32 @@
+import React, { useEffect, useState } from 'react';
+import { Activity, ArrowUpRight, Clock3, Globe2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Timer, X } from 'lucide-react';
+import { checks as seedChecks } from '../lib/data';
+import { dataSource } from '../lib/dataSource';
+import { Button, Modal, PageHeading, StatusBadge } from '../components/UI';
+
+export default function Checks() {
+  const [rows, setRows] = useState(dataSource.config.USE_MOCK_DATA ? seedChecks.map(c => ({ ...c, paused: false })) : []);
+  const [modal, setModal] = useState(false);
+  const [running, setRunning] = useState('');
+  const [toast, setToast] = useState('');
+  const [form, setForm] = useState({ name: '', url: '', interval: '1 min', expected: '200' });
+  useEffect(() => { let active = true; dataSource.getChecks().then(items => { if (active && items) setRows(items.map(c => ({ ...c, paused: false }))); }).catch(() => {}); return () => { active = false; }; }, []);
+  const notify = t => { setToast(t); window.setTimeout(() => setToast(''), 2400); };
+  const runNow = async id => { setRunning(id); try { const result = await dataSource.runCheck(id); setRows(prev => prev.map(c => c.id === id ? { ...c, latency: result.latency, status: result.status, last: 'just now' } : c)); notify('Check completed · endpoint responded'); } catch { notify('Check could not be completed'); } finally { setRunning(''); } };
+  const togglePause = async id => { const current = rows.find(c => c.id === id); if (!current) return; const paused = !current.paused; try { await dataSource.updateCheck(id, { paused }); setRows(prev => prev.map(c => c.id === id ? { ...c, paused } : c)); } catch { notify('Could not update check'); } };
+  const addCheck = async e => { e.preventDefault(); const next = { id: `chk_${Date.now()}`, ...form, method: 'GET', status: 'Operational', latency: 0, uptime: '—', region: 'Virginia, US', last: 'not run yet', paused: false }; try { const created = await dataSource.createCheck(next); setRows(prev => [...prev, { ...next, ...created }]); setModal(false); setForm({ name: '', url: '', interval: '1 min', expected: '200' }); notify('New API check added'); } catch { notify('Could not create API check'); } };
+  return <>
+    <PageHeading eyebrow="MONITORING / API CHECKS" title="API checks" subtitle="Scheduled requests that make sure critical endpoints are responding as expected." actions={<Button variant="blue" onClick={() => setModal(true)}><Plus size={14}/> Add check</Button>}/>
+    <div className="check-summary-row"><div><span className="summary-dot green"/><b>{rows.filter(c => c.status === 'Operational' && !c.paused).length}</b><small>Operational</small></div><div><span className="summary-dot amber"/><b>{rows.filter(c => c.status !== 'Operational' && !c.paused).length}</b><small>Degraded</small></div><div><span className="summary-dot gray"/><b>{rows.filter(c => c.paused).length}</b><small>Paused</small></div><div className="summary-last">Last sweep <b>18 seconds ago</b></div></div>
+    <div className="checks-toolbar"><div><b>All monitors</b><span>{rows.length} configured</span></div><div className="checks-toolbar-right"><span><i className="pulse-green"/> AUTO REFRESH ON</span><button className="quiet-icon"><MoreHorizontal size={17}/></button></div></div>
+    <div className="checks-card-list">{rows.map((check, i)=><article className={`api-check-card ${check.paused ? 'is-paused' : ''}`} key={check.id}>
+      <div className="api-check-main"><div className="api-check-icon"><Globe2 size={17}/></div><div className="api-check-title"><div><h3>{check.name}</h3><StatusBadge value={check.paused ? 'Paused' : check.status}/></div><p>{check.url}</p><span><span className="method-chip">{check.method}</span> Expected response <b>{check.expected}</b></span></div></div>
+      <div className="api-check-stats"><div><small>RESPONSE TIME</small><b>{check.latency ? `${check.latency} ms` : '—'}</b><div className="latency-spark">{[15,22,17,31,23,40,34,28,39,30].map((v,j)=><i key={j} style={{height:`${v}px`}}/>)}</div></div><div><small>30-DAY UPTIME</small><b>{check.uptime}</b></div><div><small>CHECK FREQUENCY</small><b>{check.interval}</b></div><div><small>LAST CHECK</small><b>{check.last}</b></div></div>
+      <div className="api-check-actions"><button className="icon-text-action" disabled={!!running || check.paused} onClick={() => runNow(check.id)}><RefreshCw size={13} className={running === check.id ? 'spin' : ''}/>{running === check.id ? 'Running' : 'Run now'}</button><button className="icon-text-action" onClick={() => togglePause(check.id)}>{check.paused ? <Play size={13}/> : <Pause size={13}/>} {check.paused ? 'Resume' : 'Pause'}</button><button className="quiet-icon"><MoreHorizontal size={16}/></button></div>
+    </article>)}</div>
+    <div className="checks-note"><Activity size={15}/><p><b>Checks are synthetic.</b> Signal sends scheduled requests from its monitoring worker and validates status, latency and expected response values. It does not inspect your private network.</p></div>
+    {modal && <Modal title="Add an API check" subtitle="Configure a public endpoint to monitor on a schedule." onClose={() => setModal(false)}><form className="modal-form" onSubmit={addCheck}><label>Monitor name<input required placeholder="e.g. Billing API" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label><label>Endpoint URL<input required type="url" placeholder="https://api.example.com/health" value={form.url} onChange={e => setForm({ ...form, url: e.target.value })}/></label><div className="form-grid-two"><label>Interval<select value={form.interval} onChange={e => setForm({ ...form, interval: e.target.value })}><option>1 min</option><option>5 min</option><option>10 min</option><option>15 min</option></select></label><label>Expected status<select value={form.expected} onChange={e => setForm({ ...form, expected: e.target.value })}><option>200</option><option>201</option><option>202</option><option>204</option></select></label></div><div className="form-note"><ShieldInfo/>Only public HTTP(S) endpoints are supported in this mock frontend. Production backend must enforce SSRF protections.</div><div className="modal-actions"><Button onClick={() => setModal(false)}>Cancel</Button><Button variant="blue" type="submit">Create check</Button></div></form></Modal>}
+    {toast && <div className="toast-message">{toast}</div>}
+  </>;
+}
+function ShieldInfo(){return <span className="shield-info">i</span>}

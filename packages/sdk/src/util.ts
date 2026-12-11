@@ -1,0 +1,142 @@
+// Web-standard only: no Buffer/process/fs/node:* (runs on Node, Deno, Vercel Node + Edge). Every helper here must not throw.
+import { scrubText } from '@signal/shared/redact';
+
+export const VERSION = '0.1.0';
+export const ENV_PREFIX = 'SIGNAL';
+export const KEY_RE = /^sig_(?:test|live)_[A-Za-z0-9_-]{43}$/;
+export const PROVIDER_RE = /^(?:stripe|resend|github|custom:[a-z0-9][a-z0-9_-]{0,39})$/;
+export const LIMITS = { maxSteps: 20, maxCalls: 50, maxErrorMessage: 500, maxMs: 3_600_000, maxBatch: 25, maxBodyBytes: 60_000 } as const;
+
+interface Globals {
+  document?: unknown;
+  Deno?: unknown;
+  Bun?: unknown;
+  EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } | string;
+  process?: { versions?: { node?: string } };
+  navigator?: { userAgent?: string };
+  crypto?: { randomUUID?: () => string; getRandomValues?: <T extends ArrayBufferView>(a: T) => T };
+  addEventListener?: (type: string, fn: (ev: unknown) => void) => void;
+  console?: { warn?: (...a: unknown[]) => void };
+}
+export const g = globalThis as unknown as Globals;
+
+export function detectRuntime(): string {
+  try {
+    if (g.Deno !== undefined) return 'deno';
+    if (g.Bun !== undefined) return 'bun';
+    if (g.EdgeRuntime !== undefined) return 'edge';
+    if (g.navigator?.userAgent?.startsWith('Cloudflare-Workers') === true) return 'workerd';
+    if (g.process?.versions?.node !== undefined) return 'node';
+  } catch {
+    // property access on exotic globals: fall through
+  }
+  return 'unknown';
+}
+
+export const isBrowser = (): boolean => g.document !== undefined;
+
+export function uuid(): string {
+  try {
+    const c = g.crypto;
+    if (c?.randomUUID) return c.randomUUID();
+    if (c?.getRandomValues) {
+      const b = c.getRandomValues(new Uint8Array(16));
+      b[6] = ((b[6] ?? 0) & 0x0f) | 0x40;
+      b[8] = ((b[8] ?? 0) & 0x3f) | 0x80;
+      const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+      return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+    }
+  } catch {
+    // fall back below
+  }
+  // Last resort (no WebCrypto at all): uniqueness, not secrecy, is all an id needs here.
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = Math.floor(Math.random() * 16);
+    return (ch === 'x' ? r : (r & 3) | 8).toString(16);
+  });
+}
+
+/** Lowercase slug matching the server pattern `[a-z0-9_.:-]{1,max}`. */
+export function slug(input: unknown, max: number, fallback = 'unnamed'): string {
+  if (typeof input !== 'string') return fallback;
+  const s = input.slice(0, max * 2).toLowerCase().replace(/[^a-z0-9_.:-]/g, '_').slice(0, max);
+  return s === '' ? fallback : s;
+}
+
+const ID_RE = /^[A-Za-z0-9_\-:.]{1,100}$/;
+/** Identifier from untrusted provider data: exact server pattern or dropped. */
+export function safeId(v: unknown, max = 100): string | undefined {
+  return typeof v === 'string' && v.length <= max && ID_RE.test(v) ? v : undefined;
+}
+const TYPE_RE = /^[a-z0-9_.:-]{1,100}$/;
+export const safeType = (v: unknown, max = 100): string | undefined => (typeof v === 'string' && v.length <= max && TYPE_RE.test(v) ? v : undefined);
+
+export function clampMs(n: number): number {
+  return Number.isFinite(n) ? Math.round(Math.max(0, Math.min(LIMITS.maxMs, n))) : 0;
+}
+
+export interface ErrorInfo {
+  code?: string;
+  class: string;
+  message: string;
+}
+
+/** Any thrown value → safe, scrubbed summary. Throwing getters / hostile toString cannot escape. */
+export function errorInfo(err: unknown): ErrorInfo {
+  let cls = 'NonError';
+  let code: string | undefined;
+  let raw: string;
+  try {
+    if (typeof err === 'object' && err !== null) {
+      const o = err as { name?: unknown; message?: unknown; code?: unknown };
+      if (typeof o.message === 'string' || err instanceof Error) {
+        cls = typeof o.name === 'string' && /^[A-Za-z0-9_.]{1,64}$/.test(o.name) ? o.name : 'Error';
+        raw = typeof o.message === 'string' ? o.message : '';
+      } else {
+        raw = JSON.stringify(err);
+      }
+      if (typeof o.code === 'string') {
+        const c = slug(o.code, 64, '');
+        if (c !== '') code = c;
+      }
+    } else {
+      raw = typeof err === 'string' ? err : typeof err === 'number' || typeof err === 'boolean' || typeof err === 'bigint' ? String(err) : typeof err;
+    }
+  } catch {
+    raw = '[unprintable]'; // throwing getter / circular / BigInt in a thrown object
+  }
+  const info: ErrorInfo = { class: cls, message: scrubText(raw, LIMITS.maxErrorMessage) };
+  if (code !== undefined) info.code = code;
+  return info;
+}
+
+export const isThenable = (v: unknown): v is PromiseLike<unknown> =>
+  (typeof v === 'object' || typeof v === 'function') && v !== null && typeof (v as { then?: unknown }).then === 'function';
+
+export function hostOf(input: string | URL | Request): string | undefined {
+  try {
+    const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const h = new URL(u).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    return /^[a-z0-9.:-]{1,253}$/.test(h) && !h.includes(':') ? h : undefined; // IPv6 literals are not reported
+  } catch {
+    return undefined;
+  }
+}
+
+export function contentClass(contentType: string | null): 'json' | 'text' | 'html' | 'binary' | 'other' | undefined {
+  if (contentType === null) return undefined;
+  const t = contentType.toLowerCase();
+  if (t.includes('json')) return 'json';
+  if (t.includes('html')) return 'html';
+  if (t.startsWith('text/')) return 'text';
+  if (t.startsWith('application/octet-stream') || t.startsWith('image/') || t.startsWith('audio/') || t.startsWith('video/')) return 'binary';
+  return 'other';
+}
+
+export function retryAfterMs(header: string | null, nowMs: number): number | undefined {
+  if (header === null) return undefined;
+  const t = header.trim();
+  if (/^\d{1,9}$/.test(t)) return Number(t) * 1000;
+  const d = Date.parse(t);
+  return Number.isNaN(d) ? undefined : Math.max(0, d - nowMs);
+}

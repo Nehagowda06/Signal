@@ -1,0 +1,134 @@
+/** Public types. Everything optional has a safe default; nothing here can break the host app. */
+export type Provider = 'stripe' | 'resend' | 'github' | `custom:${string}`;
+export type DeployEnv = 'production' | 'preview' | 'development' | 'unknown';
+export type DeliveryMode = 'waitUntil' | 'await' | 'background';
+
+export interface MonitorOptions {
+  /** Server secret `sig_<test|live>_…`. Never ship to a browser (the SDK refuses to run there). Falls back to getEnv('SIGNAL_API_KEY'). */
+  apiKey?: string;
+  /** Base URL of the ingest API, e.g. `https://ingest.example.com`. https only (http allowed for localhost). Falls back to getEnv('SIGNAL_INGEST_URL'). */
+  ingestUrl?: string;
+  release?: string;
+  deployEnv?: DeployEnv;
+  /** Env reader (the SDK never touches `process`): `(n) => Deno.env.get(n)` / `(n) => process.env[n]`. */
+  getEnv?: (name: string) => string | undefined;
+  /** Keeps the runtime alive until telemetry is sent (Supabase `EdgeRuntime.waitUntil` is auto-detected; Vercel: pass `waitUntil` from `@vercel/functions`). */
+  waitUntil?: (promise: Promise<unknown>) => void;
+  /** Default: `waitUntil` if available, else `await` (bounded flush before your handler returns). */
+  delivery?: DeliveryMode;
+  timeouts?: {
+    /** Per ingest request (default 3000). */
+    requestMs?: number;
+    /** Max extra latency added by delivery `await` / `flush()` (default 2000). */
+    flushMs?: number;
+    /** A handler still running after this long sends its `start` early, so a crash/timeout mid-handler is detectable (default 250; 0 = immediately). */
+    earlyStartMs?: number;
+  };
+  limits?: {
+    maxBufferRecords?: number; // default 500
+    maxBufferBytes?: number; // default 262144
+    maxInFlight?: number; // default 2
+    maxAttempts?: number; // per record, default 4
+  };
+  /** Opt-in: report unhandled rejections to sdk_health. CHANGES host crash semantics (adds a listener). Default false. */
+  captureUnhandled?: boolean;
+  /** Receives SDK warnings (rate-limited, never contain secrets). Default console.warn. */
+  onWarn?: (message: string) => void;
+  /** Test hooks (clock, randomness, fetch). Not part of the stable API. */
+  internals?: Partial<Internals>;
+}
+
+export interface Internals {
+  fetch: typeof fetch;
+  /** Monotonic-ish ms clock (durations, backoff). */
+  now: () => number;
+  /** Wall clock ms (started_at). */
+  wall: () => number;
+  random: () => number;
+  uuid: () => string;
+  backoffBaseMs: number;
+  backoffCapMs: number;
+  /** Upper bound honored for Retry-After. */
+  maxRetryAfterMs: number;
+}
+
+export interface WebhookOptions {
+  provider: Provider;
+}
+
+export interface VerifyOptions<T = unknown> {
+  /** Extract event identity from what your verifier returned (default handles Stripe-shaped events). */
+  event?: (verified: T) => EventMeta | undefined;
+}
+
+export interface EventMeta {
+  event_id?: string;
+  event_type?: string;
+  livemode?: boolean | null;
+  object_type?: string;
+  object_id?: string;
+  /** Mark this delivery as a test/synthetic (ignored by detectors). */
+  synthetic?: boolean;
+}
+
+export interface FetchOptions {
+  /** Opt-in: abort after N ms (the SDK never changes your timeouts unless you ask). */
+  timeoutMs?: number;
+}
+
+export interface WebhookContext {
+  /** Run YOUR signature verifier. Return value and thrown error pass through untouched. The SDK never sees your signing secret or the body. */
+  verify<T>(fn: () => T, options?: VerifyOptions<Awaited<T>>): T;
+  /** Time a unit of work; records ok/fail + ms; rethrows the original error. */
+  step<T>(name: string, fn: () => T | Promise<T>): Promise<T>;
+  /** Call when your handler dedupes (already processed). Not an incident: proof your dedupe works. */
+  skippedDuplicate(): void;
+  /** Add identity the verifier result did not carry. Only used after a successful `verify`. */
+  meta(meta: EventMeta): void;
+  /** fetch() that also reports host (never path/query), status, ms, timeout_set. Response and errors are returned untouched. */
+  fetch(label: string, input: string | URL | Request, init?: RequestInit, options?: FetchOptions): Promise<Response>;
+}
+
+export interface FlushResult {
+  /** Records still buffered or in flight when flush returned. */
+  pending: number;
+  dropped: number;
+}
+
+export interface PingResult {
+  ok: boolean;
+  environment?: 'test' | 'live';
+  /** Stable reason on failure: `disabled`, `auth`, `http_<status>`, `timeout`, `network`. */
+  error?: string;
+}
+
+export interface TestEventResult {
+  ok: boolean;
+  deliveryId: string;
+}
+
+export interface MonitorStats {
+  enabled: boolean;
+  buffered: number;
+  sent: number;
+  dropped: number;
+  retried: number;
+  /** Records the server refused as invalid. */
+  rejected: number;
+  lastErrorCode: string | undefined;
+}
+
+export interface Monitor {
+  readonly enabled: boolean;
+  /** Wrap a webhook handler. The wrapped function returns your handler's result and throws your handler's ORIGINAL error. */
+  webhook<A extends unknown[], R>(options: WebhookOptions, handler: (ctx: WebhookContext, ...args: A) => R | Promise<R>): (...args: A) => Promise<R>;
+  /** Proves the key + URL work and which environment the key feeds. Never throws. */
+  ping(): Promise<PingResult>;
+  /** Sends one synthetic delivery (ignored by detectors) and waits for the server to accept it. Never throws. */
+  sendTestEvent(): Promise<TestEventResult>;
+  /** Send what is buffered, bounded by `timeouts.flushMs`. Never throws. */
+  flush(): Promise<FlushResult>;
+  /** flush() then stop recording. Handlers keep working untouched. */
+  close(): Promise<FlushResult>;
+  stats(): MonitorStats;
+}

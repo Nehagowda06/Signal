@@ -1,0 +1,27 @@
+{
+  "name": "@signal/db",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts",
+    "./global-setup": "./src/global-setup.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "migrate": "tsx src/bin/migrate.ts"
+  },
+  "dependencies": {
+    "@signal/shared": "workspace:*",
+    "node-pg-migrate": "9.0.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "12.2.2",
+    "@types/pg": "8.23.1",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

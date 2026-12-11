@@ -1,0 +1,112 @@
+import type { EvidenceValue, IncidentKind } from './detect';
+import type { FixCode } from './fix-catalog';
+import { scrubText } from './redact';
+
+// Classifier (P1.8): (kind, evidence) → ONE FixCode. Pure, deterministic. Rules:
+//  - Pattern rules only for text of errors the customer's handler reported (kind `failed`); each pattern is traced to a
+//    public source below. A message we have no verified pattern for is NOT guessed: PROC_UNHANDLED (generic hint).
+//  - Every other kind maps by kind alone (the detector already established it from evidence).
+//  - Input is re-scrubbed + length-bounded here (server-authoritative, I3); patterns are linear (no nested quantifiers).
+
+export interface Classification {
+  code: FixCode;
+  via: 'pattern' | 'kind';
+  /** Pattern id, for tests/diagnostics only. Never shown to users. */
+  patternId: string | null;
+}
+
+interface TextPattern {
+  id: string;
+  code: FixCode;
+  /** Matched against the error type (class) alone. */
+  cls?: RegExp;
+  /** Matched against error code + message. */
+  text?: RegExp;
+  /** Where the wording comes from (verified 2026-12-10). */
+  source: string;
+}
+
+// ORDER MATTERS: specific causes first, the generic "signature failed" last.
+export const FAILED_PATTERNS: readonly TextPattern[] = [
+  {
+    id: 'stripe_body_not_raw', code: 'SIG_BODY_NOT_RAW', text: /must be provided as a string or a buffer|_raw_ request body|parsed javascript object/i,
+    source: 'stripe-node: "Webhook payload must be provided as a string or a Buffer instance representing the _raw_ request body. Payload was provided as a parsed JavaScript object instead."',
+  },
+  {
+    id: 'timestamp_tolerance', code: 'SIG_TIMESTAMP_TOLERANCE', text: /timestamp[ _]outside[ _](?:the[ _])?tolerance/i,
+    source: 'stripe-node Webhooks.ts failure reason `timestamp_outside_tolerance` (message: "Timestamp outside the tolerance zone"); default tolerance 300 s',
+  },
+  {
+    id: 'svix_timestamp', code: 'SIG_TIMESTAMP_TOLERANCE', text: /(?:message|signature) timestamp too (?:old|new|far in (?:the )?future)/i,
+    source: 'Svix Ruby verifier (webhook.rb): "Message timestamp too old" / "Message timestamp too new" (5 min); svix-rust: "signature timestamp too old". JS SDK delegates to standardwebhooks (source not read)',
+  },
+  {
+    id: 'stripe_no_match', code: 'SIG_INVALID', text: /no signatures found matching the expected signature/i,
+    source: 'docs.stripe.com/webhooks/signature: "No signatures found matching the expected signature for payload."',
+  },
+  {
+    id: 'stripe_docs_generic', code: 'SIG_INVALID', text: /webhook signature verification failed/i,
+    source: 'docs.stripe.com/webhooks/signature: "Webhook signature verification failed. Err: ..."',
+  },
+  {
+    id: 'verification_error_class', code: 'SIG_INVALID', cls: /(?:signature|webhook)verificationerror$/i,
+    source: 'Stripe SDKs throw SignatureVerificationError; Svix throws WebhookVerificationError',
+  },
+];
+
+/** Safe slice: input is already scrubbed upstream, but bound it again so a pattern never sees more than this. */
+const bound = (v: EvidenceValue | undefined, max: number): string => (typeof v === 'string' ? scrubText(v, max) : '');
+
+export function classifyFailure(evidence: Readonly<Record<string, EvidenceValue>>): Classification {
+  const cls = bound(evidence['error_class'], 80);
+  const text = `${bound(evidence['error_code'], 80)} ${bound(evidence['error_message'], 200)}`;
+  for (const p of FAILED_PATTERNS) {
+    if ((p.text !== undefined && p.text.test(text)) || (p.cls !== undefined && p.cls.test(cls))) return { code: p.code, via: 'pattern', patternId: p.id };
+  }
+  return { code: 'PROC_UNHANDLED', via: 'kind', patternId: null };
+}
+
+/** Monitor check → code. `result` = check class, `error` = stored error_code. Exhaustive over CHECK_ERROR_CODES (tested). */
+export function classifyMonitorCheck(i: { result: string | null; error: string | null }): FixCode {
+  if (i.result === 'blocked_target') return 'MON_BLOCKED';
+  if (i.result === 'internal_error') return 'MON_INTERNAL';
+  switch (i.error) {
+    case 'status_mismatch': return 'MON_DOWN_STATUS';
+    case 'slow': return 'MON_SLOW';
+    case 'assertion_failed': return 'MON_ASSERT_FAIL';
+    case 'dns_fail': return 'MON_DNS';
+    case 'tls_fail': return 'MON_TLS';
+    case 'connect_fail':
+    case 'timeout': return 'MON_UNREACHABLE';
+    case 'too_large':
+    case 'too_many_redirects':
+    case 'bad_json': return 'MON_RESPONSE';
+    case 'blocked_target': return 'MON_BLOCKED';
+    case 'dns_unavailable':
+    case 'target_busy':
+    case 'internal_error': return 'MON_INTERNAL';
+    default: return 'MON_FAILED';
+  }
+}
+
+const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down'>, FixCode>> = {
+  signature_invalid: 'SIG_INVALID',
+  unverified: 'SIG_UNVERIFIED',
+  double_processed: 'DUP_DOUBLE_PROCESSED',
+  incomplete: 'PROC_INCOMPLETE',
+  slow: 'PROC_SLOW',
+  env_mismatch: 'ENV_MODE_MISMATCH',
+  outbound_no_timeout: 'NET_NO_TIMEOUT',
+  outbound_timeout: 'NET_TIMEOUT',
+  outbound_http_error: 'NET_HTTP_ERROR',
+  outbound_slow: 'NET_SLOW',
+};
+
+export function classifyIncident(i: { kind: IncidentKind; evidence: Readonly<Record<string, EvidenceValue>> }): Classification {
+  if (i.kind === 'failed') return classifyFailure(i.evidence);
+  if (i.kind === 'monitor_down') {
+    const str = (v: EvidenceValue | undefined): string | null => (typeof v === 'string' ? scrubText(v, 40) : null);
+    return { code: classifyMonitorCheck({ result: str(i.evidence['last_result']), error: str(i.evidence['last_error']) }), via: 'kind', patternId: null };
+  }
+  return { code: BY_KIND[i.kind], via: 'kind', patternId: null };
+}

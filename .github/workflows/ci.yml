@@ -1,0 +1,57 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build # frontend still builds
+      # Tests start a throwaway Postgres via Testcontainers (docker on runner). Includes migration tests (zero→head, fixture→head).
+      # SDK runtime matrix (CI=true makes a missing runtime a FAILURE): extra runtimes come from the npm registry, no third-party actions.
+      - run: |
+          npm i --prefix /tmp/node20 node@20 --no-audit --no-fund
+          npm i --prefix /tmp/node24 node@24 --no-audit --no-fund
+          npm i --prefix /tmp/denobin deno --no-audit --no-fund
+          npm i --prefix /tmp/bunbin bun --no-audit --no-fund
+      - run: pnpm test
+        env:
+          NODE20_BIN: /tmp/node20/node_modules/.bin/node
+          NODE24_BIN: /tmp/node24/node_modules/.bin/node
+          DENO_BIN: /tmp/denobin/node_modules/.bin/deno
+          BUN_BIN: /tmp/bunbin/node_modules/.bin/bun
+      - run: pnpm audit --audit-level=high
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  commit-trailers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      # PR: all commits of the branch. Push to main: the pushed commits.
+      - name: no AI co-author trailers
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            sh scripts/check-commit-trailers.sh "origin/${{ github.base_ref }}..HEAD"
+          elif git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+            sh scripts/check-commit-trailers.sh "${{ github.event.before }}..${{ github.sha }}"
+          else
+            # new/forced branch: before-sha unknown → check the head commit only
+            sh scripts/check-commit-trailers.sh "${{ github.sha }}^..${{ github.sha }}"
+          fi

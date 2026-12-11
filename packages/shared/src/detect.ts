@@ -1,0 +1,86 @@
+// Detector vocabulary shared by db (stores it) and worker (computes it). Defined once.
+export const INCIDENT_KINDS = [
+  'failed', 'signature_invalid', 'unverified', 'double_processed', 'incomplete', 'slow', 'env_mismatch',
+  'outbound_no_timeout', 'outbound_timeout', 'outbound_http_error', 'outbound_slow', 'monitor_down',
+] as const;
+export type IncidentKind = (typeof INCIDENT_KINDS)[number];
+
+export const SEVERITIES = ['low', 'medium', 'high'] as const;
+export type Severity = (typeof SEVERITIES)[number];
+
+/** Evidence = observed data. Hypothesis = explanation we infer (I11: never claim what data lack). */
+export type Basis = 'evidence' | 'hypothesis';
+export type Confidence = 'low' | 'medium' | 'high';
+
+/** Kinds that auto-resolve when the event later reaches `processed`. Others: manual only (see docs/detectors.md). */
+export const AUTO_RESOLVE_KINDS: readonly IncidentKind[] = ['failed', 'incomplete'];
+
+export const SEVERITY_BY_KIND: Readonly<Record<IncidentKind, Severity>> = {
+  failed: 'high', signature_invalid: 'medium', unverified: 'high', double_processed: 'high', incomplete: 'high',
+  slow: 'low', env_mismatch: 'high', outbound_no_timeout: 'low', outbound_timeout: 'medium', outbound_http_error: 'medium',
+  outbound_slow: 'low', monitor_down: 'high',
+};
+
+export type EvidenceValue = string | number | boolean | null;
+
+export interface Finding {
+  kind: IncidentKind;
+  /** Grouping key inside (environment, kind): provider[:event_type] or host. Bounded, scrubbed. */
+  subjectKey: string;
+  severity: Severity;
+  basis: Basis;
+  confidence: Confidence;
+  /** Dedupe unit: one link per (environment, kind, linkKey) → replay never recounts. */
+  linkKey: string;
+  provider: string;
+  /** Only for TRUSTED event identity (signature valid). */
+  eventId: string | null;
+  deliveryId: string | null;
+  /** Server receive time of the evidence (I13) — never client time. */
+  seenAt: Date;
+  /** Small, scrubbed, display-only. */
+  evidence: Readonly<Record<string, EvidenceValue>>;
+}
+
+export interface CallFacts {
+  seq: number;
+  host: string;
+  status: number | null;
+  ms: number;
+  timeoutSet: boolean;
+  outcome: string;
+}
+
+/** Everything a detector may look at. Plain data → detectors are pure + table-testable. */
+export interface DeliveryFacts {
+  projectId: string;
+  environmentId: string;
+  deliveryId: string;
+  provider: string;
+  eventId: string | null;
+  eventType: string | null;
+  signature: 'valid' | 'invalid' | 'not_checked';
+  outcome: 'failed' | 'processed' | 'skipped_duplicate' | null;
+  durationMs: number | null;
+  errorClass: string | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  synthetic: boolean;
+  envMismatch: boolean;
+  /** Server clock (I13). */
+  firstReceivedAt: Date;
+  sdkInstance: string | null;
+  calls: readonly CallFacts[];
+  /** Distinct non-synthetic valid deliveries of this event with outcome=processed. null: delivery has no trusted event. */
+  eventProcessedDeliveries: number | null;
+  /** sdk_health shows dropped telemetry for this delivery's SDK instance (or env, if instance unknown). */
+  sdkDrops: boolean;
+}
+
+export interface DetectSettings {
+  slowRatio: number;
+  outboundSlowMs: number;
+  incompleteDefaultDeadlineMs: number;
+  incompleteTimeoutMultiplier: number;
+  incompleteGraceMs: number;
+}

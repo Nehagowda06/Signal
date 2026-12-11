@@ -1,0 +1,24 @@
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { runner } from 'node-pg-migrate';
+
+export const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations', import.meta.url));
+export const MIGRATIONS_TABLE = 'pgmigrations';
+
+/** Names (no extension) of all migrations that define head, in order. */
+export function expectedMigrationNames(): string[] {
+  return readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).map((f) => f.slice(0, -4)).sort();
+}
+
+/** Up only. Idempotent: applied migrations skipped; advisory lock (wait) serializes concurrent runners. count = max migrations to apply. */
+export async function runMigrations(databaseUrl: string, opts: { count?: number; log?: (msg: string) => void } = {}): Promise<void> {
+  await runner({
+    databaseUrl,
+    dir: MIGRATIONS_DIR,
+    migrationsTable: MIGRATIONS_TABLE,
+    direction: 'up',
+    advisoryLockMode: 'wait',
+    log: opts.log ?? (() => undefined),
+    ...(opts.count === undefined ? {} : { count: opts.count }),
+  });
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@signal-sdk/monitor",
+  "version": "0.1.0",
+  "description": "Signal webhook monitor SDK: reports what happens INSIDE your handler. Server-side only. Zero dependencies.",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/signal-sdk.mjs",
+  "module": "./dist/signal-sdk.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/signal-sdk.mjs" },
+    "./single-file": "./dist/signal-sdk.min.mjs"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.src.json && tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@signal/shared": "workspace:*",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

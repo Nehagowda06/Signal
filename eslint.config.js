@@ -1,0 +1,89 @@
+import js from '@eslint/js';
+import { defineConfig } from 'eslint/config';
+import tseslint from 'typescript-eslint';
+
+// Frontend (src/, FROZEN) is not linted here. Backend = apps/** + packages/**.
+const EGRESS_MODULES = [
+  'http', 'https', 'http2', 'net', 'tls', 'dgram',
+  'node:http', 'node:https', 'node:http2', 'node:net', 'node:tls', 'node:dgram',
+  'undici', 'axios', 'node-fetch', 'got', 'superagent', 'ky', 'needle', 'request',
+];
+
+export default defineConfig(
+  { ignores: ['src/**', 'public/**', '**/dist/**', '**/node_modules/**', '**/coverage/**', 'vite.config.js'] },
+  js.configs.recommended,
+  {
+    files: ['**/*.ts'],
+    extends: [tseslint.configs.strictTypeChecked],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      'no-empty': 'error',
+      eqeqeq: ['error', 'always'],
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      // I9: customer-supplied URL fetch only via safeFetch (P1.7) / SDK.
+      'no-restricted-imports': ['error', { paths: EGRESS_MODULES.map((name) => ({ name, message: 'Egress only via safeFetch or SDK (I9).' })) }],
+      'no-restricted-globals': ['error', { name: 'fetch', message: 'Egress only via safeFetch or SDK (I9).' }],
+      // Config module only reader of env.
+      'no-restricted-syntax': ['error', {
+        selector: "MemberExpression[object.name='process'][property.name='env']",
+        message: 'Read env only in config.ts / bin / test harness.',
+      }],
+    },
+  },
+  {
+    // Plain-JS tooling/smoke scripts run under Node/Deno/Bun.
+    files: ['**/*.mjs'],
+    languageOptions: { globals: { URL: 'readonly', console: 'readonly', process: 'readonly' } },
+  },
+  {
+    files: ['**/config.ts', '**/bin/**/*.ts', '**/testing.ts', '**/global-setup.ts', '**/*.live.test.ts'],
+    rules: { 'no-restricted-syntax': 'off' },
+  },
+  {
+    // Opt-in live test talks to OUR configured Supabase test project (not customer-supplied URL).
+    files: ['**/*.live.test.ts'],
+    rules: { 'no-restricted-globals': 'off' },
+  },
+  {
+    // Email provider client: URL comes from OUR config (RESEND_API_URL), never from a customer (see file header).
+    files: ['apps/worker/src/alerts/resend.ts', 'apps/worker/test/resend.test.ts'],
+    rules: { 'no-restricted-globals': 'off' },
+  },
+  {
+    // safeFetch = THE egress for customer-supplied URLs (I9): the only place allowed to use http/https/dns primitives
+    // (+ its tests, which run local servers). Everything else must call it.
+    files: ['apps/worker/src/monitor/safe-fetch.ts', 'apps/worker/test/safe-fetch.test.ts'],
+    rules: { 'no-restricted-imports': 'off', 'no-restricted-globals': 'off' },
+  },
+  {
+    // Real-binary smoke test runs a local fake email provider over HTTP.
+    files: ['apps/worker/test/main.smoke.test.ts', 'apps/worker/test/monitor-main.smoke.test.ts', 'apps/worker/test/fake-smtp.ts'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    // SDK is customer-side code: it MAY call fetch (that is its job) and tests may use Node.
+    files: ['packages/sdk/**/*.ts'],
+    rules: { 'no-restricted-imports': 'off', 'no-restricted-globals': 'off', 'no-restricted-syntax': 'off' },
+  },
+  {
+    // SDK tests deliberately throw non-Error values and use async stubs.
+    files: ['packages/sdk/test/**/*.ts'],
+    rules: { '@typescript-eslint/only-throw-error': 'off', '@typescript-eslint/require-await': 'off' },
+  },
+  {
+    // SDK runtime code: web-standard APIs only (Node, Deno, Vercel Node + Edge). No Node globals/modules.
+    files: ['packages/sdk/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ regex: '^(node:|(fs|path|os|http|https|net|tls|crypto|buffer|stream|util|zlib|child_process)$)', message: 'SDK: web-standard APIs only.' }] }],
+      'no-restricted-globals': ['error',
+        ...['process', 'Buffer', 'require', 'module', '__dirname', '__filename', 'global', 'setImmediate', 'clearImmediate'].map((name) => ({ name, message: 'SDK: web-standard APIs only (must run on Deno/Edge).' })),
+      ],
+    },
+  },
+);

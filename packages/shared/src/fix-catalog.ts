@@ -1,0 +1,343 @@
+// Fix guidance catalog (P1.8). STATIC, versioned, deterministic: no LLM, no template over untrusted text.
+// Everything in here is OUR wording. Customer data (evidence) is only ever shown through `fields`, a per-code allowlist,
+// and rendered by the caller as text. Labels: `observed` = EVIDENCE (what the data show); `causes` = HYPOTHESIS (never
+// presented as fact, I11). Bump FIX_CATALOG_VERSION when wording changes (snapshots pin it).
+
+export const FIX_CATALOG_VERSION = 1;
+
+/** Code families. CFG_* is reserved: nothing produces a configuration finding yet, so no code exists for it (no dead entries). */
+export const FIX_CODES = [
+  'SIG_INVALID', 'SIG_BODY_NOT_RAW', 'SIG_TIMESTAMP_TOLERANCE', 'SIG_UNVERIFIED',
+  'PROC_UNHANDLED', 'PROC_INCOMPLETE', 'PROC_SLOW',
+  'DUP_DOUBLE_PROCESSED',
+  'ENV_MODE_MISMATCH',
+  'NET_NO_TIMEOUT', 'NET_TIMEOUT', 'NET_HTTP_ERROR', 'NET_SLOW',
+  'MON_DOWN_STATUS', 'MON_SLOW', 'MON_ASSERT_FAIL', 'MON_DNS', 'MON_TLS', 'MON_UNREACHABLE', 'MON_RESPONSE', 'MON_BLOCKED', 'MON_INTERNAL', 'MON_FAILED',
+] as const;
+export type FixCode = (typeof FIX_CODES)[number];
+
+/** Tools a customer builds with (spec P1.8). Product vocabulary, used to pick wording for the copy-fix-prompt. */
+export const BUILDERS = ['lovable', 'bolt', 'v0', 'cursor', 'claude_code', 'replit'] as const;
+export type Builder = (typeof BUILDERS)[number];
+export const BUILDER_LABEL: Readonly<Record<Builder, string>> = {
+  lovable: 'Lovable', bolt: 'Bolt', v0: 'v0', cursor: 'Cursor', claude_code: 'Claude Code', replit: 'Replit',
+};
+
+export interface Hint {
+  title: string;
+  /** EVIDENCE wording: what the data show, nothing more. */
+  observed: string;
+  /** HYPOTHESIS wording: possible explanations, in plain English. May be empty (we do not guess). */
+  causes: readonly string[];
+  steps: readonly string[];
+  /** Evidence keys (and labels) that may be shown with this hint. Anything else in the evidence is dropped. */
+  fields: readonly (readonly [key: string, label: string])[];
+  /** Implementation notes for one kind of builder: static, general, no product claims beyond the public docs. */
+  notes?: Partial<Record<Builder, string>>;
+  /** The classifier could not name a specific cause: the text stays general on purpose. */
+  generic?: boolean;
+}
+
+const WEBHOOK_FIELDS = [['provider', 'Provider'], ['event_type', 'Event type']] as const;
+const ERROR_FIELDS = [['error_class', 'Error type'], ['error_code', 'Error code'], ['error_message', 'Error message']] as const;
+const HOST_FIELD = [['host', 'Outbound host']] as const;
+const MON_FIELDS = [
+  ['monitor', 'Monitor'], ['target_host', 'Host'], ['consecutive_failures', 'Failed checks in a row'], ['last_result', 'Last result'],
+  ['last_error', 'Last error'], ['last_status', 'Last HTTP status'], ['last_ms', 'Last response time (ms)'],
+] as const;
+
+const RAW_BODY_NOTES: Hint['notes'] = {
+  lovable: 'In a Supabase Edge Function read the body with `await req.text()` and verify with the async verifier (for Stripe: `await stripe.webhooks.constructEventAsync(body, signature, secret)`). Keep the secret in the function secrets.',
+  bolt: 'Read the body as raw text in the webhook route before any JSON parsing, and pass that exact string to the verifier.',
+  v0: 'In a Next.js route handler read the body with `await request.text()` and pass that string to the verifier. Do not call `request.json()` first.',
+  cursor: 'With Express, mount the webhook route with `express.raw({ type: "application/json" })` BEFORE `app.use(express.json())`.',
+  claude_code: 'With Express, mount the webhook route with `express.raw({ type: "application/json" })` BEFORE `app.use(express.json())`.',
+  replit: 'With Express, mount the webhook route with `express.raw({ type: "application/json" })` BEFORE `app.use(express.json())`. Keep the signing secret in Replit Secrets, not in code.',
+};
+
+const BACKGROUND_NOTES: Hint['notes'] = {
+  lovable: 'In a Supabase Edge Function use `EdgeRuntime.waitUntil(promise)` for work that can finish after the response.',
+  v0: 'On Vercel use `waitUntil` from `@vercel/functions` (or Next.js `after`) for work that can finish after the response.',
+};
+
+export const HINTS: Readonly<Record<FixCode, Hint>> = {
+  SIG_INVALID: {
+    title: 'Webhook signature did not match',
+    observed: 'Your handler reported that the signature check on an incoming webhook failed.',
+    causes: [
+      'The signing secret in your app is not the one for this endpoint. Test and live endpoints have different secrets, and a secret from a command-line forwarder differs from a dashboard endpoint.',
+      'The request body was changed before verification, for example a framework parsed the JSON and re-encoded it.',
+      'The secret has extra whitespace or is missing a character.',
+      'The request did not come from the provider.',
+    ],
+    steps: [
+      'Copy the signing secret from the provider dashboard for this exact endpoint and environment, and compare it with the one your app uses. Check for stray spaces.',
+      'Verify against the raw request body, exactly as received, before any JSON parsing.',
+      'Make sure test keys and live keys are not mixed.',
+      'Send a new test event (or redeliver one) and check that this incident clears.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
+    notes: RAW_BODY_NOTES,
+  },
+  SIG_BODY_NOT_RAW: {
+    title: 'Webhook body was parsed before verification',
+    observed: 'Your handler\'s error says the webhook body was not the raw text the provider sent.',
+    causes: ['A JSON body parser ran before your webhook route and replaced the raw body with a parsed object.'],
+    steps: [
+      'Find where the body is read for the webhook route and make it the raw string or bytes.',
+      'Pass that raw value, unchanged, to the provider\'s verification function.',
+      'Parse the JSON only after verification succeeded.',
+      'Send a new test event and check that this incident clears.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
+    notes: RAW_BODY_NOTES,
+  },
+  SIG_TIMESTAMP_TOLERANCE: {
+    title: 'Webhook timestamp outside the allowed window',
+    observed: 'Your handler\'s error says the timestamp on the webhook was too old or too far in the future.',
+    causes: [
+      'The clock of the server running your handler is wrong.',
+      'An old event was verified again: verification libraries accept a request for about 5 minutes after it was signed.',
+      'The request was captured earlier and replayed.',
+    ],
+    steps: [
+      'Check that the server clock is synchronized.',
+      'If you re-process old events on purpose, fetch the event from the provider API instead of re-verifying the old signed request.',
+      'Do not switch the timestamp check off in production: it protects you from replayed requests.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
+  },
+  SIG_UNVERIFIED: {
+    title: 'Webhook processed without checking the signature',
+    observed: 'Your handler finished a webhook without ever calling signature verification.',
+    causes: ['The verification call was never added, or it was removed while debugging.'],
+    steps: [
+      'Make the provider\'s official verification call the first step of the handler, on the raw body.',
+      'Answer with a 4xx and do no work when it fails.',
+      'Treat events processed without verification as untrusted: check the provider dashboard for the real event.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ['outcome', 'Handler result']],
+    notes: RAW_BODY_NOTES,
+  },
+  PROC_UNHANDLED: {
+    title: 'Webhook handler failed',
+    observed: 'Your handler reported an error while processing a webhook.',
+    causes: ['Signal could not match the error to a known cause. The error text below is the best clue.'],
+    steps: [
+      'Read the error type and message below and find where your handler can raise it.',
+      'Reproduce it with the provider\'s test event.',
+      'Make the failing step safe to repeat, so a provider retry finishes the work without doing it twice.',
+      'Redeliver the event from the provider dashboard and check that this incident clears.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
+    generic: true,
+  },
+  PROC_INCOMPLETE: {
+    title: 'Webhook handler started but never finished',
+    observed: 'A delivery started, and no finish report arrived before the deadline.',
+    causes: [
+      'The handler crashed or hit the host\'s time or memory limit before it could report.',
+      'The finish report was lost on the way (the details below say if Signal also saw dropped reports).',
+    ],
+    steps: [
+      'Open your host\'s function logs around the time shown and look for a crash, out-of-memory or timeout.',
+      'Send the HTTP response only after the work is done, or move slow work to a background job.',
+      'Make sure the Signal wrapper covers the whole handler, including early returns.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ['age_ms', 'Waited (ms)'], ['deadline_ms', 'Deadline (ms)'], ['sdk_dropped_telemetry', 'Signal saw dropped reports']],
+    notes: {
+      lovable: 'Look at the function logs in your Supabase dashboard (Edge Functions).',
+      v0: 'Look at the function logs in your Vercel project.',
+      replit: 'Look at the deployment logs in Replit.',
+    },
+  },
+  PROC_SLOW: {
+    title: 'Webhook handler is close to the provider timeout',
+    observed: 'A handler run took most of the time the provider allows.',
+    causes: ['Slow work (a database call, an email, an external API) runs before the response is sent.'],
+    steps: [
+      'Answer with 2xx quickly, then continue the slow work in the background.',
+      'Add a timeout to every outbound call.',
+      'Keep the handler safe to repeat, because a provider retry can start while the first run is still going.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ['duration_ms', 'Handler time (ms)'], ['provider_timeout_ms', 'Provider timeout (ms)']],
+    notes: BACKGROUND_NOTES,
+  },
+  DUP_DOUBLE_PROCESSED: {
+    title: 'Same event processed more than once',
+    observed: 'More than one delivery of the same verified event finished as processed.',
+    causes: [
+      'The handler is not idempotent, so a provider retry repeated its side effects.',
+      'The first run was slow, and the provider retried while it was still working.',
+    ],
+    steps: [
+      'Store the provider\'s event id with a UNIQUE constraint and skip events that are already stored.',
+      'Do the "insert event id" and the business change in the same database transaction.',
+      'Check for effects that already happened twice (for example a payment recorded twice) and correct them.',
+      'Answer 2xx quickly so the provider has no reason to retry.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ['processed_deliveries', 'Deliveries that finished']],
+  },
+  ENV_MODE_MISMATCH: {
+    title: 'Test and live mode are mixed',
+    observed: 'An event\'s live/test mode did not match the environment of the Signal key that reported it.',
+    causes: [
+      'A test key is used in a live deployment, or the other way round.',
+      'A live webhook endpoint points at a preview or test deployment.',
+    ],
+    steps: [
+      'Use the Signal key, provider key and webhook secret that all belong to the same mode.',
+      'Check which URL each provider endpoint (test and live) points to.',
+      'Preview deployments should use test mode only.',
+    ],
+    fields: WEBHOOK_FIELDS,
+  },
+  NET_NO_TIMEOUT: {
+    title: 'Outbound call without a timeout',
+    observed: 'Your handler called an external API without setting a timeout.',
+    causes: ['If that API gets slow, your handler waits until the platform stops it.'],
+    steps: [
+      'Set a timeout (for example 5 to 10 seconds) on every outbound call.',
+      'Handle the timeout error: log it and let the provider retry.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ...HOST_FIELD],
+  },
+  NET_TIMEOUT: {
+    title: 'Outbound call timed out',
+    observed: 'A call from your handler to an external API timed out.',
+    causes: ['The external API was slow or down.', 'The timeout is shorter than the API normally needs.'],
+    steps: [
+      'Check the status page of that API.',
+      'Make the handler safe to repeat, so the provider retry can finish the work.',
+      'Move slow calls to a background job.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ...HOST_FIELD, ['ms', 'Waited (ms)']],
+    notes: BACKGROUND_NOTES,
+  },
+  NET_HTTP_ERROR: {
+    title: 'Outbound call returned an error',
+    observed: 'A call from your handler to an external API returned an error status.',
+    causes: ['The credentials or request for that API are wrong or expired.', 'The API had a problem at that moment.'],
+    steps: [
+      'Look at the status code below: 401 or 403 usually means credentials, 4xx a bad request, 5xx a problem on their side.',
+      'Check the API key used for that call, and that it matches the environment (test or live).',
+      'Retry only on 5xx and 429, with a delay.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ...HOST_FIELD, ['status', 'HTTP status'], ['ms', 'Time (ms)']],
+  },
+  NET_SLOW: {
+    title: 'Outbound call is slow',
+    observed: 'A call from your handler to an external API succeeded but took long.',
+    causes: ['The external API is slow at the moment.'],
+    steps: [
+      'Check the status page of that API.',
+      'Set a timeout that fits and move the call to a background job if it is not needed for the response.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ...HOST_FIELD, ['ms', 'Time (ms)'], ['threshold_ms', 'Slow threshold (ms)']],
+    notes: BACKGROUND_NOTES,
+  },
+  MON_DOWN_STATUS: {
+    title: 'API answered with an unexpected status',
+    observed: 'The monitored URL answered, but with a status outside the expected ones, on several checks in a row.',
+    causes: [
+      'A server error in your app (5xx).',
+      'A setting that differs between preview and production after a deploy: environment variables, production URLs, authentication, CORS or a redirect.',
+      'The URL path is protected or no longer exists (401, 403, 404).',
+    ],
+    steps: [
+      'Open the URL yourself and compare the status with the one below.',
+      'Look at your hosting logs for the time of the failed checks.',
+      'Compare environment variables and URLs between preview and production.',
+      'If the status is correct for this URL, change the expected status of the monitor.',
+    ],
+    fields: MON_FIELDS,
+  },
+  MON_SLOW: {
+    title: 'API is slower than your limit',
+    observed: 'The monitored URL answered correctly but slower than the latency limit you set, on several checks in a row.',
+    causes: ['A cold start, a slow database query or a slow external call behind this URL.'],
+    steps: [
+      'Compare the response time below with your limit.',
+      'Look at your hosting logs and database for slow work at that time.',
+      'If the limit is too strict for this URL, raise it.',
+    ],
+    fields: MON_FIELDS,
+  },
+  MON_ASSERT_FAIL: {
+    title: 'API response did not match your check',
+    observed: 'The monitored URL answered with an expected status, but a value in its JSON did not match a check you set.',
+    causes: ['The response format changed.', 'The app is up but returns an error object or empty data.'],
+    steps: [
+      'Open the URL yourself and compare the JSON with the assertion that failed.',
+      'Fix the response, or change the assertion if the new format is right.',
+    ],
+    fields: MON_FIELDS,
+  },
+  MON_DNS: {
+    title: 'Domain name did not resolve',
+    observed: 'Signal could not find an address for the host of the monitored URL.',
+    causes: ['The domain is misspelled, expired, or its DNS records were removed or have not spread yet.'],
+    steps: [
+      'Check the spelling of the host in the monitor.',
+      'Check the DNS records and the domain renewal at your registrar.',
+    ],
+    fields: MON_FIELDS,
+  },
+  MON_TLS: {
+    title: 'Secure connection failed',
+    observed: 'Signal could not set up a secure (HTTPS) connection to the monitored URL.',
+    causes: ['The certificate has expired, is for another name, or the certificate chain is incomplete.'],
+    steps: [
+      'Open the URL in a browser and look at the certificate.',
+      'Renew or reissue the certificate, and serve the full chain.',
+    ],
+    fields: MON_FIELDS,
+  },
+  MON_UNREACHABLE: {
+    title: 'API did not answer',
+    observed: 'Signal could not connect to the monitored URL, or got no answer in time, on several checks in a row.',
+    causes: [
+      'The app is down or crashed.',
+      'A firewall or hosting setting blocks outside requests.',
+      'The app needs longer than the monitor timeout to answer (for example a slow start).',
+    ],
+    steps: [
+      'Check that the app is running and the URL is reachable from outside your network.',
+      'Look at your hosting logs and status page for that time.',
+      'If a slow start is normal, raise the monitor timeout (within the allowed limit).',
+    ],
+    fields: MON_FIELDS,
+  },
+  MON_RESPONSE: {
+    title: 'API response could not be used',
+    observed: 'The monitored URL answered, but Signal could not use the response (too large, too many redirects, or not valid JSON where checks need JSON).',
+    causes: ['The URL returns a page or a redirect chain instead of a small JSON health response.'],
+    steps: [
+      'Point the monitor at a small JSON health endpoint.',
+      'Avoid redirect loops, and keep the response under 256 KB.',
+    ],
+    fields: MON_FIELDS,
+  },
+  MON_BLOCKED: {
+    title: 'Monitor target is not allowed',
+    observed: 'Signal did not check this URL because it points to a private or internal address. This is not an outage.',
+    causes: [],
+    steps: ['Use a public address. Signal only checks public URLs.'],
+    fields: MON_FIELDS,
+  },
+  MON_INTERNAL: {
+    title: 'Problem on Signal\'s side',
+    observed: 'This check could not finish because of a problem on Signal\'s side, not with your API.',
+    causes: [],
+    steps: ['Nothing to fix in your app. Signal does not alert you for its own failures.'],
+    fields: MON_FIELDS,
+  },
+  MON_FAILED: {
+    title: 'API monitor check failed',
+    observed: 'The monitored URL failed its checks several times in a row.',
+    causes: ['Signal could not tell which part failed from the data it has.'],
+    steps: ['Open the latest check result and read the status, error and assertions shown.', 'Look at your hosting logs for that time.'],
+    fields: MON_FIELDS,
+    generic: true,
+  },
+};

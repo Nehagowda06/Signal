@@ -15,4 +15,6 @@ export * from './alerts';
 export * from './alert-worker';
 export * from './monitors';
 export * from './monitor-worker';
+export * from './maintenance';
+export * from './health';
 export { withRecipientTx, type RecipientTx } from './tx';

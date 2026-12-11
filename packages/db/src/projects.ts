@@ -67,6 +67,9 @@ export async function listProjects(tx: UserTx, w: number | PageWindow): Promise<
 export async function createProject(tx: UserTx, input: { name: string; workflow: Workflow; maxProjects: number }): Promise<ProjectRecord> {
   const c = clientOf(tx);
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 1))', [`projects:${tx.userId}`]);
+  // Under the same lock as deleteAccount: an account being deleted gets no new project.
+  const gone = await c.query('SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NOT NULL', [tx.userId]);
+  if (gone.rowCount !== 0) throw new PermanentError('unauthenticated');
   const count = await c.query<{ n: string }>('SELECT count(*) AS n FROM projects WHERE owner_id = $1 AND deleted_at IS NULL', [tx.userId]);
   if (Number(count.rows[0]?.n) >= input.maxProjects) throw new PermanentError('limit_reached');
   const p = await c.query<{ id: string }>('INSERT INTO projects (owner_id, name, workflow) VALUES ($1, $2, $3) RETURNING id', [tx.userId, input.name, input.workflow]);
@@ -86,7 +89,7 @@ export async function renameProject(tx: UserTx, projectId: string, name: string,
 
 /**
  * Soft delete: hidden at once, keys revoked at once (same tx). Physical purge of tenant data runs async in
- * bounded batches (P1.10 — NOT built yet). Safe for retry: already deleted → not_found.
+ * bounded batches in worker_core (maintenance.ts). Safe for retry: already deleted → not_found.
  */
 export async function deleteProject(tx: UserTx, projectId: string, requestId?: string): Promise<void> {
   const c = clientOf(tx);

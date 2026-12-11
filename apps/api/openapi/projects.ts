@@ -1,0 +1,47 @@
+import { WORKFLOWS } from '@signal/shared';
+import { z } from 'zod';
+import type { ZodOpenApiPathsObject } from 'zod-openapi';
+import { createKeyBody, createProjectBody } from '../src/routes/projects';
+import { body, envKind, inEnv, inProject, json, noContent, resourceErrors, session, sessionErrors, time, uuid } from './common';
+
+const projectSchema = z.strictObject({
+  id: uuid, name: z.string(), workflow: z.enum(WORKFLOWS), createdAt: time,
+  environments: z.array(z.strictObject({ id: uuid, kind: envKind })),
+}).meta({ id: 'Project' });
+const keyFields = { id: uuid, label: z.string(), prefix: z.string(), createdAt: time, lastUsedAt: time.nullable(), revokedAt: time.nullable() };
+const keySchema = z.strictObject(keyFields).meta({ id: 'ApiKey' });
+const createdKeySchema = z.strictObject({ ...keyFields, environment: envKind, secret: z.string() })
+  .meta({ id: 'CreatedApiKey', description: '`secret` is returned once, here only. Never store or log it.' });
+
+export const projectPaths: ZodOpenApiPathsObject = {
+  '/v1/projects': {
+    get: {
+      operationId: 'listProjects', security: session,
+      responses: { '200': json(z.strictObject({ items: z.array(projectSchema) }), 'Own projects, newest first'), ...sessionErrors() },
+    },
+    post: {
+      operationId: 'createProject', security: session, requestBody: body(createProjectBody),
+      responses: { '201': json(projectSchema, 'Created'), ...sessionErrors(400, 409, 413) },
+    },
+  },
+  '/v1/projects/{projectId}': {
+    get: { operationId: 'getProject', security: session, requestParams: { path: inProject }, responses: { '200': json(projectSchema, 'Project'), ...resourceErrors() } },
+    delete: { operationId: 'deleteProject', security: session, requestParams: { path: inProject }, responses: { '204': noContent('Deleted'), ...resourceErrors() } },
+  },
+  '/v1/projects/{projectId}/environments/{env}/keys': {
+    get: {
+      operationId: 'listApiKeys', security: session, requestParams: { path: inEnv },
+      responses: { '200': json(z.strictObject({ items: z.array(keySchema) }), 'Keys of one environment'), ...resourceErrors() },
+    },
+    post: {
+      operationId: 'createApiKey', security: session, requestParams: { path: inEnv }, requestBody: body(createKeyBody),
+      responses: { '201': json(createdKeySchema, 'Created; secret shown once'), ...resourceErrors(400, 409, 413) },
+    },
+  },
+  '/v1/projects/{projectId}/environments/{env}/keys/{keyId}': {
+    delete: {
+      operationId: 'revokeApiKey', security: session, requestParams: { path: z.object({ projectId: uuid, env: envKind, keyId: uuid }) },
+      responses: { '204': noContent('Revoked'), ...resourceErrors() },
+    },
+  },
+};

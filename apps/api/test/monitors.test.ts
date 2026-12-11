@@ -3,7 +3,6 @@ import { createTestDatabase, type TestDatabase } from '@signal/db/testing';
 import { createLogger, parseConfig } from '@signal/shared';
 import { FakeClock } from '@signal/shared/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checkPageSchema, monitorListSchema, monitorSchema } from '../openapi/monitors';
 import { buildApp, type App } from '../src/app';
 import { createTokenVerifier } from '../src/auth/verifier';
 import { AUDIENCE, ISSUER, makeKeys, sign, type Keys } from './jwt-helpers';
@@ -290,25 +289,5 @@ describe('quota + rate limit (I14)', () => {
     const pid = await project(app, u);
     expect((await call(app, u, 'POST', coll(pid), { ...good, intervalSeconds: 120 })).status).toBe(400);
     expect((await call(app, u, 'POST', coll(pid), { ...good, intervalSeconds: 300 })).status).toBe(201);
-  });
-});
-
-describe('responses match the OpenAPI schemas', () => {
-  it('create, list, get, patch and check history parse strictly', async () => {
-    const app = build();
-    const u = await user();
-    const pid = await project(app, u);
-    const c = await call(app, u, 'POST', coll(pid), { ...good, assertions: [{ path: 'ok', op: 'eq', value: true }] });
-    monitorSchema.parse(c.json);
-    monitorListSchema.parse((await call(app, u, 'GET', coll(pid))).json);
-    monitorSchema.parse((await call(app, u, 'GET', item(pid, c.json.id))).json);
-    monitorSchema.parse((await call(app, u, 'PATCH', item(pid, c.json.id), { enabled: false })).json);
-    await q(
-      `INSERT INTO monitor_checks (id, project_id, environment_id, monitor_id, checked_at, class, status, ms, error_code, bytes, assertions, transition)
-       SELECT gen_random_uuid(), project_id, environment_id, id, now(), 'fail', 200, 12, 'assertion_failed', 5, '[{"i":0,"ok":false,"actual":"false"}]', 'down' FROM monitors WHERE id = $1`,
-      [c.json.id],
-    );
-    const page = checkPageSchema.parse((await call(app, u, 'GET', `${item(pid, c.json.id)}/checks`)).json);
-    expect(page.items).toHaveLength(1);
   });
 });

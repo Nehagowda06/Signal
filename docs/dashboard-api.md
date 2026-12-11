@@ -26,7 +26,7 @@ Resource naming: the list/detail resource is **deliveries** (one row per handler
 `deliveryId` (unique per environment). The old `API_CONTRACT.md` "events" map onto this in P1.9b.
 
 ## Contract
-Zod → docs/openapi.json → src/lib/api-types.d.ts (`pnpm openapi`). Both generated. Covered so far: monitor routes only.
+Zod → docs/openapi.json → src/lib/api-types.d.ts (`pnpm openapi`). Both generated. Covers every route (all route files), not only the ones below; `/healthz` + `/readyz` excluded.
 
 ## Paging
 Keyset only, `limit` 1–100 (default 25), `cursor` opaque (`nextCursor` null on the last page). Sort = server receive time DESC, id DESC (I13).

@@ -12,8 +12,8 @@ import { RateLimiter } from '../rate-limit';
 // Untrusted text: no control/format chars (rendered as text by the frontend; stored bounded).
 const text = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\p{Cc}\p{Cf}]+$/u);
 // .strict(): body can never smuggle project_id/owner/environment (mass assignment → 400).
-const createProjectBody = z.object({ name: text(80), workflow: z.enum(WORKFLOWS) }).strict();
-const createKeyBody = z.object({ label: text(60) }).strict();
+export const createProjectBody = z.object({ name: text(80), workflow: z.enum(WORKFLOWS) }).strict();
+export const createKeyBody = z.object({ label: text(60) }).strict();
 const keyParams = z.object({ projectId: z.uuid(), env: z.enum(ENV_KINDS), keyId: z.uuid().optional() });
 
 function body<T>(schema: z.ZodType<T>, input: unknown): T {

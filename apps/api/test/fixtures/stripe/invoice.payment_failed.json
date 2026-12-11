@@ -1,0 +1,26 @@
+{
+  "id": "evt_1TestEvent000000000003",
+  "object": "event",
+  "api_version": "2026-01-28.clover",
+  "created": 1765000003,
+  "data": {
+    "object": {
+      "id": "in_1TestInvoice000000002",
+      "object": "invoice",
+      "amount_due": 987654321,
+      "customer_email": "canary.customer@example.com",
+      "customer_name": "Canary Customer",
+      "status": "open",
+      "metadata": {
+        "internal_note": "CANARY-METADATA"
+      }
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {
+    "id": null,
+    "idempotency_key": null
+  },
+  "type": "invoice.payment_failed"
+}

@@ -4717,8 +4717,16 @@
                             },
                             "object_id": {
                               "type": "string",
-                              "maxLength": 64,
                               "pattern": "^[A-Za-z0-9_\\-:.]{1,100}$"
+                            },
+                            "provider_created": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 4102444800
+                            },
+                            "api_version": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9._-]{1,40}$"
                             }
                           },
                           "required": [

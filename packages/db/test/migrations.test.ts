@@ -44,7 +44,7 @@ describe('migrations', () => {
       await db.migrate();
       expect(await applied(db)).toEqual(names);
     }
-  });
+  }, 180_000); // one fresh database per step: the run time grows with every migration
 
   it('readiness: not ready before migrate, ready at head', async () => {
     const db = await fresh();

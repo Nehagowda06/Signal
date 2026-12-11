@@ -34,8 +34,9 @@ Deferred: P1.0 `migrator` role → deployment · P1.8 `SIG_MODE_MISMATCH` → Ph
 ## Phase 02 (workflow A: Supabase + Stripe / Resend)
 | Milestone | Status |
 |---|---|
-| P2.1 Runtime proof | partial: only the CI `edge` job has not run yet. Done locally: both import paths under Deno and in the real Edge runtime, cold start measured (examples/supabase-stripe/README.md). Limits: `npm:` package unpublished; hosted Supabase not tried |
-| P2.2 Stripe adapter · P2.3 result helper · P2.4 expected steps · P2.5 wrapper + env check · P2.6 diagnosis · P2.7 Resend · P2.8 quickstarts · P2.9 readiness | not |
+| P2.1 Runtime proof | done (CI run #13 green incl. `edge`): both import paths under Deno and in the real Edge runtime, cold start measured (examples/supabase-stripe/README.md). Limits: `npm:` package unpublished; hosted Supabase not tried |
+| P2.2 Stripe adapter | partial: event fields (id, type, livemode, created, api_version, object type + id) read from the verified event only, stored order-independently; planted customer data never leaves; real Stripe 23.3.0 signing + verification in tests; 8 event types; object ID limit 64 → 100. Open: fixtures are written from docs, not real events (replace when you send real ones); Stripe timeout stays unset (docs give no number) |
+| P2.3 result helper · P2.4 expected steps · P2.5 wrapper + env check · P2.6 diagnosis · P2.7 Resend · P2.8 quickstarts · P2.9 readiness | not |
 
 Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested against a local stand-in registry (publishing not decided).
 
@@ -54,7 +55,9 @@ Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `176536
 - Not exercised: real DNS/TLS to the internet, egress firewall, real Supabase admin delete, real mail.
 
 ## Tests, Phase 02 (2026-12-11, local, with Deno)
-- 1220 pass, 7 skipped, 0 fail (adds the two edge example tests and the Deno runtime check). `pnpm smoke:edge`: 3 pass. Lint, typecheck, build clean.
+- P2.1: 1220 pass, 7 skipped. P2.2: 1233 pass, 7 skipped, 0 fail (two full runs). `pnpm smoke:edge`: 3 pass. Lint, typecheck, build clean.
+- One-off: `/readyz 503 when DB gone` timed out once at 30 s inside a full run (passes alone, passed in two full reruns). Same family as the migration test: creating and migrating a test database gets slower with every migration.
+- Existing tests edited (listed): migrations "populated fixture → head" limit 30 s → 180 s (user OK); ingest order-independence test now carries the two new event fields.
 
 ## Needs the user
 1. Apply the five migrations to Supabase.

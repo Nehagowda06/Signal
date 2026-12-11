@@ -39,7 +39,10 @@ export const startRecord = z.object({
 export const verifiedRecord = z.object({
   kind: z.literal('verified'), ...base,
   event_id: id, event_type: slug(100), livemode: z.boolean().nullable().optional(),
-  object_type: slug(64).optional(), object_id: id.max(64).optional(),
+  object_type: slug(64).optional(), object_id: id.optional(), // ≤100: Checkout Session ids reach 66 (Stripe docs)
+  // The provider's own creation time (unix seconds) and API version: display only, never used for ordering (I13).
+  provider_created: z.number().int().min(0).max(4_102_444_800).optional(),
+  api_version: z.string().regex(/^[A-Za-z0-9._-]{1,40}$/).optional(),
 });
 export const rejectRecord = z.object({ kind: z.literal('reject'), ...base, reason: slug(40) });
 export const finishRecord = z.object({

@@ -193,8 +193,8 @@ describe('order-independence (I6, property)', () => {
     const inst = randomUUID();
     const recs: IngestRecord[] = [
       start(d1, { release: 'r1', sdk: { version: '1.0.0', runtime: 'node', instance: inst } }), verified(d1, 'evt_1'), finish(d1, 'processed', { duration_ms: 5, steps: [{ name: 'db', ok: true, ms: 2 }] }),
-      start(d2), verified(d2, 'evt_1', { event_type: 'invoice.paid' }), finish(d2, 'processed', { duration_ms: 7 }), finish(d2, 'failed', { duration_ms: 9, error: { code: 'x' } }),
-      verified(d3, 'evt_9'), reject(d3), start(d3, { synthetic: true }),
+      start(d2), verified(d2, 'evt_1', { event_type: 'invoice.paid', provider_created: 1_765_000_000, api_version: '2026-01-01' }), finish(d2, 'processed', { duration_ms: 7 }), finish(d2, 'failed', { duration_ms: 9, error: { code: 'x' } }),
+      verified(d3, 'evt_9', { provider_created: 1_765_000_100 }), verified(d3, 'evt_9', { api_version: '2026-02-01' }), reject(d3), start(d3, { synthetic: true }),
       { kind: 'call', delivery_id: d1, provider: 'stripe', seq: 0, method: 'POST', host: 'a.example.com', ms: 3, timeout_set: false, outcome: 'ok' },
       { kind: 'call', delivery_id: d1, provider: 'stripe', seq: 0, method: 'POST', host: 'a.example.com', ms: 4, timeout_set: false, outcome: 'ok' },
       { kind: 'sdk_health', sdk_instance: inst, dropped: 1, retried: 0 }, { kind: 'sdk_health', sdk_instance: inst, dropped: 4, retried: 2 },
@@ -202,8 +202,8 @@ describe('order-independence (I6, property)', () => {
     const snap = async (id: KeyIdentity): Promise<unknown> => ({
       deliveries: await q(
         `SELECT delivery_id, provider, event_id, event_type, livemode, signature, outcome, duration_ms, http_status_returned, error_code, steps, finish_canon,
-                release, synthetic, conflict, env_mismatch, sdk_instance FROM deliveries WHERE project_id = $1 ORDER BY delivery_id`, [id.projectId]),
-      events: await q('SELECT provider, event_id, event_type, livemode FROM events WHERE project_id = $1 ORDER BY event_id', [id.projectId]),
+                release, synthetic, conflict, env_mismatch, sdk_instance, provider_created_at, api_version FROM deliveries WHERE project_id = $1 ORDER BY delivery_id`, [id.projectId]),
+      events: await q('SELECT provider, event_id, event_type, livemode, provider_created_at, api_version FROM events WHERE project_id = $1 ORDER BY event_id', [id.projectId]),
       calls: await q('SELECT delivery_id, seq, ms, conflict, canon FROM delivery_calls WHERE project_id = $1 ORDER BY delivery_id, seq', [id.projectId]),
       health: await q('SELECT sdk_instance, dropped, retried FROM sdk_health WHERE project_id = $1', [id.projectId]),
       usage: await q('SELECT deliveries FROM daily_usage WHERE project_id = $1', [id.projectId]),

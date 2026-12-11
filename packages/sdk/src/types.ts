@@ -67,6 +67,10 @@ export interface EventMeta {
   livemode?: boolean | null;
   object_type?: string;
   object_id?: string;
+  /** The provider's creation time of the event, unix seconds. */
+  provider_created?: number;
+  /** The provider API version the event was rendered with. */
+  api_version?: string;
   /** Mark this delivery as a test/synthetic (ignored by detectors). */
   synthetic?: boolean;
 }

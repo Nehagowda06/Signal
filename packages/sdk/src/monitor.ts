@@ -242,13 +242,19 @@ function build(options: MonitorOptions): Monitor {
       const rec: Record<string, unknown> = { kind: 'verified', ...base, event_id, event_type };
       if (typeof meta.livemode === 'boolean' || meta.livemode === null) rec.livemode = meta.livemode;
       const ot = safeType(meta.object_type, 64);
-      const oi = safeId(meta.object_id, 64);
+      const oi = safeId(meta.object_id);
       if (ot !== undefined) rec.object_type = ot;
       if (oi !== undefined) rec.object_id = oi;
+      const created = safeSeconds(meta.provider_created);
+      const apiVersion = safeVersion(meta.api_version);
+      if (created !== undefined) rec.provider_created = created;
+      if (apiVersion !== undefined) rec.api_version = apiVersion;
       const sent: EventMeta = { event_id, event_type };
       if ('livemode' in rec) sent.livemode = rec.livemode as boolean | null;
       if (ot !== undefined) sent.object_type = ot;
       if (oi !== undefined) sent.object_id = oi;
+      if (created !== undefined) sent.provider_created = created;
+      if (apiVersion !== undefined) sent.api_version = apiVersion;
       sentIdentity = sent;
       transport.enqueue(rec);
     };
@@ -530,10 +536,13 @@ function statusOf(result: unknown): number | undefined {
   }
 }
 
-/** Stripe-shaped event (id, type, livemode, data.object.{object,id}). Anything else → no identity (use `event` / ctx.meta). */
+const safeSeconds = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 4_102_444_800 ? v : undefined);
+const safeVersion = (v: unknown): string | undefined => (typeof v === 'string' && /^[A-Za-z0-9._-]{1,40}$/.test(v) ? v : undefined);
+
+/** Stripe-shaped event (id, type, livemode, created, api_version, data.object.{object,id}). Nothing else is read. Another shape → no identity (use `event` / ctx.meta). */
 function stripeShape(v: unknown): EventMeta | undefined {
   if (typeof v !== 'object' || v === null) return undefined;
-  const e = v as { id?: unknown; type?: unknown; livemode?: unknown; data?: { object?: { object?: unknown; id?: unknown } } };
+  const e = v as { id?: unknown; type?: unknown; livemode?: unknown; created?: unknown; api_version?: unknown; data?: { object?: { object?: unknown; id?: unknown } } };
   const meta: EventMeta = {};
   const id = safeId(e.id);
   const type = safeType(e.type);
@@ -541,9 +550,13 @@ function stripeShape(v: unknown): EventMeta | undefined {
   if (type !== undefined) meta.event_type = type;
   if (typeof e.livemode === 'boolean') meta.livemode = e.livemode;
   const ot = safeType(e.data?.object?.object, 64);
-  const oi = safeId(e.data?.object?.id, 64);
+  const oi = safeId(e.data?.object?.id);
   if (ot !== undefined) meta.object_type = ot;
   if (oi !== undefined) meta.object_id = oi;
+  const created = safeSeconds(e.created);
+  const apiVersion = safeVersion(e.api_version);
+  if (created !== undefined) meta.provider_created = created;
+  if (apiVersion !== undefined) meta.api_version = apiVersion;
   return meta;
 }
 
@@ -551,12 +564,12 @@ function stripeShape(v: unknown): EventMeta | undefined {
 function fillOnly(have: EventMeta | undefined, extra: EventMeta | undefined): EventMeta {
   const out: EventMeta = {};
   if (!extra) return out;
-  for (const k of ['event_id', 'event_type', 'livemode', 'object_type', 'object_id', 'synthetic'] as const) {
+  for (const k of ['event_id', 'event_type', 'livemode', 'object_type', 'object_id', 'provider_created', 'api_version', 'synthetic'] as const) {
     if (extra[k] !== undefined && have?.[k] === undefined) (out as Record<string, unknown>)[k] = extra[k];
   }
   return out;
 }
 
 function changed(a: EventMeta, b: EventMeta): boolean {
-  return (['event_id', 'event_type', 'livemode', 'object_type', 'object_id'] as const).some((k) => a[k] !== b[k]);
+  return (['event_id', 'event_type', 'livemode', 'object_type', 'object_id', 'provider_created', 'api_version'] as const).some((k) => a[k] !== b[k]);
 }

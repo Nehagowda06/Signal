@@ -3987,6 +3987,8 @@ export interface operations {
                         livemode?: boolean | null;
                         object_type?: string;
                         object_id?: string;
+                        provider_created?: number;
+                        api_version?: string;
                     } | {
                         /** @constant */
                         kind: "reject";

@@ -3,6 +3,7 @@
 Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-11. User merges; nothing deployed.
 
 ## Done
+- **P1.6 undelivered alerts (branch `p1/alert-delivery-status`, not merged):** `GET /v1/projects/:projectId/alerts/undelivered`. Migration `1765361000000_alert_delivery_read.sql`, **not applied to Supabase**. No new dep.
 - **P1.9b own audit read (branch `p1/project-rename`, not merged):** `GET /v1/me/audit-log` (keyset). Migration `1765360900000_audit_read.sql`: `SELECT` grant to `api` + policy actor = caller + index; log stays append-only. **Not applied to Supabase** (API `/readyz` fails there until it is). Down migration checked once by hand.
 - **P1.9b project rename (branch `p1/project-rename`, not merged):** `PATCH /v1/projects/:projectId` `{ name }`, audited (`project.update`, no name stored). No migration (grant existed), no new dep.
 - **P1.9b API_CONTRACT reconcile (merged, PR #3 of the new repo):** API_CONTRACT.md now maps each frontend call to the real route (source of truth: docs/openapi.json). Wiring blockers found: no Bearer token (auth adapter = stub), paths lack `/v1`, no CORS, error shape differs, integrations page shows a nonexistent endpoint. Backend gaps then: project rename (see above), audit read.
@@ -21,8 +22,8 @@ Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-11. User mer
 - #1 P1/foundations · #2 react-router-dom 7.18.7 (audit) · #3 commit-trailer rule · #4 P1/sdk · #5 P1.5 jobs/detectors/incidents · #6 P1.6 alerts · #7 Gmail SMTP provider · #8 P1.7 monitor + safeFetch · #9 RLS policies for global tables (migration 9) · #10 P1.8 fix guidance.
 - Commit rules: NO `Co-Authored-By`, `Claude-Session` or any AI attribution trailer; no Claude as author/committer/reference in commits or PR text. Git identity = repo owner. Enforced by `.githooks/commit-msg` (`git config core.hooksPath .githooks`) + CI `commit-trailers`. No force-push without explicit user GO.
 
-## Tests (last full run, Windows 11 + Testcontainers, branch `p1/project-rename`)
-- 1116 pass, 5 skipped: shared 424, sdk 68 (+4 runtime-matrix skipped: Node20/24/Deno/Bun not installed), db 168, api 210 (+1 opt-in live skipped), worker 246 (default parallelism). Lint + typecheck clean. Migration 8 zero→head, populated→head, down verified by the db migration tests.
+## Tests (last full run, Windows 11 + Testcontainers, branch `p1/alert-delivery-status`)
+- 1121 pass, 5 skipped: shared 424, sdk 68 (+4 runtime-matrix skipped: Node20/24/Deno/Bun not installed), db 169, api 214 (+1 opt-in live skipped), worker 246 (default parallelism). Lint + typecheck clean. Migration 8 zero→head, populated→head, down verified by the db migration tests.
 - Gitleaks not run locally (not installed); CI green on `main` after PR #1.
 - Worker timing flakes on a memory-starved Windows machine at default parallelism (fixed-deadline waits expire). `runner.test.ts` "lease lost" also had a race in the test itself (subscribed to `abort` without checking `signal.aborted`); fixed.
 - P1.7 adds 429 tests vs the P1.6 run (shared +250, db +22, api +62, worker +95): SSRF corpus + assertion table + state machine + config; safeFetch vs local servers (rebinding flip, slow-drip, huge body, redirect-to-private, identity encoding); monitor repos, fencing, least-privilege; runner/scheduler double-run, kill mid-check, caps; API authz/tenant/mass-assignment/SSRF/quota/rate; real-binary monitor process.

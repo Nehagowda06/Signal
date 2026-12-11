@@ -227,17 +227,37 @@ describe('worker side (project ctx)', () => {
     });
   });
 
-  it('api role cannot read the outbox / decisions / cooldowns / suppression list, nor write suppressions beyond INSERT', async () => {
+  it('api role cannot read decisions / cooldowns / suppression list, only listed outbox columns of own projects, nor write suppressions beyond INSERT', async () => {
     const t = await tenant();
     await withUserTx(api, t.userId, async (tx) => {
       const c = clientOf(tx);
-      for (const tbl of ['email_outbox', 'incident_alerts', 'alert_cooldowns', 'email_suppressions', 'inbound_webhook_events']) {
+      for (const tbl of ['incident_alerts', 'alert_cooldowns', 'email_suppressions', 'inbound_webhook_events']) {
         await c.query('SAVEPOINT s');
         await expect(c.query(`SELECT 1 FROM ${tbl}`)).rejects.toMatchObject({ code: '42501' });
         await c.query('ROLLBACK TO s');
       }
+      // Outbox: column grant for the undelivered list (migration alert_delivery_read), never the whole row.
+      for (const q of ['SELECT * FROM email_outbox', 'SELECT dedupe_key FROM email_outbox']) {
+        await c.query('SAVEPOINT s');
+        await expect(c.query(q)).rejects.toMatchObject({ code: '42501' });
+        await c.query('ROLLBACK TO s');
+      }
       await expect(c.query("DELETE FROM email_suppressions WHERE email = 'a@b.co'")).rejects.toMatchObject({ code: '42501' });
     });
+  });
+
+  it('outbox rows are invisible to a user who does not own the project (RLS alone, no WHERE)', async () => {
+    const t = await tenant();
+    await add(t);
+    await db.admin.query(
+      `INSERT INTO email_outbox (project_id, recipient_id, kind, dedupe_key, snapshot, created_at, updated_at)
+       SELECT $1, id, 'test', gen_random_uuid()::text, '{}', now(), now() FROM alert_recipients WHERE project_id = $1 LIMIT 1`,
+      [t.projectId],
+    );
+    const seenBy = (userId: string): Promise<number> =>
+      withUserTx(api, userId, async (tx) => (await clientOf(tx).query('SELECT id FROM email_outbox WHERE project_id = $1', [t.projectId])).rows.length);
+    expect(await seenBy(t.userId)).toBe(1);
+    expect(await seenBy(randomUUID())).toBe(0);
   });
 
   it('cooldown claim: 20 concurrent callers → exactly one winner; window expiry re-opens it; other subjects independent', async () => {

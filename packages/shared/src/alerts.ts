@@ -15,6 +15,13 @@ export const defaultAlertEnabled = (env: EnvKind, kind: IncidentKind): boolean =
 /** Only vocabulary kinds ever alert a customer. Anything else (e.g. our own `internal_error`) never does (I11). */
 export const isAlertableKind = (kind: string): kind is IncidentKind => (INCIDENT_KINDS as readonly string[]).includes(kind);
 
+/** Outbox cancel reason the dashboard reports as undelivered (worker writes it, db filters on it). */
+export const SUPPRESSED_REASON = 'address suppressed (bounce or complaint)';
+
+/** Why an alert mail did not reach its recipient. Raw send errors are never exposed (may name our mail host). */
+export const UNDELIVERED_REASONS = ['send_failed', 'address_suppressed'] as const;
+export type UndeliveredReason = (typeof UNDELIVERED_REASONS)[number];
+
 export const ALERT_TRANSITIONS = ['opened', 'resolved'] as const;
 export type AlertTransition = (typeof ALERT_TRANSITIONS)[number];
 

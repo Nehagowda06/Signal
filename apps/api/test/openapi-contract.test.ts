@@ -119,6 +119,7 @@ describe('responses match the documented schemas', () => {
       [projectId, envId, incidentId, deliveryId],
     );
     const byIncident = { projectId, incidentId };
+    await hit('get', '/v1/projects/{projectId}/alerts/undelivered', 200, as({ params: inProject }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/overview', 200, as({ params: inEnv }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/setup', 200, as({ params: inEnv }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/deliveries', 200, as({ params: inEnv }));

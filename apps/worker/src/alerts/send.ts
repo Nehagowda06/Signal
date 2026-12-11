@@ -2,7 +2,7 @@ import {
   countSentSince, loadOutboxForSend, markOutboxCancelled, markOutboxFailed, markOutboxSent, payloadId, recordOutboxAttempt, withWorkerTx,
   type ClaimedJob, type OutboxForSend, type Pool,
 } from '@signal/db';
-import { EmailSendError, PermanentError, scrubText, TransientError, type AlertSettings, type Clock, type EmailSender, type Logger, type MailSettings } from '@signal/shared';
+import { EmailSendError, PermanentError, scrubText, SUPPRESSED_REASON, TransientError, type AlertSettings, type Clock, type EmailSender, type Logger, type MailSettings } from '@signal/shared';
 import { DeferJob, type JobHandler } from '../runner';
 import type { CircuitBreaker } from './breaker';
 import { renderMail, type AlertSnapshot } from './template';
@@ -29,7 +29,7 @@ export interface MailDeps {
 export function ineligibleReason(o: OutboxForSend, now: Date): string | null {
   const r = o.recipient;
   if (!r) return 'recipient removed';
-  if (r.suppressed) return 'address suppressed (bounce or complaint)';
+  if (r.suppressed) return SUPPRESSED_REASON;
   if (o.kind === 'verify') {
     if (r.status !== 'pending') return 'recipient no longer pending';
     if (r.expiresAt.getTime() <= now.getTime()) return 'verification expired';

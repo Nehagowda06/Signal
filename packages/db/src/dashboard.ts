@@ -20,10 +20,10 @@ export interface Paged<T> {
 }
 
 /** UTC text with microseconds, round-trips through timestamptz without loss. */
-const stamp = (col: string): string => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+export const stamp = (col: string): string => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 /** limit+1 rows fetched → next cursor only when a further row exists. */
-function page<R extends { cur_at: string; cur_id: string }, T>(rows: R[], limit: number, map: (r: R) => T): Paged<T> {
+export function page<R extends { cur_at: string; cur_id: string }, T>(rows: R[], limit: number, map: (r: R) => T): Paged<T> {
   const more = rows.length > limit;
   const kept = more ? rows.slice(0, limit) : rows;
   const last = kept[kept.length - 1];

@@ -39,4 +39,5 @@ Worker mail consumer starts only if ALL of `ALERT_TOKEN_SECRET, EMAIL_FROM, PUBL
 ## Deviations / notes (for review)
 - ESLint exception: `apps/worker/src/alerts/resend.ts` may use `fetch` (URL = our config, never customer input). I9's safeFetch is for customer URLs.
 - New worker_core read access: `projects(id,name)`, `environments(id,project_id,kind)` (project ctx) for mail names; `email_outbox` SELECT is cross-project (holds no address/body) for the global cap.
-- Not in P1.6: dashboard read of outbox/decisions ("alert not delivered" banner, suppression reasons) = P1.9; unmute endpoint; retention of outbox/inbound events = P1.10.
+- Not delivered: `GET /v1/projects/:projectId/alerts/undelivered` (keyset) = outbox `failed` + cancelled for suppressed address; reason `send_failed` | `address_suppressed`, never the raw error. Muted/unverified cancels not listed. Migration `1765361000000_alert_delivery_read.sql` (column SELECT grant + owner policy + index).
+- Not in P1.6: dashboard banner (frontend wiring); read of alert decisions; unmute endpoint; retention of outbox/inbound events = P1.10.

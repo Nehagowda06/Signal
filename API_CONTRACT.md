@@ -28,7 +28,7 @@ Source of truth = [docs/openapi.json](docs/openapi.json) (generated from zod, `p
 | `PUT /projects/:id/workflow-configuration` | none | keep local or drop |
 | `POST /projects/:id/test-events` | none | customer app calls SDK `sendTestEvent()`; poll `GET E/setup` (`firstTestEventAt`) |
 | `POST /projects/:id/readiness-checks` | none (P1.11) | show setup status from `GET E/setup` only |
-| `GET/PATCH /projects/:id/settings`, `GET/PATCH /settings` | `GET/POST P/alert-recipients`, `DELETE P/alert-recipients/{recipientId}`, `POST P/alert-recipients/{recipientId}/resend`, `GET E/alert-rules`, `PUT E/alert-rules/{kind}`, `POST E/alerts/test` | email must be verified; toggles are per env per kind; recovery mail is automatic; no daily summary; `retentionDays` not exposed |
+| `GET/PATCH /projects/:id/settings`, `GET/PATCH /settings` | `GET/POST P/alert-recipients`, `DELETE P/alert-recipients/{recipientId}`, `POST P/alert-recipients/{recipientId}/resend`, `GET E/alert-rules`, `PUT E/alert-rules/{kind}`, `POST E/alerts/test` | email must be verified; toggles are per env per kind; recovery mail is automatic; no daily summary; `retentionDays` not exposed; failed mails: `GET P/alerts/undelivered` |
 | `POST /settings/api-key/rotate` | see key rotate | |
 
 ### Overview, events, checks, incidents
@@ -70,4 +70,4 @@ All stored strings (names, URLs, errors, event types) are untrusted: render as t
 
 ## Open backend gaps (P1.9)
 
-Alert delivery failures not exposed. (Own audit log: `GET /v1/me/audit-log`, no frontend screen yet.)
+(Own audit log: `GET /v1/me/audit-log`, no frontend screen yet.)

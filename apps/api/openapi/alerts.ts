@@ -1,7 +1,7 @@
-import { INCIDENT_KINDS, RECIPIENT_STATUSES } from '@signal/shared';
+import { INCIDENT_KINDS, MAIL_KINDS, RECIPIENT_STATUSES, UNDELIVERED_REASONS } from '@signal/shared';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
-import { addBody, ruleBody } from '../src/routes/alerts';
+import { addBody, ruleBody, undeliveredQuery } from '../src/routes/alerts';
 import { body, envKind, inEnv, inProject, json, noContent, resourceErrors, session, time, uuid } from './common';
 
 const recipientSchema = z.strictObject({
@@ -9,6 +9,10 @@ const recipientSchema = z.strictObject({
   verifiedAt: time.nullable(), mutedAt: time.nullable(),
 }).meta({ id: 'AlertRecipient' });
 const ruleSchema = z.strictObject({ kind: z.enum(INCIDENT_KINDS), enabled: z.boolean(), default: z.boolean(), overridden: z.boolean() }).meta({ id: 'AlertRule' });
+const undeliveredSchema = z.strictObject({
+  id: uuid, kind: z.enum(MAIL_KINDS), environment: envKind.nullable(), recipientId: uuid, incidentId: uuid.nullable(),
+  reason: z.enum(UNDELIVERED_REASONS), createdAt: time, failedAt: time,
+}).meta({ id: 'UndeliveredAlert' });
 const byRecipient = z.object({ projectId: uuid, recipientId: uuid });
 
 export const alertPaths: ZodOpenApiPathsObject = {
@@ -30,6 +34,12 @@ export const alertPaths: ZodOpenApiPathsObject = {
   },
   '/v1/projects/{projectId}/alert-recipients/{recipientId}': {
     delete: { operationId: 'removeAlertRecipient', security: session, requestParams: { path: byRecipient }, responses: { '204': noContent('Removed'), ...resourceErrors() } },
+  },
+  '/v1/projects/{projectId}/alerts/undelivered': {
+    get: {
+      operationId: 'listUndeliveredAlerts', security: session, requestParams: { path: inProject, query: undeliveredQuery },
+      responses: { '200': json(z.strictObject({ items: z.array(undeliveredSchema), nextCursor: z.string().nullable() }), 'Alert mails that will not arrive, newest first'), ...resourceErrors(400) },
+    },
   },
   '/v1/projects/{projectId}/environments/{env}/alert-rules': {
     get: {

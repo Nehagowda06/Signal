@@ -2,15 +2,15 @@
 
 Rules: CLAUDE.md. Decisions: docs/adr/ (002 = PROPOSED). Updated 2026-12-11. User merges; nothing deployed.
 
-## Phase 01: built and green locally. NOT closed.
-Left: CI run (needs PRs) · merge · user OK on the items under "Needs the user". Phase 02 not started.
+## Phase 01: merged, CI green, exit criteria met. NOT closed.
+Left: P1.0 + P1.8 partial (build or waive) · user OK (CLAUDE.md: all milestones done + tests green + user OK). Phase 02 not started.
 
 ### Exit criteria
 | Criterion | Status |
 |---|---|
-| Scripted demo: signup → project → key → SDK success, failure, duplicate, invalid sig, incomplete → incidents + alert mail (sink) + dashboard data; monitor vs test server | done locally (`pnpm demo`, apps/worker/test/exit-demo.test.ts): real API + worker + monitor processes, throwaway Postgres; faked = sign-in keys, SMTP, monitored site |
-| Demo in CI | partial: job `smoke` written, **never run** |
-| All tests green | done locally (below); partial for CI (not run on these branches) |
+| Scripted demo: signup → project → key → SDK success, failure, duplicate, invalid sig, incomplete → incidents + alert mail (sink) + dashboard data; monitor vs test server | done (`pnpm demo`, apps/worker/test/exit-demo.test.ts): real API + worker + monitor processes, throwaway Postgres; faked = sign-in keys, SMTP, monitored site |
+| Demo in CI | done: job `smoke`, run #10 on `main` (f931ae0) |
+| All tests green | done: CI run #10 (check, smoke, gitleaks, commit-trailers), SDK runtime matrix required there |
 | STATUS truthful, open issues listed | done (this file) |
 
 ### Milestones (done | partial | not)
@@ -28,14 +28,14 @@ Left: CI run (needs PRs) · merge · user OK on the items under "Needs the user"
 | P1.9 Dashboard API + frontend | done: wired to the real API, OpenAPI client, XSS render test (docs/ui-deviations.md) |
 | P1.10 Retention + self-health | done: docs/operations.md |
 | P1.11 Readiness | done: six checks, setup step 4 |
-| P1.12 Early-gate smoke | partial: CI job written, never run |
+| P1.12 Early-gate smoke | done: runs in CI |
 | P2 / P3 / P4 | not (not started) |
 
-## Branches (stacked, all pushed 2026-12-11; merge in this order)
-`p1/project-rename` (PR #4, open) → `p1/alert-delivery-status` → `p1/ingest-fuzz` → `p1/fix-codes` → `p1/dashboard-wiring` → `p1/retention-health` → `p1/readiness` → `p1/exit-demo`.
+## Branches
+All Phase 01 work merged into `main` (PR #5, f931ae0, 2026-12-11).
 Redundant old locals: `p1/win-portability-fixes`, `p1/openapi-monitors`, `p1/monitor-run-now`, `p1/api-contract`.
 
-## Migrations (order = merge order)
+## Migrations
 Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `1765361000000_alert_delivery_read`, `1765361100000_env_pings`, `1765361200000_retention_health` (creates role `worker_retention`; needs CREATEROLE), `1765361300000_readiness`. `/readyz` fails on Supabase until applied.
 
 ## Tests (full local run 2026-12-11, Windows 11 + Testcontainers, top of the stack)
@@ -46,11 +46,10 @@ Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `176536
 - Not exercised: real DNS/TLS to the internet, egress firewall, real Supabase admin delete, real mail.
 
 ## Needs the user
-1. Open the PRs (merge PR #4 first). CI runs on pull requests only, so it has not seen any of it.
-2. Apply the five migrations to Supabase.
-3. Deploy secrets: `SUPABASE_SERVICE_ROLE_KEY` (core worker only, required in production), `METRICS_TOKEN`, Gmail SMTP set. Supabase "Confirm email" on.
-4. Accept or change ADR 002 (limits + Gmail).
-5. Decide `migrator` role: keep admin-run migrations, or add an owner role (changes table ownership on the live DB).
+1. Apply the five migrations to Supabase.
+2. Deploy secrets: `SUPABASE_SERVICE_ROLE_KEY` (core worker only, required in production), `METRICS_TOKEN`, Gmail SMTP set. Supabase "Confirm email" on.
+3. Accept or change ADR 002 (limits + Gmail).
+4. Decide `migrator` role: keep admin-run migrations, or add an owner role (changes table ownership on the live DB).
 
 ## Commits (main, first-parent)
 - #1 P1/foundations · #2 react-router-dom 7.18.7 (audit) · #3 commit-trailer rule · #4 P1/sdk · #5 P1.5 jobs/detectors/incidents · #6 P1.6 alerts · #7 Gmail SMTP provider · #8 P1.7 monitor + safeFetch · #9 RLS policies for global tables (migration 9) · #10 P1.8 fix guidance.

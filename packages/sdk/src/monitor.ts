@@ -1,3 +1,4 @@
+import { rejectReasonFor } from '@signal/shared/sig-patterns';
 import { Transport } from './transport';
 import type {
   EventMeta, FetchOptions, FlushResult, Internals, Monitor, MonitorOptions, MonitorStats, PingResult, TestEventResult, VerifyOptions,
@@ -272,7 +273,9 @@ function build(options: MonitorOptions): Monitor {
       guard(() => {
         signature = 'invalid';
         const info = errorInfo(err);
-        const reason = slug(info.code ?? info.class, 40, 'verification_failed');
+        // A recognised cause travels as a fixed code; the error text itself is never sent for a rejected signature.
+        const reason = rejectReasonFor({ error_class: info.class, error_code: info.code, error_message: info.message })
+          ?? slug(info.code ?? info.class, 40, 'verification_failed');
         transport.enqueue({ kind: 'reject', ...base, reason });
       }, undefined);
     };

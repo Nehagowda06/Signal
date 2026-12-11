@@ -65,6 +65,10 @@ export interface DeliveryFacts {
   errorClass: string | null;
   errorCode: string | null;
   errorMessage: string | null;
+  /** SDK reason code of a rejected signature. */
+  rejectReason?: string | null;
+  /** First step the SDK reported as failed. */
+  failedStep?: { name: string; code: string | null } | null;
   synthetic: boolean;
   envMismatch: boolean;
   /** Server clock (I13). */

@@ -36,6 +36,8 @@ interface DeliveryRow {
   error_class: string | null;
   error_code: string | null;
   error_message: string | null;
+  reject_reason: string | null;
+  steps: { name: string; ok: boolean; code?: string }[] | null;
   synthetic: boolean;
   env_mismatch: boolean;
   first_received_at: Date;
@@ -50,13 +52,14 @@ export async function loadDeliveryFacts(tx: WorkerTx, environmentId: string, del
   const c = clientOf(tx);
   const d = await c.query<DeliveryRow>(
     `SELECT project_id, environment_id, delivery_id, provider, event_id, event_type, signature, outcome, duration_ms, error_class,
-            error_code, error_message, synthetic, env_mismatch, first_received_at, sdk_instance
+            error_code, error_message, reject_reason, steps, synthetic, env_mismatch, first_received_at, sdk_instance
      FROM deliveries WHERE environment_id = $1 AND delivery_id = $2 AND project_id = $3`,
     [environmentId, deliveryId, tx.projectId],
   );
   const row = d.rows[0];
   if (!row) return null;
   const trusted = row.signature === 'valid' && row.event_id !== null;
+  const failedStep = row.steps?.find((x) => !x.ok);
   // Sequential: one pg client runs one query at a time.
   const calls = await c.query<{ seq: number; host: string; status: number | null; ms: number; timeout_set: boolean; outcome: string }>(
     'SELECT seq, host, status, ms, timeout_set, outcome FROM delivery_calls WHERE environment_id = $1 AND delivery_id = $2 ORDER BY seq',
@@ -78,6 +81,7 @@ export async function loadDeliveryFacts(tx: WorkerTx, environmentId: string, del
     projectId: row.project_id, environmentId: row.environment_id, deliveryId: row.delivery_id, provider: row.provider,
     eventId: trusted ? row.event_id : null, eventType: row.event_type, signature: row.signature, outcome: row.outcome,
     durationMs: row.duration_ms, errorClass: row.error_class, errorCode: row.error_code, errorMessage: row.error_message,
+    rejectReason: row.reject_reason, failedStep: failedStep ? { name: failedStep.name, code: failedStep.code ?? null } : null,
     synthetic: row.synthetic, envMismatch: row.env_mismatch, firstReceivedAt: row.first_received_at, sdkInstance: row.sdk_instance,
     calls: calls.rows.map((x): CallFacts => ({ seq: x.seq, host: x.host, status: x.status, ms: x.ms, timeoutSet: x.timeout_set, outcome: x.outcome })),
     eventProcessedDeliveries: processed ? Number(processed.rows[0]?.n ?? 0) : null,

@@ -96,7 +96,7 @@ describe('edge-like runtime: ONLY web globals (any Node global access = Referenc
 
   it('source + bundle use no Node-only APIs (static check)', () => {
     const banned = /\b(?:process\.|Buffer\b|require\(|__dirname|__filename|setImmediate|from ['"]node:|import\(['"]node:)/;
-    for (const f of ['src/monitor.ts', 'src/transport.ts', 'src/util.ts', 'src/types.ts', 'src/index.ts', '../shared/src/redact.ts']) {
+    for (const f of ['src/monitor.ts', 'src/transport.ts', 'src/util.ts', 'src/types.ts', 'src/index.ts', '../shared/src/redact.ts', '../shared/src/sig-patterns.ts']) {
       const code = readFileSync(`${root}${f}`, 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
       expect(banned.test(code), f).toBe(false);
     }

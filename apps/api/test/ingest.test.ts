@@ -285,3 +285,74 @@ describe('tenant isolation over HTTP', () => {
     expect((await q('SELECT event_id FROM deliveries WHERE project_id = $1', [b.projectId]))).toEqual([{ event_id: 'evt_b' }]);
   });
 });
+
+describe('schema fuzz (seeded: a failure names its seed)', () => {
+  const CANARY = 'sk_live_' + 'FUZZ'.repeat(8); // built at runtime: no credential-looking literal in the repo
+  function rng(seed: number): (n: number) => number {
+    let s = seed >>> 0;
+    return (n) => {
+      s = (Math.imul(s, 1_664_525) + 1_013_904_223) >>> 0;
+      return Math.floor((s / 2 ** 32) * n);
+    };
+  }
+  const junk = (r: (n: number) => number): unknown => {
+    const pool: unknown[] = [
+      null, true, -1, 0, 1.5, 2 ** 53, 1e308, -(2 ** 31) - 1, '', ' ', 'x'.repeat(101), 'y'.repeat(5000), 'a\u0000b', '\ud800', '‮evil', "'; DROP TABLE events; --",
+      '<script>alert(1)</script>', CANARY, `Bearer ${CANARY}`, 'person@example.com', [], [1, 2], {}, { a: { b: { c: 1 } } }, JSON.parse('{"__proto__":{"polluted":1}}') as unknown,
+      randomUUID(), '2026-13-40T99:99:99Z', 'custom:' + 'z'.repeat(60),
+    ];
+    return pool[r(pool.length)];
+  };
+  const valid = (): Record<string, unknown>[] => {
+    const delivery_id = randomUUID();
+    const base = { delivery_id, provider: 'stripe' };
+    return [
+      { kind: 'start', ...base, started_at: '2026-06-01T12:00:00Z', sdk: { version: '1.0.0', runtime: 'node', instance: randomUUID() }, release: 'r1', deploy_env: 'preview' },
+      { kind: 'verified', ...base, event_id: 'evt_1', event_type: 'invoice.paid', livemode: false, object_type: 'invoice', object_id: 'in_1' },
+      { kind: 'reject', ...base, reason: 'bad_signature' },
+      { kind: 'finish', ...base, outcome: 'failed', signature: 'valid', http_status_returned: 500, duration_ms: 12, error: { code: 'e', class: 'Error', message: 'boom' }, steps: [{ name: 'db', ok: false, ms: 1, rows: 0, code: 'x' }] },
+      { kind: 'call', ...base, seq: 0, method: 'POST', host: 'api.example.com', status: 200, ms: 3, timeout_set: true, outcome: 'ok', content_class: 'json', size: 10, label: 'crm' },
+      { kind: 'sdk_health', sdk_instance: randomUUID(), dropped: 1, retried: 0, last_error_code: 'network' },
+    ];
+  };
+  function mutate(r: (n: number) => number, rec: Record<string, unknown>): unknown {
+    if (r(20) === 0) return junk(r); // the whole record is junk
+    const out: Record<string, unknown> = { ...rec };
+    for (let i = r(4); i > 0; i--) {
+      const names = Object.keys(out);
+      const name = names[r(names.length)] ?? 'kind';
+      const how = r(4);
+      if (how === 0) Reflect.deleteProperty(out, name);
+      else if (how === 1) out[`extra_${r(5)}`] = junk(r);
+      else if (typeof out[name] === 'object' && out[name] !== null && how === 2) out[name] = mutate(r, out[name] as Record<string, unknown>);
+      else out[name] = junk(r);
+    }
+    return out;
+  }
+
+  it('300 mutated batches: never 5xx, one result per record, canaries stored nowhere', async () => {
+    const app = build({ RATE_LIMIT_IP_PER_MINUTE: '100000', RATE_LIMIT_INGEST_IP_PER_MINUTE: '1000000', RATE_LIMIT_INGEST_KEY_PER_MINUTE: '1000000' });
+    const t = await tenant(app);
+    const seen = new Set<number>();
+    for (let seed = 1; seed <= 300; seed++) {
+      const r = rng(seed);
+      const base = valid();
+      const records = Array.from({ length: 1 + r(6) }, () => mutate(r, base[r(base.length)] ?? {}));
+      const res = await call(app, 'POST', '/v1/ingest', t.key, { records });
+      expect(res.body).not.toContain(CANARY);
+      seen.add(res.status);
+      // A `__proto__` key = prototype-pollution attempt: the body parser refuses the whole request.
+      if (JSON.stringify(records).includes('"__proto__"')) {
+        expect([seed, res.status]).toEqual([seed, 400]);
+        continue;
+      }
+      expect([seed, [202, 422].includes(res.status)]).toEqual([seed, true]);
+      expect([seed, res.json.results.length]).toEqual([seed, records.length]);
+    }
+    expect([...seen].sort()).toEqual([202, 400, 422]); // the corpus reaches accept, reject and parser-refusal paths
+    for (const table of ['deliveries', 'delivery_calls', 'events', 'sdk_health', 'daily_usage', 'event_types', 'jobs']) {
+      expect([table, JSON.stringify(await q(`SELECT * FROM ${table}`)).includes(CANARY)]).toEqual([table, false]);
+    }
+    expect(lines.join('')).not.toContain(CANARY);
+  }, 120_000);
+});

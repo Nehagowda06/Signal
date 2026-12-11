@@ -1,10 +1,10 @@
 import {
   acknowledgeProjectIncident, DELIVERY_OUTCOME_FILTERS, getDelivery, getOverview, getProjectIncident, getSetupStatus, listDeliveries, listIncidentLinks,
-  listIncidents, resolveProjectIncident, withUserTx,
+  listIncidents, listReadiness, resolveProjectIncident, runReadiness, withUserTx,
   type DeliveryDetail, type DeliverySummary, type IncidentView, type Pool,
 } from '@signal/db';
 import {
-  BUILDER_LABEL, BUILDERS, buildFixPrompt, ENV_KINDS, FIX_CATALOG_VERSION, fixGuide, INCIDENT_KINDS, PermanentError, PROVIDER_RE, scrubText,
+  BUILDER_LABEL, BUILDERS, buildFixPrompt, ENV_KINDS, FIX_CATALOG_VERSION, fixGuide, INCIDENT_KINDS, PermanentError, PROVIDER_RE, readinessView, scrubText,
   type Clock, type Config, type EvidenceValue,
 } from '@signal/shared';
 import type { FastifyInstance } from 'fastify';
@@ -149,6 +149,24 @@ export function dashboardRoutes(scope: FastifyInstance, deps: { config: Config; 
     const env = pathEnv(req.params);
     noStore(reply);
     return withUserTx(pool, authOf(req).userId, (tx) => getSetupStatus(tx, { projectId: projectOf(req).id, env }));
+  });
+
+  // Readiness (P1.11): stored results; POST recomputes them from current data first. A check with no result is unknown.
+  const readinessOf = (stored: Parameters<typeof readinessView>[0]) => {
+    const checks = readinessView(stored);
+    const count = (s: 'pass' | 'fail' | 'unknown'): number => checks.filter((c) => c.status === s).length;
+    return { summary: { pass: count('pass'), fail: count('fail'), unknown: count('unknown') }, checks };
+  };
+  scope.get(`${base}/environments/:env/readiness`, auth, async (req, reply) => {
+    const env = pathEnv(req.params);
+    noStore(reply);
+    return readinessOf(await withUserTx(pool, authOf(req).userId, (tx) => listReadiness(tx, { projectId: projectOf(req).id, env })));
+  });
+  scope.post(`${base}/environments/:env/readiness`, auth, async (req, reply) => {
+    const env = pathEnv(req.params);
+    noStore(reply);
+    return readinessOf(await withUserTx(pool, authOf(req).userId, (tx) =>
+      runReadiness(tx, { projectId: projectOf(req).id, env, now: clock.now(), windowMs: config.readinessWindowMs })));
   });
 
   scope.get(`${base}/environments/:env/deliveries`, auth, async (req) => {

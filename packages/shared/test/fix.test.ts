@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BUILDERS, BUILDER_LABEL, CHECK_ERROR_CODES, CHECK_CLASSES, FAILED_PATTERNS, FIX_CATALOG_VERSION, FIX_CODES, HINTS, INCIDENT_KINDS, PROMPT_LIMITS,
+  BUILDERS, BUILDER_LABEL, CHECK_ERROR_CODES, CHECK_CLASSES, FAILED_PATTERNS, FIX_CATALOG_VERSION, FIX_CODES, HINTS, INCIDENT_KINDS, PROMPT_LIMITS, rejectReasonFor,
   buildFixPrompt, classifyFailure, classifyIncident, classifyMonitorCheck, fixGuide, promptValue, scrubText,
-  type Builder, type EvidenceValue, type FixCode, type FixGuide, type IncidentKind,
+  type Builder, type EvidenceValue, type FixCode, type FixGuide, type IncidentKind, READINESS_CHECKS,
 } from '../src';
 
 const fence = (n = 'a'): string => n.repeat(24);
@@ -15,7 +15,7 @@ describe('taxonomy', () => {
   it('codes are in the known families and unique; every code has a complete catalog entry', () => {
     expect(new Set(FIX_CODES).size).toBe(FIX_CODES.length);
     for (const c of FIX_CODES) {
-      expect(c).toMatch(/^(SIG|PROC|DUP|ENV|NET|MON)_[A-Z_]+$/);
+      expect(c).toMatch(/^(SIG|PROC|DUP|ENV|NET|MON|CFG)_[A-Z_]+$/);
       const h = HINTS[c];
       expect(h.title.length).toBeGreaterThan(0);
       expect(h.observed.length).toBeGreaterThan(0);
@@ -152,7 +152,9 @@ describe('catalog hygiene', () => {
     const reached = new Set<FixCode>();
     for (const k of INCIDENT_KINDS) reached.add(classifyIncident({ kind: k, evidence: {} }).code);
     for (const p of FAILED_PATTERNS) reached.add(p.code);
+    reached.add(classifyIncident({ kind: 'failed', evidence: { failed_step: 'update_sub' } }).code); // step-failure input
     for (const r of [...CHECK_CLASSES, null]) for (const e of [...CHECK_ERROR_CODES, null]) reached.add(classifyMonitorCheck({ result: r, error: e }));
+    for (const c of READINESS_CHECKS) reached.add(c.code); // CFG_*: produced by the readiness checks (P1.11)
     expect([...FIX_CODES].filter((c) => !reached.has(c))).toEqual([]);
   });
 });
@@ -346,5 +348,33 @@ describe('copy-fix-prompt: injection corpus (I12)', () => {
     expect(promptValue('a ``` b ~~~ c <<< d >>> e\nf')).toBe("a ''' b ''' c ''' d ''' e f");
     expect(promptValue('word '.repeat(5000)).length).toBeLessThanOrEqual(PROMPT_LIMITS.valueChars);
     expect(promptValue('word '.repeat(5000)).length).toBeGreaterThan(PROMPT_LIMITS.valueChars - 6);
+  });
+});
+
+describe('classifier: signature reject reasons and failed steps', () => {
+  const NO_HEADER = 'No stripe-signature header value was provided.';
+  it.each([
+    [NO_HEADER, 'StripeSignatureVerificationError', 'sig_missing_header'],
+    ['Unable to extract timestamp and signatures from header', 'StripeSignatureVerificationError', 'sig_missing_header'],
+    ['Missing required headers', 'WebhookVerificationError', 'sig_missing_header'],
+    ['Timestamp outside the tolerance zone', 'StripeSignatureVerificationError', 'sig_timestamp_tolerance'],
+    ['Webhook payload must be provided as a string or a Buffer instance', 'StripeSignatureVerificationError', 'sig_body_not_raw'],
+    ['No signatures found matching the expected signature for payload.', 'StripeSignatureVerificationError', null],
+    ['Missing required headers', 'Error', null], // that wording alone is too common to trust
+  ])('rejectReasonFor %j (%s) → %s', (error_message, error_class, want) => {
+    expect(rejectReasonFor({ error_message, error_class })).toBe(want);
+  });
+
+  it('signature_invalid uses the reason; unknown or old-SDK reasons stay SIG_INVALID', () => {
+    for (const [reason, code] of [['sig_missing_header', 'SIG_MISSING_HEADER'], ['sig_body_not_raw', 'SIG_BODY_NOT_RAW'], ['sig_timestamp_tolerance', 'SIG_TIMESTAMP_TOLERANCE'], ['stripesignatureverificationerror', 'SIG_INVALID'], ['constructor', 'SIG_INVALID']]) {
+      expect(classifyIncident({ kind: 'signature_invalid', evidence: { reason: reason ?? '' } }).code).toBe(code);
+    }
+  });
+
+  it('failed step → PROC_STEP_FAILED, but a recognised error message still wins', () => {
+    expect(classifyFailure({ error_message: 'boom', failed_step: 'update_sub' }).code).toBe('PROC_STEP_FAILED');
+    expect(classifyFailure({ error_message: NO_HEADER, failed_step: 'verify' }).code).toBe('SIG_MISSING_HEADER');
+    const g = guideFor('failed', { provider: 'stripe', failed_step: 'update_sub', step_code: 'db_error', error_message: 'boom' });
+    expect(g.evidence.map((e) => e.key)).toEqual(['provider', 'failed_step', 'step_code', 'error_message']);
   });
 });

@@ -61,6 +61,8 @@ export function addDashboardAuth(scope: FastifyInstance, deps: DashboardAuthDeps
     limited(byUser.hit(user.id));
 
     const record = await ensureUser(pool, { userId: user.id, email: user.email, requestId: req.id });
+    // A token can outlive its account by up to its expiry: a deleted account gets nothing, and is not re-created.
+    if (record.deleted) throw new PermanentError('unauthenticated');
     authContexts.set(req, { userId: record.id, email: record.email });
   });
 }

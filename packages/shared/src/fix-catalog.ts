@@ -5,14 +5,16 @@
 
 export const FIX_CATALOG_VERSION = 1;
 
-/** Code families. CFG_* is reserved: nothing produces a configuration finding yet, so no code exists for it (no dead entries). */
+/** Code families. A code exists only if something produces it (no dead entries). */
 export const FIX_CODES = [
-  'SIG_INVALID', 'SIG_BODY_NOT_RAW', 'SIG_TIMESTAMP_TOLERANCE', 'SIG_UNVERIFIED',
-  'PROC_UNHANDLED', 'PROC_INCOMPLETE', 'PROC_SLOW',
+  'SIG_INVALID', 'SIG_MISSING_HEADER', 'SIG_BODY_NOT_RAW', 'SIG_TIMESTAMP_TOLERANCE', 'SIG_UNVERIFIED',
+  'PROC_UNHANDLED', 'PROC_STEP_FAILED', 'PROC_INCOMPLETE', 'PROC_SLOW',
   'DUP_DOUBLE_PROCESSED',
   'ENV_MODE_MISMATCH',
   'NET_NO_TIMEOUT', 'NET_TIMEOUT', 'NET_HTTP_ERROR', 'NET_SLOW',
   'MON_DOWN_STATUS', 'MON_SLOW', 'MON_ASSERT_FAIL', 'MON_DNS', 'MON_TLS', 'MON_UNREACHABLE', 'MON_RESPONSE', 'MON_BLOCKED', 'MON_INTERNAL', 'MON_FAILED',
+  // Readiness checks (P1.11).
+  'CFG_NOT_RECEIVING', 'CFG_SIGNATURE_UNVERIFIED', 'CFG_MODE_MIXED', 'CFG_NO_TIMEOUT', 'CFG_OUTCOME_MISSING', 'CFG_INCOMPLETE',
 ] as const;
 export type FixCode = (typeof FIX_CODES)[number];
 
@@ -79,6 +81,21 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
     notes: RAW_BODY_NOTES,
   },
+  SIG_MISSING_HEADER: {
+    title: 'Webhook signature header was missing',
+    observed: 'Your handler\'s error says the webhook signature header was missing or unreadable.',
+    causes: [
+      'The code reads the wrong header name, or reads it with the wrong capitalisation from a plain object.',
+      'A proxy, gateway or middleware removed the header before your handler.',
+      'The request did not come from the provider, for example a health check or a manual call to the webhook URL.',
+    ],
+    steps: [
+      'Read the signature header from the incoming request and pass its value to the verifier (for Stripe the header is stripe-signature).',
+      'Check that nothing in front of your handler strips request headers.',
+      'Send a test event from the provider dashboard and check that this incident clears.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
+  },
   SIG_BODY_NOT_RAW: {
     title: 'Webhook body was parsed before verification',
     observed: 'Your handler\'s error says the webhook body was not the raw text the provider sent.',
@@ -130,6 +147,19 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
       'Redeliver the event from the provider dashboard and check that this incident clears.',
     ],
     fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
+    generic: true,
+  },
+  PROC_STEP_FAILED: {
+    title: 'A step in your webhook handler failed',
+    observed: 'Your handler reported an error while processing a webhook, and one of its named steps failed.',
+    causes: ['Signal could not match the error to a known cause. The failed step and the error text below are the best clues.'],
+    steps: [
+      'Open the code of the failed step named below.',
+      'Reproduce it with the provider\'s test event.',
+      'Make the step safe to repeat, so a provider retry finishes the work without doing it twice.',
+      'Redeliver the event from the provider dashboard and check that this incident clears.',
+    ],
+    fields: [...WEBHOOK_FIELDS, ['failed_step', 'Failed step'], ['step_code', 'Step error code'], ...ERROR_FIELDS],
     generic: true,
   },
   PROC_INCOMPLETE: {
@@ -339,5 +369,47 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     steps: ['Open the latest check result and read the status, error and assertions shown.', 'Look at your hosting logs for that time.'],
     fields: MON_FIELDS,
     generic: true,
+  },
+  CFG_NOT_RECEIVING: {
+    title: 'Signal has received nothing from this environment',
+    observed: 'No connection check and no webhook has arrived with this key.',
+    causes: ['The SDK is not installed or not deployed.', 'The key or ingest URL is missing, or belongs to the other environment.'],
+    steps: ['Set SIGNAL_API_KEY and SIGNAL_INGEST_URL on the server and redeploy.', 'Call monitor.ping() from the deployed app.'],
+    fields: [['events', 'Webhooks in the window'], ['last_ping', 'Last connection check'], ['last_event', 'Last webhook']],
+  },
+  CFG_SIGNATURE_UNVERIFIED: {
+    title: 'Some webhooks were not verified',
+    observed: 'In the window some webhooks were rejected by the signature check, or processed without one.',
+    causes: ['A wrong or missing signing secret, or the body was parsed before verification.', 'A handler that never calls the verifier.'],
+    steps: ['Wrap your provider verification in ctx.verify() in every webhook handler.', 'Check that the signing secret matches this endpoint and mode.'],
+    fields: [['verified', 'Verified'], ['rejected', 'Rejected'], ['unchecked', 'Not checked']],
+  },
+  CFG_MODE_MIXED: {
+    title: 'Test and live mode are mixed',
+    observed: 'Some events carried a mode that does not match the environment of the key.',
+    causes: ['A provider test endpoint points at the live app, or the other way round.', 'The wrong Signal key is configured.'],
+    steps: ['Use the test key where your provider runs in test mode and the live key in live mode.', 'Check which provider endpoint calls this deployment.'],
+    fields: [['checked', 'Events with a mode'], ['mismatched', 'Mismatched']],
+  },
+  CFG_NO_TIMEOUT: {
+    title: 'Outbound calls without a timeout',
+    observed: 'Some outbound calls were made without a timeout.',
+    causes: ['A call that hangs keeps the handler open until the provider gives up.'],
+    steps: ['Pass timeoutMs to ctx.fetch() (or an AbortSignal) on every outbound call.'],
+    fields: [['calls', 'Outbound calls'], ['without_timeout', 'Without timeout']],
+  },
+  CFG_OUTCOME_MISSING: {
+    title: 'No handler run reported an outcome',
+    observed: 'Webhooks started, but none reported how it ended.',
+    causes: ['The handler is not wrapped by monitor.webhook().', 'The runtime stops the function before the report is sent.'],
+    steps: ['Wrap the whole handler in monitor.webhook().', 'On serverless, pass waitUntil or use the await delivery mode.'],
+    fields: [['finished', 'Finished runs'], ['without_outcome', 'Without outcome']],
+  },
+  CFG_INCOMPLETE: {
+    title: 'A handler run never finished',
+    observed: 'At least one open incident says a webhook handler started and did not finish in time.',
+    causes: ['A crash or timeout in the handler, or the report was lost.'],
+    steps: ['Open the incident and follow its steps.', 'Resolve it once the cause is fixed.'],
+    fields: [['open_incomplete', 'Open incidents'], ['finished', 'Finished runs']],
   },
 };

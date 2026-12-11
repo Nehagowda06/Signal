@@ -10,6 +10,22 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
+        delete: operations["deleteMe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyAuditLog"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -45,7 +61,8 @@ export interface paths {
         delete: operations["deleteProject"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description Rename. The workflow is fixed at create. */
+        patch: operations["updateProject"];
         trace?: never;
     };
     "/v1/projects/{projectId}/environments/{env}/keys": {
@@ -194,6 +211,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/alerts/undelivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listUndeliveredAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/environments/{env}/alert-rules": {
         parameters: {
             query?: never;
@@ -268,6 +301,22 @@ export interface paths {
         get: operations["getSetupStatus"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/environments/{env}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReadiness"];
+        put?: never;
+        post: operations["runReadiness"];
         delete?: never;
         options?: never;
         head?: never;
@@ -489,6 +538,16 @@ export interface components {
                 request_id: string;
             };
         };
+        /** @description One action by the caller. Strings are untrusted: render as text. */
+        AuditEntry: {
+            id: string;
+            action: string;
+            projectId: string | null;
+            targetId: string | null;
+            requestId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
         Project: {
             /** Format: uuid */
             id: string;
@@ -597,6 +656,22 @@ export interface components {
             verifiedAt: string | null;
             mutedAt: string | null;
         };
+        UndeliveredAlert: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "opened" | "resolved" | "test" | "verify";
+            environment: ("test" | "live") | null;
+            /** Format: uuid */
+            recipientId: string;
+            incidentId: string | null;
+            /** @enum {string} */
+            reason: "send_failed" | "address_suppressed";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            failedAt: string;
+        };
         AlertRule: {
             /** @enum {string} */
             kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down";
@@ -655,6 +730,7 @@ export interface components {
         SetupStatus: {
             activeKeys: number;
             keyLastUsedAt: string | null;
+            pingSeenAt: string | null;
             firstTestEventAt: string | null;
             firstEventAt: string | null;
             lastEventAt: string | null;
@@ -664,6 +740,34 @@ export interface components {
                 version: string | null;
                 runtime: string | null;
             };
+        };
+        /** @description `unknown` is not `pass`. `observed` is evidence; `causes` are hypotheses. */
+        Readiness: {
+            summary: {
+                pass: number;
+                fail: number;
+                unknown: number;
+            };
+            checks: {
+                /** @enum {string} */
+                id: "receiving_data" | "signature_verified" | "mode_consistent" | "outbound_timeouts" | "outcomes_reported" | "no_incomplete";
+                title: string;
+                /** @enum {string} */
+                severity: "low" | "medium" | "high";
+                /** @enum {string} */
+                status: "pass" | "fail" | "unknown";
+                checkedAt: string | null;
+                evidence: {
+                    key: string;
+                    label: string;
+                    value: string;
+                }[];
+                cannotKnow: string;
+                code: ("SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE") | null;
+                observed: string | null;
+                causes: string[];
+                steps: string[];
+            }[];
         };
         /** @description Stored strings are untrusted: render as text. */
         Delivery: {
@@ -784,7 +888,7 @@ export interface components {
             previousIncidentId: string | null;
             fix: {
                 /** @enum {string} */
-                code: "SIG_INVALID" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED";
+                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE";
                 title: string;
                 generic: boolean;
             };
@@ -817,14 +921,14 @@ export interface components {
             previousIncidentId: string | null;
             fix: {
                 /** @enum {string} */
-                code: "SIG_INVALID" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED";
+                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE";
                 title: string;
                 generic: boolean;
             };
             guide: {
                 catalogVersion: number;
                 /** @enum {string} */
-                code: "SIG_INVALID" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED";
+                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_INCOMPLETE" | "PROC_SLOW" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE";
                 /** @enum {string} */
                 via: "pattern" | "kind";
                 generic: boolean;
@@ -955,9 +1059,142 @@ export interface operations {
             };
         };
     };
-    listProjects: {
+    deleteMe: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Access ended; data removal follows */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "scheduled";
+                    };
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMyAuditLog: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Own actions, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AuditEntry"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -972,7 +1209,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["Project"][];
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Error */
@@ -1236,9 +1483,103 @@ export interface operations {
             };
         };
     };
-    listApiKeys: {
+    updateProject: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listApiKeys: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -1248,7 +1589,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Keys of one environment */
+            /** @description Keys of one environment, newest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1256,7 +1597,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["ApiKey"][];
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Error */
@@ -1476,7 +1827,10 @@ export interface operations {
     };
     listMonitors: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -1486,7 +1840,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Monitors of one environment */
+            /** @description Monitors of one environment, oldest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1494,7 +1848,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["Monitor"][];
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Error */
@@ -2067,7 +2431,10 @@ export interface operations {
     };
     listAlertRecipients: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -2076,7 +2443,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Recipients */
+            /** @description Recipients, oldest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2084,7 +2451,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["AlertRecipient"][];
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Error */
@@ -2338,6 +2715,88 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listUndeliveredAlerts: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Alert mails that will not arrive, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["UndeliveredAlert"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             /** @description Error */
             401: {
@@ -2716,6 +3175,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                env: "test" | "live";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Last stored results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    runReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                env: "test" | "live";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Results computed now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
                 };
             };
             /** @description Error */

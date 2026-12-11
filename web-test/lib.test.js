@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { createMonitor } from '../packages/sdk/src/index';
+import { INCIDENT_KINDS } from '../packages/shared/src/detect';
+import { createApi } from '../src/lib/api-client';
+import { RULE_TEXT } from '../src/lib/format';
+import { createRequest } from '../src/lib/http';
+import { bodyOf, EMPTY_MONITOR, formOf, parseStatuses } from '../src/lib/monitorForm';
+import { CHECK_SNIPPET, installPrompt, SNIPPETS } from '../src/lib/snippets';
+
+function fake(response) {
+  const calls = [];
+  let unauthorized = 0;
+  const request = createRequest({
+    baseUrl: 'http://api.test', getToken: async () => 'tok', onUnauthorized: () => { unauthorized += 1; },
+    fetchImpl: async (url, init) => { calls.push({ url, init }); if (response instanceof Error) throw response; return response.clone(); },
+  });
+  return { request, calls, unauthorized: () => unauthorized };
+}
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+describe('request layer', () => {
+  it('bearer token, no cookies, no redirects, empty query values left out', async () => {
+    const { request, calls } = fake(json(200, { items: [] }));
+    await createApi(request).listDeliveries({ projectId: 'p/../x', env: 'test', query: { limit: 5, provider: '', cursor: undefined, synthetic: true } });
+    expect(calls[0].url).toBe('http://api.test/v1/projects/p%2F..%2Fx/environments/test/deliveries?limit=5&synthetic=true');
+    expect(calls[0].init).toMatchObject({ method: 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store', headers: { authorization: 'Bearer tok' } });
+  });
+
+  it('API error → stable code + request id; only a 401 ends the session', async () => {
+    const limited = fake(json(409, { error: { code: 'limit_reached', message: 'Limit reached', request_id: 'req-1' } }));
+    await expect(limited.request('POST', '/v1/projects', { body: { name: 'a' } })).rejects.toMatchObject({ status: 409, code: 'limit_reached', requestId: 'req-1' });
+    expect(limited.unauthorized()).toBe(0);
+    const expired = fake(json(401, { error: { code: 'unauthorized', message: 'no' } }));
+    await expect(expired.request('GET', '/v1/me')).rejects.toMatchObject({ status: 401 });
+    expect(expired.unauthorized()).toBe(1);
+  });
+
+  it('204 → null; unreachable server and non-JSON reply → readable errors without internals', async () => {
+    await expect(fake(new Response(null, { status: 204 })).request('DELETE', '/x')).resolves.toBeNull();
+    await expect(fake(new TypeError('getaddrinfo ENOTFOUND secret-host')).request('GET', '/x')).rejects.toMatchObject({ code: 'network_error', message: expect.not.stringContaining('secret-host') });
+    await expect(fake(new Response('<html>', { status: 502 })).request('GET', '/x')).rejects.toMatchObject({ status: 502, code: 'bad_response' });
+    await expect(fake(new Response('<html>', { status: 200 })).request('GET', '/x')).rejects.toMatchObject({ code: 'bad_response' });
+  });
+});
+
+describe('monitor form', () => {
+  it('statuses: codes and ranges; junk refused', () => {
+    expect(parseStatuses('200-299, 301')).toEqual([[200, 299], 301]);
+    expect(() => parseStatuses('2xx')).toThrow('Expected status');
+  });
+
+  it('round trip: typed value, optional fields, several assertions kept untouched', () => {
+    const body = bodyOf({ ...EMPTY_MONITOR, name: ' a ', url: 'https://x.test/h', path: 'ok', op: 'eq', value: 'true', latency: '900' }, false);
+    expect(body).toMatchObject({ name: 'a', intervalSeconds: 300, latencyThresholdMs: 900, assertions: [{ path: 'ok', op: 'eq', value: true }] });
+    expect(bodyOf({ ...EMPTY_MONITOR, name: 'a', url: 'u' }, false)).toMatchObject({ assertions: [], latencyThresholdMs: null });
+    const stored = { name: 'a', url: 'u', intervalSeconds: 60, expectedStatus: [{ from: 200, to: 200 }], latencyThresholdMs: null, assertions: [{ path: 'a', op: 'exists' }, { path: 'b', op: 'exists' }] };
+    expect(bodyOf(formOf(stored), true)).not.toHaveProperty('assertions');
+  });
+});
+
+describe('install snippets use only what the SDK really has', () => {
+  const names = (text, object) => [...new Set([...text.matchAll(new RegExp(`\\b${object}\\.(\\w+)`, 'g'))].map(match => match[1]))];
+
+  it('monitor.* and ctx.* calls exist; no key literal', async () => {
+    let context;
+    const monitor = createMonitor({
+      apiKey: `sig_test_${'a'.repeat(43)}`, ingestUrl: 'http://localhost:9', delivery: 'background', onWarn: () => {},
+      internals: { fetch: async () => new Response('{}', { status: 202 }) },
+    });
+    await monitor.webhook({ provider: 'stripe' }, async ctx => { context = ctx; })();
+    await monitor.close();
+    const all = [...Object.values(SNIPPETS).map(item => item.code), CHECK_SNIPPET].join('\n');
+    for (const name of names(all, 'monitor')) expect(monitor, `monitor.${name}`).toHaveProperty(name);
+    for (const name of names(all, 'ctx')) expect(context, `ctx.${name}`).toHaveProperty(name);
+    expect(names(all, 'ctx')).toEqual(expect.arrayContaining(['verify', 'step']));
+    expect(all).toContain('createMonitor({ getEnv');
+    expect(`${all}${installPrompt('supabase', 'lovable')}`).not.toMatch(/sig_(test|live)_/);
+  });
+});
+
+describe('alert rules', () => {
+  it('every kind the backend can send has a description, and no other', () => {
+    expect(Object.keys(RULE_TEXT).sort()).toEqual([...INCIDENT_KINDS].sort());
+  });
+});

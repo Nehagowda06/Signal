@@ -83,6 +83,9 @@ describe('responses match the documented schemas', () => {
     const inEnv = { projectId, env: 'test' };
     await hit('get', '/v1/projects/{projectId}', 200, as({ params: inProject }));
     await hit('get', '/v1/projects/{projectId}', 404, as({ params: { projectId: randomUUID() } }));
+    await hit('patch', '/v1/projects/{projectId}', 200, as({ params: inProject, payload: { name: 'Renamed' } }));
+    const audit = await hit('get', '/v1/me/audit-log', 200, as());
+    expect((audit.items as unknown[]).length).toBeGreaterThan(0);
     const key = await hit('post', '/v1/projects/{projectId}/environments/{env}/keys', 201, as({ params: inEnv, payload: { label: 'sdk' } }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/keys', 200, as({ params: inEnv }));
 
@@ -116,8 +119,11 @@ describe('responses match the documented schemas', () => {
       [projectId, envId, incidentId, deliveryId],
     );
     const byIncident = { projectId, incidentId };
+    await hit('get', '/v1/projects/{projectId}/alerts/undelivered', 200, as({ params: inProject }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/overview', 200, as({ params: inEnv }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/setup', 200, as({ params: inEnv }));
+    await hit('post', '/v1/projects/{projectId}/environments/{env}/readiness', 200, as({ params: inEnv }));
+    await hit('get', '/v1/projects/{projectId}/environments/{env}/readiness', 200, as({ params: inEnv }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/deliveries', 200, as({ params: inEnv }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/deliveries', 400, as({ params: inEnv, query: 'nope=1' }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/deliveries/{deliveryId}', 200, as({ params: { ...inEnv, deliveryId } }));
@@ -184,6 +190,7 @@ describe('responses match the documented schemas', () => {
     await hit('delete', `${recipients}/{recipientId}`, 204, as({ params: byRecipient }));
     await hit('delete', '/v1/projects/{projectId}/environments/{env}/keys/{keyId}', 204, as({ params: { ...inEnv, keyId: key.id as string } }));
     await hit('delete', '/v1/projects/{projectId}', 204, as({ params: inProject }));
+    await hit('delete', '/v1/me', 202, as({}));
 
     const all = Object.entries(documented).flatMap(([path, ops]) => Object.keys(ops).map((m) => `${m} ${path}`));
     expect([...succeeded].sort()).toEqual(all.sort());

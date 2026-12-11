@@ -26,6 +26,15 @@ const portList = z.string().default('80,443').transform((v, ctx) => {
   }
   return ports;
 });
+// Browser origins allowed to call the dashboard API. Exact `scheme://host[:port]`; no wildcard, no path.
+const originList = z.string().default('').transform((v, ctx) => {
+  const origins = v.split(',').map((x) => x.trim()).filter((x) => x.length > 0);
+  if (origins.length > 10 || !origins.every((o) => URL.canParse(o) && /^https?:$/.test(new URL(o).protocol) && new URL(o).origin === o)) {
+    ctx.addIssue({ code: 'custom', message: 'origin list' });
+    return z.NEVER;
+  }
+  return origins;
+});
 const emailProvider = z.enum(['smtp', 'resend']).default('smtp');
 const logLevel = z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info');
 
@@ -51,6 +60,7 @@ const runtimeSchema = z.object({
   DB_POOL_MAX: int(1, 100, 10),
   DB_CONNECT_TIMEOUT_MS: int(100, 60_000, 5000),
   HTTP_BODY_LIMIT_BYTES: int(1024, 10_485_760, 65_536),
+  DASHBOARD_ORIGINS: originList,
   SHUTDOWN_TIMEOUT_MS: int(100, 120_000, 10_000),
   // Supabase Auth: issuer = <SUPABASE_URL>/auth/v1, JWKS = <issuer>/.well-known/jwks.json. No secrets needed.
   SUPABASE_URL: z.url(),
@@ -89,10 +99,19 @@ const runtimeSchema = z.object({
   MONITOR_MAX_TIMEOUT_MS: int(100, 30_000, 30_000),
   MONITOR_ALLOWED_PORTS: portList,
   RATE_LIMIT_MONITOR_PER_MINUTE: int(1, 1000, 10),
+  // Self-health (P1.10). Without METRICS_TOKEN the /internal routes do not exist.
+  METRICS_TOKEN: secret,
+  READY_MAX_JOB_LAG_MS: int(1000, 86_400_000, 300_000),
+  HEARTBEAT_STALE_MS: int(5000, 3_600_000, 60_000),
+  // Readiness (P1.11): how far back "recent" reaches.
+  READINESS_WINDOW_HOURS: int(1, 720, 168),
 }).superRefine(refuseTestFlagsInProd).superRefine((v, ctx) => {
   if (v.MONITOR_DEFAULT_TIMEOUT_MS > v.MONITOR_MAX_TIMEOUT_MS) ctx.addIssue({ code: 'custom', path: ['MONITOR_DEFAULT_TIMEOUT_MS'], message: 'above max' });
   if (v.APP_ENV !== 'development' && v.APP_ENV !== 'test' && !v.SUPABASE_URL.startsWith('https://')) {
     ctx.addIssue({ code: 'custom', path: ['SUPABASE_URL'], message: 'https required' });
+  }
+  if (v.APP_ENV !== 'development' && v.APP_ENV !== 'test' && v.DASHBOARD_ORIGINS.some((o) => !o.startsWith('https://'))) {
+    ctx.addIssue({ code: 'custom', path: ['DASHBOARD_ORIGINS'], message: 'https required' });
   }
   if (v.APP_ENV === 'production') {
     const need = v.EMAIL_PROVIDER === 'resend' ? (['ALERT_TOKEN_SECRET', 'EMAIL_WEBHOOK_SECRET'] as const) : (['ALERT_TOKEN_SECRET'] as const);
@@ -151,7 +170,32 @@ const workerSchema = z.object({
   WORKER_ALERT_CONCURRENCY: int(1, 64, 4),
   WORKER_MAIL_CONCURRENCY: int(1, 16, 2),
   WORKER_MONITOR_CONCURRENCY: int(1, 64, 4),
+  // Upkeep + self-health (P1.10).
+  RETENTION_DAYS: int(1, 3650, 30),
+  RETENTION_INCIDENT_DAYS: int(1, 3650, 90),
+  RETENTION_BATCH: int(1, 5000, 5000),
+  RETENTION_MAX_BATCHES: int(1, 1000, 20),
+  RETENTION_PAUSE_MS: int(0, 60_000, 200),
+  MAINTENANCE_INTERVAL_MS: int(1000, 86_400_000, 300_000),
+  HEARTBEAT_INTERVAL_MS: int(1000, 600_000, 10_000),
+  STALE_OUTBOX_MS: int(60_000, 604_800_000, 3_600_000),
+  // Account deletion: removes the sign-in record. The ONLY place the service-role key is used; never in the API or
+  // the dashboard.
+  SUPABASE_URL: urlBase.optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).max(500).optional(),
+  AUTH_ADMIN_TIMEOUT_MS: int(500, 60_000, 10_000),
+  READINESS_WINDOW_HOURS: int(1, 720, 168),
+  READINESS_DEBOUNCE_MS: int(0, 3_600_000, 30_000),
 }).superRefine(refuseTestFlagsInProd).superRefine((v, ctx) => {
+  const admin = [v.SUPABASE_URL, v.SUPABASE_SERVICE_ROLE_KEY].filter((x) => x !== undefined).length;
+  if (admin === 1 || (admin === 0 && v.APP_ENV === 'production')) {
+    for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'] as const) {
+      if (v[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required to delete accounts' });
+    }
+  }
+  if (v.APP_ENV !== 'development' && v.APP_ENV !== 'test' && v.SUPABASE_URL !== undefined && !v.SUPABASE_URL.startsWith('https://')) {
+    ctx.addIssue({ code: 'custom', path: ['SUPABASE_URL'], message: 'https required' });
+  }
   const providerKeys = v.EMAIL_PROVIDER === 'smtp'
     ? (['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS'] as const)
     : (['RESEND_API_KEY'] as const);
@@ -185,6 +229,7 @@ const monitorWorkerSchema = z.object({
   MONITOR_CLAIM_BATCH: int(1, 500, 20),
   MONITOR_CONCURRENCY: int(1, 500, 20),
   MONITOR_PER_HOST_CONCURRENCY: int(1, 20, 2),
+  HEARTBEAT_INTERVAL_MS: int(1000, 600_000, 10_000),
   MONITOR_HOST_WAIT_MS: int(100, 120_000, 15_000),
   MONITOR_MAX_CLAIMS: int(1, 10, 3),
   MONITOR_ALLOWED_PORTS: portList,
@@ -217,6 +262,7 @@ export interface Config {
   dbAllowedHosts: readonly string[];
   allowPrivateTargets: boolean;
   bodyLimitBytes: number;
+  dashboardOrigins: readonly string[];
   shutdownTimeoutMs: number;
   authIssuer: string;
   authJwksUrl: string;
@@ -251,6 +297,21 @@ export interface Config {
   monitorMaxTimeoutMs: number;
   monitorAllowedPorts: readonly number[];
   rateLimitMonitorPerMinute: number;
+  /** Bearer token of the /internal routes; null = routes not registered. */
+  metricsToken: string | null;
+  readyMaxJobLagMs: number;
+  heartbeatStaleMs: number;
+  readinessWindowMs: number;
+}
+
+export interface MaintenanceSettings {
+  intervalMs: number;
+  days: number;
+  incidentDays: number;
+  batch: number;
+  maxBatches: number;
+  pauseMs: number;
+  staleOutboxMs: number;
 }
 
 export interface WorkerConfig {
@@ -277,6 +338,11 @@ export interface WorkerConfig {
   alerts: AlertSettings;
   /** null → mail consumer disabled (planning still runs; mails wait queued). */
   mail: MailSettings | null;
+  maintenance: MaintenanceSettings;
+  heartbeatIntervalMs: number;
+  readiness: { windowMs: number; debounceMs: number };
+  /** Auth-provider admin access for account deletion; null = not configured (dev/test only). */
+  authAdmin: { url: string; serviceRoleKey: string; timeoutMs: number } | null;
 }
 
 export interface AlertSettings {
@@ -332,6 +398,7 @@ export interface MonitorWorkerConfig {
   bodyCapBytes: number;
   blockedDelayMs: number;
   abuseUrl: string | null;
+  heartbeatIntervalMs: number;
 }
 
 export interface MigratorConfig {
@@ -354,7 +421,7 @@ export function parseConfig(env: Env): Config {
   return {
     appEnv: v.APP_ENV, logLevel: v.LOG_LEVEL, databaseUrl: v.DATABASE_URL, host: v.HOST, port: v.PORT,
     dbPoolMax: v.DB_POOL_MAX, dbConnectTimeoutMs: v.DB_CONNECT_TIMEOUT_MS, dbAllowedHosts: v.DB_ALLOWED_HOSTS,
-    allowPrivateTargets: v.ALLOW_PRIVATE_TARGETS, bodyLimitBytes: v.HTTP_BODY_LIMIT_BYTES,
+    allowPrivateTargets: v.ALLOW_PRIVATE_TARGETS, bodyLimitBytes: v.HTTP_BODY_LIMIT_BYTES, dashboardOrigins: v.DASHBOARD_ORIGINS,
     shutdownTimeoutMs: v.SHUTDOWN_TIMEOUT_MS,
     authIssuer: issuer, authJwksUrl: `${issuer}/.well-known/jwks.json`, authAudience: v.AUTH_AUDIENCE,
     authClockSkewSeconds: v.AUTH_CLOCK_SKEW_SECONDS, authJwksTimeoutMs: v.AUTH_JWKS_TIMEOUT_MS,
@@ -372,6 +439,8 @@ export function parseConfig(env: Env): Config {
     rateLimitPublicPerMinute: v.RATE_LIMIT_PUBLIC_PER_MINUTE,
     monitorsPerProject: v.MONITORS_PER_PROJECT, monitorMinIntervalS: v.MONITOR_MIN_INTERVAL_S, monitorDefaultTimeoutMs: v.MONITOR_DEFAULT_TIMEOUT_MS,
     monitorMaxTimeoutMs: v.MONITOR_MAX_TIMEOUT_MS, monitorAllowedPorts: v.MONITOR_ALLOWED_PORTS, rateLimitMonitorPerMinute: v.RATE_LIMIT_MONITOR_PER_MINUTE,
+    metricsToken: v.METRICS_TOKEN ?? null, readyMaxJobLagMs: v.READY_MAX_JOB_LAG_MS, heartbeatStaleMs: v.HEARTBEAT_STALE_MS,
+    readinessWindowMs: v.READINESS_WINDOW_HOURS * 3_600_000,
   };
 }
 
@@ -395,6 +464,15 @@ export function parseWorkerConfig(env: Env): WorkerConfig {
       capDeferMs: v.ALERT_CAP_DEFER_MS, breakerFailures: v.ALERT_BREAKER_FAILURES, breakerOpenMs: v.ALERT_BREAKER_OPEN_MS,
     },
     mail: parseMail(v),
+    maintenance: {
+      intervalMs: v.MAINTENANCE_INTERVAL_MS, days: v.RETENTION_DAYS, incidentDays: v.RETENTION_INCIDENT_DAYS, batch: v.RETENTION_BATCH,
+      maxBatches: v.RETENTION_MAX_BATCHES, pauseMs: v.RETENTION_PAUSE_MS, staleOutboxMs: v.STALE_OUTBOX_MS,
+    },
+    heartbeatIntervalMs: v.HEARTBEAT_INTERVAL_MS,
+    readiness: { windowMs: v.READINESS_WINDOW_HOURS * 3_600_000, debounceMs: v.READINESS_DEBOUNCE_MS },
+    authAdmin: v.SUPABASE_URL === undefined || v.SUPABASE_SERVICE_ROLE_KEY === undefined
+      ? null
+      : { url: v.SUPABASE_URL, serviceRoleKey: v.SUPABASE_SERVICE_ROLE_KEY, timeoutMs: v.AUTH_ADMIN_TIMEOUT_MS },
   };
 }
 
@@ -426,7 +504,7 @@ export function parseMonitorWorkerConfig(env: Env): MonitorWorkerConfig {
     allowedPorts: v.MONITOR_ALLOWED_PORTS, dnsTimeoutMs: v.MONITOR_DNS_TIMEOUT_MS, connectTimeoutMs: v.MONITOR_CONNECT_TIMEOUT_MS,
     tlsTimeoutMs: v.MONITOR_TLS_TIMEOUT_MS, firstByteTimeoutMs: v.MONITOR_FIRST_BYTE_TIMEOUT_MS, maxRedirects: v.MONITOR_MAX_REDIRECTS,
     maxAddresses: v.MONITOR_MAX_ADDRESSES, bodyCapBytes: v.MONITOR_BODY_CAP_BYTES, blockedDelayMs: v.MONITOR_BLOCK_DELAY_MS,
-    abuseUrl: v.MONITOR_ABUSE_URL ?? null,
+    abuseUrl: v.MONITOR_ABUSE_URL ?? null, heartbeatIntervalMs: v.HEARTBEAT_INTERVAL_MS,
   };
 }
 

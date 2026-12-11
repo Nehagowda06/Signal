@@ -1,5 +1,5 @@
 import { DELIVERY_OUTCOME_FILTERS } from '@signal/db';
-import { BUILDERS, FIX_CODES, INCIDENT_KINDS, SEVERITIES } from '@signal/shared';
+import { BUILDERS, FIX_CODES, INCIDENT_KINDS, READINESS_CHECK_IDS, READINESS_STATUSES, SEVERITIES } from '@signal/shared';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { deliveriesQuery, incidentsQuery, promptQuery } from '../src/routes/dashboard';
@@ -24,7 +24,7 @@ const overviewSchema = z.strictObject({
   usageToday: z.strictObject({ deliveries: int, strippedFields: int, rejectedRecords: int, quotaHits: int, eventTypeOverflow: int, deliveriesLimit: int }),
 }).meta({ id: 'Overview' });
 const setupSchema = z.strictObject({
-  activeKeys: int, keyLastUsedAt: time.nullable(), firstTestEventAt: time.nullable(), firstEventAt: time.nullable(), lastEventAt: time.nullable(),
+  activeKeys: int, keyLastUsedAt: time.nullable(), pingSeenAt: time.nullable(), firstTestEventAt: time.nullable(), firstEventAt: time.nullable(), lastEventAt: time.nullable(),
   sdk: z.strictObject({ instances: int, lastReportAt: time.nullable(), version: nstr, runtime: nstr }),
 }).meta({ id: 'SetupStatus' });
 
@@ -68,6 +68,15 @@ const incidentDetailSchema = z.strictObject({
 }).meta({ id: 'IncidentDetail', description: '`guide.observed` is evidence; `guide.causes` are hypotheses. Evidence values are untrusted.' });
 const fixPromptSchema = z.strictObject({ catalogVersion: int, builder: z.enum(BUILDERS), builderLabel: z.string(), prompt: z.string() }).meta({ id: 'FixPrompt' });
 
+const readinessSchema = z.strictObject({
+  summary: z.strictObject({ pass: int, fail: int, unknown: int }),
+  checks: z.array(z.strictObject({
+    id: z.enum(READINESS_CHECK_IDS), title: z.string(), severity, status: z.enum(READINESS_STATUSES), checkedAt: time.nullable(),
+    evidence: z.array(z.strictObject({ key: z.string(), label: z.string(), value: z.string() })), cannotKnow: z.string(),
+    code: z.enum(FIX_CODES).nullable(), observed: nstr, causes: z.array(z.string()), steps: z.array(z.string()),
+  })),
+}).meta({ id: 'Readiness', description: '`unknown` is not `pass`. `observed` is evidence; `causes` are hypotheses.' });
+
 const page = (item: z.ZodType) => z.strictObject({ items: z.array(item), nextCursor: nstr });
 const byDelivery = z.object({ projectId: uuid, env: envKind, deliveryId: uuid });
 const byIncident = z.object({ projectId: uuid, incidentId: uuid });
@@ -82,6 +91,10 @@ export const dashboardPaths: ZodOpenApiPathsObject = {
   },
   '/v1/projects/{projectId}/environments/{env}/setup': {
     get: { operationId: 'getSetupStatus', security: session, requestParams: { path: inEnv }, responses: { '200': json(setupSchema, 'Setup progress'), ...resourceErrors() } },
+  },
+  '/v1/projects/{projectId}/environments/{env}/readiness': {
+    get: { operationId: 'getReadiness', security: session, requestParams: { path: inEnv }, responses: { '200': json(readinessSchema, 'Last stored results'), ...resourceErrors() } },
+    post: { operationId: 'runReadiness', security: session, requestParams: { path: inEnv }, responses: { '200': json(readinessSchema, 'Results computed now'), ...resourceErrors() } },
   },
   '/v1/projects/{projectId}/environments/{env}/deliveries': {
     get: {

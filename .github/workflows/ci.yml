@@ -31,6 +31,23 @@ jobs:
           DENO_BIN: /tmp/denobin/node_modules/.bin/deno
           BUN_BIN: /tmp/bunbin/node_modules/.bin/bun
       - run: pnpm audit --audit-level=high
+  # P1.12 early-gate smoke + the P1 exit demo, as their own named steps. Full proof: docs/preprod-gate.md.
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: tenant isolation
+        run: pnpm smoke:tenant
+      - name: concurrent duplicate ingest
+        run: pnpm smoke:ingest
+      - name: SSRF corpus
+        run: pnpm smoke:ssrf
+      - name: exit demo (API + worker + monitor + SDK)
+        run: pnpm demo
   gitleaks:
     runs-on: ubuntu-latest
     steps:

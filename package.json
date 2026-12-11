@@ -5,11 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
+    "demo": "pnpm --filter @signal/worker demo",
+    "smoke:tenant": "pnpm --filter @signal/db exec vitest run tenancy && pnpm --filter @signal/api exec vitest run projects dashboard",
+    "smoke:ingest": "pnpm --filter @signal/db exec vitest run ingest -t concurrency",
+    "smoke:ssrf": "pnpm --filter @signal/shared exec vitest run net && pnpm --filter @signal/worker exec vitest run safe-fetch",
+    "build": "pnpm --filter @signal-sdk/monitor build && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
-    "test": "pnpm -r --if-present test",
+    "test": "pnpm -r --if-present test && pnpm test:web",
+    "test:web": "vitest run --config web-test/vitest.config.js",
     "openapi": "tsx apps/api/openapi/generate.ts",
     "migrate": "pnpm --filter @signal/db migrate",
     "dev:api": "pnpm --filter @signal/api dev",
@@ -17,6 +22,7 @@
     "dev:monitor": "pnpm --filter @signal/worker dev:monitor"
   },
   "dependencies": {
+    "@supabase/auth-js": "2.120.0",
     "@vitejs/plugin-react": "4.7.0",
     "lucide-react": "0.468.0",
     "react": "18.3.1",
@@ -32,7 +38,8 @@
     "openapi-typescript": "7.13.0",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.75.0"
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
   },
   "packageManager": "pnpm@10.28.0",
   "engines": {

@@ -6,9 +6,11 @@ Code: catalog `packages/shared/src/fix-catalog.ts`, classifier `fix-classify.ts`
 incident (kind, evidence) → `classifyIncident` → ONE code → `fixGuide` (static hint + allowlisted evidence) → email body now; dashboard + `buildFixPrompt` (copy button) in P1.9.
 
 ## Codes (`FIX_CODES`)
-SIG_INVALID · SIG_BODY_NOT_RAW · SIG_TIMESTAMP_TOLERANCE · SIG_UNVERIFIED · PROC_UNHANDLED (generic) · PROC_INCOMPLETE · PROC_SLOW · DUP_DOUBLE_PROCESSED · ENV_MODE_MISMATCH · NET_NO_TIMEOUT · NET_TIMEOUT · NET_HTTP_ERROR · NET_SLOW · MON_DOWN_STATUS · MON_SLOW · MON_ASSERT_FAIL · MON_DNS · MON_TLS · MON_UNREACHABLE · MON_RESPONSE · MON_BLOCKED (neutral) · MON_INTERNAL (our side) · MON_FAILED (generic).
+SIG_INVALID · SIG_MISSING_HEADER · SIG_BODY_NOT_RAW · SIG_TIMESTAMP_TOLERANCE · SIG_UNVERIFIED · PROC_UNHANDLED (generic) · PROC_STEP_FAILED (generic, names the step) · PROC_INCOMPLETE · PROC_SLOW · DUP_DOUBLE_PROCESSED · ENV_MODE_MISMATCH · NET_NO_TIMEOUT · NET_TIMEOUT · NET_HTTP_ERROR · NET_SLOW · MON_DOWN_STATUS · MON_SLOW · MON_ASSERT_FAIL · MON_DNS · MON_TLS · MON_UNREACHABLE · MON_RESPONSE · MON_BLOCKED (neutral) · MON_INTERNAL (our side) · MON_FAILED (generic) · CFG_NOT_RECEIVING · CFG_SIGNATURE_UNVERIFIED · CFG_MODE_MIXED · CFG_NO_TIMEOUT · CFG_OUTCOME_MISSING · CFG_INCOMPLETE (readiness checks).
 Every code is reachable (test) and every incident kind / monitor error code maps to one (exhaustive tests).
-**Spec seeds not built (no data or no verified message → would be dead or guessed):** SIG_MISSING_HEADER, SIG_MODE_MISMATCH (shows as SIG_INVALID, cause listed), PROC_STEP_FAILED (steps are stored but detectors do not carry them yet), CFG_* (no producer).
+**Spec seed not built:** SIG_MODE_MISMATCH. A test-vs-live secret produces the same "signature did not match" error as any wrong secret, and the body of a rejected request is never read, so nothing can tell them apart. It shows as SIG_INVALID with that cause listed. CFG_* codes are produced by the readiness checks (P1.11), not the classifier.
+
+**Signature rejects:** a rejected `ctx.verify` sends no error text. The SDK maps the verifier error to a reason code on the host (`rejectReasonFor`: `sig_missing_header` | `sig_body_not_raw` | `sig_timestamp_tolerance`), stored as `reject_reason`, carried in evidence. Older SDK copies send the error class and show SIG_INVALID.
 
 ## Classifier (rules)
 - Only kind `failed` uses message patterns (`FAILED_PATTERNS`, each with its public source, order = specific before generic). Everything else maps by kind (the detector already proved it) or, for `monitor_down`, by the monitor's last result/error code.

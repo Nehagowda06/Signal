@@ -1,8 +1,9 @@
 import { hostname } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { assertSafeDb, createPool } from '@signal/db';
+import { assertSafeDb, beat, createPool, monitorStats } from '@signal/db';
 import { createLogger, PRODUCT, systemClock } from '@signal/shared';
 import { loadMonitorWorkerConfig } from './config';
+import { every } from './maintenance';
 import { createDnsResolver, createSafeFetch } from './monitor/safe-fetch';
 import { createScheduler } from './monitor/scheduler';
 
@@ -38,6 +39,11 @@ const scheduler = createScheduler({
   perHostConcurrency: config.perHostConcurrency, hostWaitMs: config.hostWaitMs, maxClaims: config.maxClaims, shutdownTimeoutMs: config.shutdownTimeoutMs,
 });
 
+const stopHeartbeat = every(
+  config.heartbeatIntervalMs,
+  async () => { await beat(pool, 'monitor', await monitorStats(pool, systemClock.now()), systemClock.now()); },
+  (err) => { logger.error({ err }, 'heartbeat failed'); },
+);
 scheduler.start();
 logger.info('monitor started');
 
@@ -46,6 +52,7 @@ function shutdown(signal: string): void {
   if (stopping) return;
   stopping = true;
   logger.info({ signal }, 'shutting down');
+  stopHeartbeat();
   const force = setTimeout(() => {
     logger.error('shutdown timeout, forcing exit');
     process.exit(1);

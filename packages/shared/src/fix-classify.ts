@@ -1,6 +1,7 @@
 import type { EvidenceValue, IncidentKind } from './detect';
 import type { FixCode } from './fix-catalog';
 import { scrubText } from './redact';
+import { SIG_TEXT, WEBHOOK_VERIFICATION_ERROR } from './sig-patterns';
 
 // Classifier (P1.8): (kind, evidence) → ONE FixCode. Pure, deterministic. Rules:
 //  - Pattern rules only for text of errors the customer's handler reported (kind `failed`); each pattern is traced to a
@@ -22,22 +23,32 @@ interface TextPattern {
   cls?: RegExp;
   /** Matched against error code + message. */
   text?: RegExp;
-  /** Where the wording comes from (verified 2026-12-10). */
+  /** When set, the error type must ALSO match (wording too common to trust alone). */
+  alsoCls?: RegExp;
+  /** Where the wording comes from (verified 2026-12-10; header patterns 2026-12-11). */
   source: string;
 }
 
 // ORDER MATTERS: specific causes first, the generic "signature failed" last.
 export const FAILED_PATTERNS: readonly TextPattern[] = [
   {
-    id: 'stripe_body_not_raw', code: 'SIG_BODY_NOT_RAW', text: /must be provided as a string or a buffer|_raw_ request body|parsed javascript object/i,
+    id: 'stripe_missing_header', code: 'SIG_MISSING_HEADER', text: SIG_TEXT.stripeMissingHeader,
+    source: 'stripe-node src/Webhooks.ts: "No stripe-signature header value was provided." / "Unable to extract timestamp and signatures from header"',
+  },
+  {
+    id: 'standardwebhooks_headers', code: 'SIG_MISSING_HEADER', text: SIG_TEXT.standardHeaders, alsoCls: WEBHOOK_VERIFICATION_ERROR,
+    source: 'standard-webhooks libraries/javascript/src/index.ts (used by Svix/Resend): WebhookVerificationError "Missing required headers" / "Invalid Signature Headers"',
+  },
+  {
+    id: 'stripe_body_not_raw', code: 'SIG_BODY_NOT_RAW', text: SIG_TEXT.bodyNotRaw,
     source: 'stripe-node: "Webhook payload must be provided as a string or a Buffer instance representing the _raw_ request body. Payload was provided as a parsed JavaScript object instead."',
   },
   {
-    id: 'timestamp_tolerance', code: 'SIG_TIMESTAMP_TOLERANCE', text: /timestamp[ _]outside[ _](?:the[ _])?tolerance/i,
+    id: 'timestamp_tolerance', code: 'SIG_TIMESTAMP_TOLERANCE', text: SIG_TEXT.timestampTolerance,
     source: 'stripe-node Webhooks.ts failure reason `timestamp_outside_tolerance` (message: "Timestamp outside the tolerance zone"); default tolerance 300 s',
   },
   {
-    id: 'svix_timestamp', code: 'SIG_TIMESTAMP_TOLERANCE', text: /(?:message|signature) timestamp too (?:old|new|far in (?:the )?future)/i,
+    id: 'svix_timestamp', code: 'SIG_TIMESTAMP_TOLERANCE', text: SIG_TEXT.svixTimestamp,
     source: 'Svix Ruby verifier (webhook.rb): "Message timestamp too old" / "Message timestamp too new" (5 min); svix-rust: "signature timestamp too old". JS SDK delegates to standardwebhooks (source not read)',
   },
   {
@@ -61,10 +72,20 @@ export function classifyFailure(evidence: Readonly<Record<string, EvidenceValue>
   const cls = bound(evidence['error_class'], 80);
   const text = `${bound(evidence['error_code'], 80)} ${bound(evidence['error_message'], 200)}`;
   for (const p of FAILED_PATTERNS) {
+    if (p.alsoCls !== undefined && !p.alsoCls.test(cls)) continue;
     if ((p.text !== undefined && p.text.test(text)) || (p.cls !== undefined && p.cls.test(cls))) return { code: p.code, via: 'pattern', patternId: p.id };
   }
-  return { code: 'PROC_UNHANDLED', via: 'kind', patternId: null };
+  const step = bound(evidence['failed_step'], 64);
+  return { code: step === '' ? 'PROC_UNHANDLED' : 'PROC_STEP_FAILED', via: 'kind', patternId: null };
 }
+
+/** Signature failures whose cause is visible in the verifier's own error. */
+// A Map: `reason` is customer data, so an object lookup could hit Object.prototype (`constructor`).
+const REJECT_CODES: ReadonlyMap<string, FixCode> = new Map<string, FixCode>([
+  ['sig_missing_header', 'SIG_MISSING_HEADER'],
+  ['sig_body_not_raw', 'SIG_BODY_NOT_RAW'],
+  ['sig_timestamp_tolerance', 'SIG_TIMESTAMP_TOLERANCE'],
+]);
 
 /** Monitor check → code. `result` = check class, `error` = stored error_code. Exhaustive over CHECK_ERROR_CODES (tested). */
 export function classifyMonitorCheck(i: { result: string | null; error: string | null }): FixCode {
@@ -89,8 +110,7 @@ export function classifyMonitorCheck(i: { result: string | null; error: string |
   }
 }
 
-const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down'>, FixCode>> = {
-  signature_invalid: 'SIG_INVALID',
+const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' | 'signature_invalid'>, FixCode>> = {
   unverified: 'SIG_UNVERIFIED',
   double_processed: 'DUP_DOUBLE_PROCESSED',
   incomplete: 'PROC_INCOMPLETE',
@@ -104,6 +124,10 @@ const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down'>,
 
 export function classifyIncident(i: { kind: IncidentKind; evidence: Readonly<Record<string, EvidenceValue>> }): Classification {
   if (i.kind === 'failed') return classifyFailure(i.evidence);
+  if (i.kind === 'signature_invalid') {
+    const reason = i.evidence['reason'];
+    return { code: (typeof reason === 'string' ? REJECT_CODES.get(reason) : undefined) ?? 'SIG_INVALID', via: 'kind', patternId: null };
+  }
   if (i.kind === 'monitor_down') {
     const str = (v: EvidenceValue | undefined): string | null => (typeof v === 'string' ? scrubText(v, 40) : null);
     return { code: classifyMonitorCheck({ result: str(i.evidence['last_result']), error: str(i.evidence['last_error']) }), via: 'kind', patternId: null };

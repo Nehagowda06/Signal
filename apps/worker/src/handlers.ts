@@ -1,4 +1,4 @@
-import { payloadId, processMonitorJob, type ClaimedJob, type Pool } from '@signal/db';
+import { payloadId, processMonitorJob, refreshReadiness, withWorkerTx, type ClaimedJob, type Pool } from '@signal/db';
 import type { AlertSettings, Clock, Logger } from '@signal/shared';
 import { planAlertJob } from './alerts/plan';
 import type { DetectContext } from './detectors';
@@ -6,11 +6,21 @@ import { processDelivery } from './process';
 import type { JobHandler } from './runner';
 
 /** `detect` queue: payload {environment_id, delivery_id} (validated: job payload is untrusted input). */
-export function detectHandler(pool: Pool, ctx: () => DetectContext): JobHandler {
+export function detectHandler(pool: Pool, ctx: () => DetectContext, readinessDelayMs?: number): JobHandler {
   return async (job: ClaimedJob) => {
     const environmentId = payloadId(job.payload, 'environment_id');
     const deliveryId = payloadId(job.payload, 'delivery_id');
-    await processDelivery(pool, { projectId: job.projectId, environmentId, deliveryId, ctx: ctx() });
+    await processDelivery(pool, {
+      projectId: job.projectId, environmentId, deliveryId, ctx: ctx(), ...(readinessDelayMs === undefined ? {} : { readinessDelayMs }),
+    });
+  };
+}
+
+/** `readiness` queue: payload {environment_id}. Recomputes the checks from current data. */
+export function readinessHandler(pool: Pool, o: { clock: Clock; windowMs: number }): JobHandler {
+  return async (job: ClaimedJob) => {
+    const environmentId = payloadId(job.payload, 'environment_id');
+    await withWorkerTx(pool, job.projectId, (tx) => refreshReadiness(tx, { projectId: job.projectId, environmentId, now: o.clock.now(), windowMs: o.windowMs }));
   };
 }
 

@@ -1,33 +1,36 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Check, ChevronDown, Code2, Copy, ExternalLink, Plug, Search, Terminal, Webhook, X } from 'lucide-react';
-import { integrations as seedIntegrations } from '../lib/data';
-import { dataSource } from '../lib/dataSource';
-import { Button, CopyButton, Modal, PageHeading, ProviderMark, StatusBadge } from '../components/UI';
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, Webhook } from 'lucide-react';
+import ProjectGate from '../components/console/ProjectGate';
+import { ErrorState } from '../components/console/States';
+import { PageHeading, ProviderMark, StatusBadge } from '../components/UI';
+import { api } from '../lib/api';
+import { ago } from '../lib/format';
+import { useLoad } from '../lib/useLoad';
 
-const categories = ['All', 'Payments', 'Backend', 'Email', 'Developer tools', 'Deployment', 'Custom'];
-const samples = {
-  Node: `import { signal } from '@signal/sdk';\n\nconst monitor = signal({\n  apiKey: process.env.SIGNAL_API_KEY,\n  environment: 'production'\n});\n\napp.post('/webhooks/stripe', async (req, res) => {\n  const event = req.body;\n  const startedAt = Date.now();\n  let signatureValid = false;\n\n  try {\n    // Verify with your provider's SDK\n    signatureValid = verifyStripeSignature(req);\n    await handleStripeEvent(event);\n    monitor.webhook({\n      eventId: event.id,\n      eventType: event.type,\n      signatureValid,\n      outcome: 'processed',\n      durationMs: Date.now() - startedAt\n    });\n    res.sendStatus(200);\n  } catch (error) {\n    monitor.webhook({\n      eventId: event.id, eventType: event.type,\n      signatureValid, outcome: 'failed',\n      durationMs: Date.now() - startedAt,\n      error: error.message\n    });\n    res.sendStatus(500);\n  }\n});`,
-  Fetch: `await fetch('https://api.signal.dev/v1/webhook-events', {\n  method: 'POST',\n  headers: {\n    'Authorization': 'Bearer ' + process.env.SIGNAL_API_KEY,\n    'Content-Type': 'application/json'\n  },\n  body: JSON.stringify({\n    eventId: event.id,\n    provider: 'stripe',\n    eventType: event.type,\n    signatureValid: true,\n    outcome: 'processed',\n    durationMs: 182\n  })\n});`
-};
+const PROVIDERS = [
+  { id: 'stripe', name: 'Stripe', text: 'Payment webhooks: signature result, handler outcome, duplicates and database steps.' },
+  { id: 'resend', name: 'Resend', text: 'Email events: whether your app processed what the provider sent.' },
+  { id: 'github', name: 'GitHub', text: 'Repository webhooks. GitHub does not redeliver failures on its own.' },
+];
+
+/** Status comes from what was actually received, never from a switch in this dashboard. */
+function ProviderCard({ project, env, provider }) {
+  const latest = useLoad(() => api.listDeliveries({ projectId: project.id, env, query: { provider: provider.id, limit: 1 } }), [project.id, env, provider.id]);
+  const last = latest.data?.items[0];
+  return <article className="integration-card">
+    <div className="integration-card-top"><ProviderMark name={provider.name}/><StatusBadge value={last ? 'Connected' : latest.loading ? 'Checking' : 'Not connected'}/></div>
+    <h3>{provider.name}</h3><p>{provider.text}</p>
+    {latest.error && <ErrorState error={latest.error} onRetry={latest.reload}/>}
+    <div className="integration-card-meta"><span>Webhooks</span><span>{last ? `Last event ${ago(last.receivedAt)}` : 'No events received'}</span></div>
+    <div className="integration-card-actions"><Link className="button button-secondary" to={`/app/projects/${project.id}/setup`}>Setup guide <ArrowUpRight size={12}/></Link></div>
+  </article>;
+}
 
 export default function Integrations() {
-  const [items, setItems] = useState(dataSource.config.USE_MOCK_DATA ? seedIntegrations.map(i => ({ ...i })) : []);
-  const [category, setCategory] = useState('All');
-  const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState(null);
-  const [language, setLanguage] = useState('Node');
-  const [toast, setToast] = useState('');
-  useEffect(() => { let active = true; dataSource.getIntegrations().then(items => { if (active && items) setItems(items); }).catch(() => {}); return () => { active = false; }; }, []);
-  const filtered = useMemo(() => items.filter(i => (category === 'All' || i.category === category) && `${i.name} ${i.description}`.toLowerCase().includes(query.toLowerCase())), [items, category, query]);
-  const notify = t => { setToast(t); window.setTimeout(() => setToast(''), 2300); };
-  const toggle = async name => { const item = items.find(i => i.name === name); if (!item) return; const connected = !item.connected; try { await dataSource.setIntegrationConnection(name, connected); setItems(prev => prev.map(i => i.name === name ? { ...i, connected } : i)); notify(`${name} ${connected ? 'connected' : 'disconnected'} in this preview`); } catch { notify(`Could not update ${name}`); } };
-  const start = selected?.name || 'Stripe';
-  return <>
-    <PageHeading eyebrow="SETUP / PROVIDERS" title="Integrations" subtitle="Connect the services that send events to your application." actions={<Button variant="blue" onClick={() => setSelected(items.find(i => i.name === 'Custom webhook'))}><Plug size={14}/> Add custom source</Button>}/>
-    <div className="integration-callout"><div className="integration-callout-icon"><Webhook size={18}/></div><div><b>One small SDK. A clearer picture of every handler.</b><p>Signal records the result your application reports. Your app remains responsible for signature verification and business logic.</p></div><Button onClick={() => setSelected(items[0])}>View quickstart <ArrowUpRight size={13}/></Button></div>
-    <div className="integration-controls"><div className="integration-category-tabs">{categories.map(c=><button key={c} onClick={() => setCategory(c)} className={category === c ? 'active' : ''}>{c}</button>)}</div><label className="integration-search"><Search size={14}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a provider"/></label></div>
-    <div className="integration-grid">{filtered.map(item=><article className="integration-card" key={item.name}><div className="integration-card-top"><ProviderMark name={item.name}/><StatusBadge value={item.connected ? 'Connected' : 'Not connected'}/></div><h3>{item.name}</h3><p>{item.description}</p><div className="integration-card-meta"><span>{item.category}</span><span>{item.connected ? 'Last signal · 18 sec ago' : 'Ready to configure'}</span></div><div className="integration-card-actions"><Button onClick={() => setSelected(item)}>{item.connected ? 'View setup' : 'Configure'} <ArrowUpRight size={12}/></Button><button className={`toggle-switch ${item.connected ? 'on' : ''}`} onClick={() => toggle(item.name)} aria-label={`Toggle ${item.name} connection`}><i/></button></div></article>)}</div>
-    {selected && <Modal title={`${start} integration`} subtitle="Quickstart configuration preview" onClose={() => setSelected(null)}><div className="quickstart-modal"><div className="quickstart-intro"><ProviderMark name={start}/><div><b>Connect {start} to Signal</b><p>Instrument your webhook handler to report the outcome after your application has processed the event.</p></div></div><div className="quickstart-steps"><div><i>1</i><span><b>Install the SDK</b><small>Add the Signal SDK to your server project.</small></span></div><div><i>2</i><span><b>Report the handler outcome</b><small>Capture event ID, signature result, outcome and duration.</small></span></div><div><i>3</i><span><b>Send a test event</b><small>Confirm that the event appears in your workspace.</small></span></div></div><div className="snippet-tabs"><button className={language === 'Node' ? 'active' : ''} onClick={() => setLanguage('Node')}>Node.js SDK</button><button className={language === 'Fetch' ? 'active' : ''} onClick={() => setLanguage('Fetch')}>HTTP / fetch</button></div><div className="snippet-toolbar"><span><Terminal size={12}/> {language === 'Node' ? 'webhook.ts' : 'telemetry.ts'}</span><CopyButton text={samples[language]}/></div><pre className="quickstart-code">{samples[language]}</pre><div className="quickstart-note"><span className="note-info">i</span> Mock quickstart: SDK package names and endpoints are placeholders until the backend contract is finalized.</div><div className="modal-actions"><Button onClick={() => setSelected(null)}>Close</Button><Button variant="blue" onClick={() => {setSelected(null); notify('Integration setup marked as viewed');}}>Done</Button></div></div></Modal>}
-    {toast && <div className="toast-message">{toast}</div>}
-  </>;
+  return <ProjectGate>{(project, env) => <>
+    <PageHeading eyebrow={`SETUP / ${env.toUpperCase()}`} title="Integrations" subtitle="The services whose webhooks your app reports on."/>
+    <div className="integration-callout"><div className="integration-callout-icon"><Webhook size={18}/></div><div><b>One SDK file for every provider.</b><p>Your app keeps verifying signatures and running its logic; the SDK reports what happened. Other sources report as custom:your-name.</p></div></div>
+    <div className="integration-grid">{PROVIDERS.map(provider => <ProviderCard key={`${project.id}:${env}:${provider.id}`} project={project} env={env} provider={provider}/>)}</div>
+  </>}</ProjectGate>;
 }

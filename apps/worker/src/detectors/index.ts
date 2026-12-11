@@ -40,14 +40,17 @@ export const failed: Detector = (f) =>
   f.outcome === 'failed'
     ? [make(f, {
       kind: 'failed', subjectKey: subjectOf(f.provider, f.eventType), linkKey: dLink(f),
-      evidence: { error_class: clip(f.errorClass, 80), error_code: clip(f.errorCode, 80), error_message: clip(f.errorMessage) },
+      evidence: {
+        error_class: clip(f.errorClass, 80), error_code: clip(f.errorCode, 80), error_message: clip(f.errorMessage),
+        ...(f.failedStep ? { failed_step: clip(f.failedStep.name, 64), step_code: clip(f.failedStep.code, 64) } : {}),
+      },
     })]
     : [];
 
 /** Reject record: provider's signature check failed in the customer's handler. */
 export const signatureInvalid: Detector = (f) =>
   f.signature === 'invalid'
-    ? [make(f, { kind: 'signature_invalid', subjectKey: scrubText(f.provider, 200), linkKey: dLink(f), evidence: {} })]
+    ? [make(f, { kind: 'signature_invalid', subjectKey: scrubText(f.provider, 200), linkKey: dLink(f), evidence: f.rejectReason ? { reason: clip(f.rejectReason, 40) } : {} })]
     : [];
 
 /** Finished without ever calling verify: anyone could forge this call (security finding). */

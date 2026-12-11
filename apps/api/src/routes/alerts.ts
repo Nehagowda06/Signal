@@ -1,5 +1,5 @@
 import {
-  addRecipient, enqueueTestAlert, listRecipients, listRuleOverrides, removeRecipient, resendVerification, setRuleOverride, withUserTx,
+  addRecipient, enqueueTestAlert, listRecipients, listRuleOverrides, listUndeliveredAlerts, removeRecipient, resendVerification, setRuleOverride, withUserTx,
   type Pool,
 } from '@signal/db';
 import { defaultAlertEnabled, ENV_KINDS, INCIDENT_KINDS, normalizeEmail, PermanentError, type Clock, type Config } from '@signal/shared';
@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authOf } from '../auth/plugin';
 import { projectOf } from '../authz';
+import { decodeCursor, pageOf, pageQuery, parseListQuery, windowOf } from '../page';
 import { RateLimiter } from '../rate-limit';
 
 // Dashboard side of alerts (JWT + project ownership via the choke point). Bodies are .strict(): project/owner/status
@@ -14,6 +15,7 @@ import { RateLimiter } from '../rate-limit';
 
 export const addBody = z.object({ email: z.string().max(254) }).strict();
 export const ruleBody = z.object({ enabled: z.boolean() }).strict();
+export const undeliveredQuery = z.object({ ...pageQuery }).strict();
 const pathParams = z.object({
   env: z.enum(ENV_KINDS).optional(),
   kind: z.enum(INCIDENT_KINDS).optional(),
@@ -42,8 +44,8 @@ export function alertRoutes(scope: FastifyInstance, deps: { config: Config; pool
   };
 
   scope.get('/v1/projects/:projectId/alert-recipients', { config: { authz: 'dashboard:project' } }, async (req) => {
-    const items = await withUserTx(pool, authOf(req).userId, (tx) => listRecipients(tx, projectOf(req).id));
-    return { items };
+    const window = windowOf(parseListQuery(req.query));
+    return pageOf(await withUserTx(pool, authOf(req).userId, (tx) => listRecipients(tx, projectOf(req).id, window)), (r) => r);
   });
 
   scope.post('/v1/projects/:projectId/alert-recipients', { config: { authz: 'dashboard:project' } }, async (req, reply) => {
@@ -74,6 +76,15 @@ export function alertRoutes(scope: FastifyInstance, deps: { config: Config; pool
     if (recipientId === undefined) throw new PermanentError('not_found');
     await withUserTx(pool, authOf(req).userId, (tx) => removeRecipient(tx, { projectId: projectOf(req).id, recipientId, requestId: req.id }));
     return reply.status(204).send();
+  });
+
+  // Alerts that did not reach a recipient (both environments, each item labelled).
+  scope.get('/v1/projects/:projectId/alerts/undelivered', { config: { authz: 'dashboard:project' } }, async (req) => {
+    const q = undeliveredQuery.safeParse(req.query);
+    if (!q.success) throw new PermanentError('invalid_request');
+    const after = q.data.cursor === undefined ? undefined : decodeCursor(q.data.cursor);
+    const result = await withUserTx(pool, authOf(req).userId, (tx) => listUndeliveredAlerts(tx, { projectId: projectOf(req).id, after, limit: q.data.limit }));
+    return pageOf(result, (a) => a);
   });
 
   scope.get('/v1/projects/:projectId/environments/:env/alert-rules', { config: { authz: 'dashboard:project' } }, async (req) => {

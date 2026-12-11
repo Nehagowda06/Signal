@@ -1,7 +1,9 @@
 import {
-  newNonce, PermanentError, type AuditAction, type EnvKind, type IncidentKind, type RecipientStatus,
+  newNonce, PermanentError, SUPPRESSED_REASON, type AuditAction, type EnvKind, type IncidentKind, type MailKind, type RecipientStatus,
+  type UndeliveredReason,
 } from '@signal/shared';
 import type { PoolClient } from 'pg';
+import { page, stamp, type PageCursor, type PageWindow, type Paged } from './dashboard';
 import { appendAudit } from './users';
 import { clientOf, withGlobalTx, type GlobalTx, type RecipientTx, type UserTx } from './tx';
 import type { Pool } from './pool';
@@ -33,9 +35,18 @@ const DAY_MS = 86_400_000;
 const lockKey = (projectId: string): string => `recipients:${projectId}`;
 
 /** Caller passed assertProjectAccess for projectId. Bounded by the per-project recipient cap. */
-export async function listRecipients(tx: UserTx, projectId: string): Promise<RecipientRecord[]> {
-  const r = await clientOf(tx).query<RecipientRow>(`SELECT ${COLS} FROM alert_recipients WHERE project_id = $1 ORDER BY created_at, id LIMIT 100`, [projectId]);
-  return r.rows.map(toRecord);
+export function listRecipients(tx: UserTx, projectId: string): Promise<RecipientRecord[]>;
+export function listRecipients(tx: UserTx, projectId: string, window: PageWindow): Promise<Paged<RecipientRecord>>;
+export async function listRecipients(tx: UserTx, projectId: string, window?: PageWindow): Promise<RecipientRecord[] | Paged<RecipientRecord>> {
+  const w = window ?? { limit: 100 };
+  const r = await clientOf(tx).query<RecipientRow & { cur_at: string; cur_id: string }>(
+    `SELECT ${COLS}, ${stamp('created_at')} AS cur_at, id::text AS cur_id FROM alert_recipients
+     WHERE project_id = $1 AND ($2::timestamptz IS NULL OR (created_at, id) > ($2::timestamptz, $3::uuid))
+     ORDER BY created_at, id LIMIT $4`,
+    [projectId, w.after?.at ?? null, w.after?.id ?? null, w.limit + 1],
+  );
+  const paged = page(r.rows, w.limit, toRecord);
+  return window === undefined ? paged.items : paged;
 }
 
 /** `alert` job: planner turns it into the verification mail. dedupe: one pending per recipient (nonce read at plan time). */
@@ -247,4 +258,41 @@ export async function applySuppression(
     }
     return 'applied';
   });
+}
+
+// ---- delivery failures (dashboard) --------------------------------------------------------------------------------
+
+export interface UndeliveredAlert {
+  id: string;
+  kind: MailKind;
+  /** null for verification mail (not tied to an environment). */
+  environment: EnvKind | null;
+  recipientId: string;
+  incidentId: string | null;
+  reason: UndeliveredReason;
+  createdAt: Date;
+  failedAt: Date;
+}
+
+/**
+ * Mails of one project that will not arrive: send failed, or the address is suppressed. Muted / unverified cancels are
+ * intentional → not listed. A replayed job that succeeds flips failed → sent and drops off. Query: email_outbox_undelivered.
+ */
+export async function listUndeliveredAlerts(tx: UserTx, i: { projectId: string; after?: PageCursor | undefined; limit: number }): Promise<Paged<UndeliveredAlert>> {
+  const r = await clientOf(tx).query<{
+    id: string; kind: UndeliveredAlert['kind']; env: EnvKind | null; recipient_id: string; incident_id: string | null;
+    status: string; created_at: Date; updated_at: Date; cur_at: string; cur_id: string;
+  }>(
+    `SELECT id, kind, CASE WHEN kind = 'verify' THEN NULL ELSE snapshot->>'env' END AS env, recipient_id, incident_id, status,
+            created_at, updated_at, ${stamp('created_at')} AS cur_at, id AS cur_id
+     FROM email_outbox
+     WHERE project_id = $1 AND status IN ('failed', 'cancelled') AND (status = 'failed' OR last_error = $2)
+       AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
+     ORDER BY created_at DESC, id DESC LIMIT $5`,
+    [i.projectId, SUPPRESSED_REASON, i.after?.at ?? null, i.after?.id ?? null, i.limit + 1],
+  );
+  return page(r.rows, i.limit, (x) => ({
+    id: x.id, kind: x.kind, environment: x.env, recipientId: x.recipient_id, incidentId: x.incident_id,
+    reason: x.status === 'failed' ? ('send_failed' as const) : ('address_suppressed' as const), createdAt: x.created_at, failedAt: x.updated_at,
+  }));
 }

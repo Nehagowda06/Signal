@@ -20,6 +20,9 @@ export const sessionErrors = (...extra: number[]) => errors(401, 429, 500, 503, 
 /** Session route addressing a resource: also 404 (unknown and not-owned look the same). */
 export const resourceErrors = (...extra: number[]) => sessionErrors(404, ...extra);
 
+/** One keyset page. */
+export const pageSchema = (item: z.ZodType) => z.strictObject({ items: z.array(item), nextCursor: z.string().nullable() });
+
 export const session = [{ session: [] }];
 export const apiKey = [{ apiKey: [] }];
 

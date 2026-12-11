@@ -10,7 +10,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authOf } from '../auth/plugin';
 import { projectOf } from '../authz';
-import { decodeCursor, pageOf, pageQuery } from '../page';
+import { decodeCursor, pageOf, pageQuery, parseListQuery, windowOf } from '../page';
 import { RateLimiter } from '../rate-limit';
 
 // Dashboard side of API monitors (JWT + project ownership via the choke point). Bodies are .strict(): project,
@@ -104,8 +104,8 @@ export function monitorRoutes(scope: FastifyInstance, deps: { config: Config; po
   scope.get('/v1/projects/:projectId/environments/:env/monitors', { config: { authz: 'dashboard:project' } }, async (req) => {
     const { env } = ids(req.params);
     if (env === undefined) throw new PermanentError('not_found');
-    const items = await withUserTx(pool, authOf(req).userId, (tx) => listMonitors(tx, projectOf(req).id, env));
-    return { items: items.map(view) };
+    const window = windowOf(parseListQuery(req.query));
+    return pageOf(await withUserTx(pool, authOf(req).userId, (tx) => listMonitors(tx, projectOf(req).id, env, window)), view);
   });
 
   scope.post('/v1/projects/:projectId/environments/:env/monitors', { config: { authz: 'dashboard:project' } }, async (req, reply) => {

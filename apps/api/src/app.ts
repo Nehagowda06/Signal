@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { checkReady, type Pool } from '@signal/db';
+import { checkReady, readHeartbeats, type Pool } from '@signal/db';
 import { AppError, PermanentError, TransientError, systemClock, type Clock, type Config, type Logger } from '@signal/shared';
 import fastify, { type FastifyRequest } from 'fastify';
 import { addDashboardAuth } from './auth/plugin';
 import { installAuthz } from './authz';
+import { installCors } from './cors';
 import type { VerifiedUser } from './auth/verifier';
 import { alertLinkRoutes, emailWebhookRoutes } from './routes/alert-links';
 import { alertRoutes } from './routes/alerts';
 import { dashboardRoutes } from './routes/dashboard';
 import { monitorRoutes } from './routes/monitors';
 import { ingestRoutes } from './routes/ingest';
+import { internalRoutes } from './routes/internal';
+import { createIngestMetrics } from './metrics';
 import { meRoutes } from './routes/me';
 import { projectRoutes } from './routes/projects';
 
@@ -62,9 +65,16 @@ export function buildApp(deps: AppDeps): App {
   installAuthz(app, pool); // before any route: every route must declare config.authz
 
   app.addHook('onRequest', (req: FastifyRequest, reply, done) => {
-    void reply.header('x-request-id', req.id);
+    // This server answers JSON (the token-link pages set their own CSP): nothing may load, frame or sniff it.
+    void reply
+      .header('x-request-id', req.id)
+      .header('content-security-policy', "default-src 'none'; frame-ancestors 'none'")
+      .header('strict-transport-security', 'max-age=31536000; includeSubDomains')
+      .header('x-content-type-options', 'nosniff')
+      .header('referrer-policy', 'no-referrer');
     done();
   });
+  installCors(app, config.dashboardOrigins);
 
   // Stable code only to client: no stack/SQL/host/path.
   app.setErrorHandler((err: unknown, req, reply) => {
@@ -82,21 +92,36 @@ export function buildApp(deps: AppDeps): App {
   // Liveness: process only.
   app.get('/healthz', { config: { authz: 'public' } }, () => ({ status: 'ok' }));
 
-  // Readiness: DB reachable + migrations at head.
+  // Readiness: DB reachable + migrations at head + the core worker not far behind on due jobs.
   app.get('/readyz', { config: { authz: 'public' } }, async (req) => {
     const r = await checkReady(pool);
     if (!r.ok) {
       req.log.warn({ reason: r.reason, err: r.error }, 'not ready');
       throw new TransientError('not_ready');
     }
+    const core = (await readHeartbeats(pool)).find((h) => h.kind === 'core');
+    const oldest = typeof core?.stats.oldestDueAt === 'string' ? Date.parse(core.stats.oldestDueAt) : null;
+    if (oldest !== null && clock.now().getTime() - oldest > config.readyMaxJobLagMs) {
+      req.log.warn({ reason: 'jobs_lagging' }, 'not ready');
+      throw new TransientError('not_ready');
+    }
     return { status: 'ready' };
   });
 
+  const metrics = createIngestMetrics();
   // Ingest scope (API-key auth, own limits). Separate scope: a session never works here, a key never works below.
   app.register((scope, _opts, done) => {
-    ingestRoutes(scope, { config, pool, clock });
+    ingestRoutes(scope, { config, pool, clock, metrics });
     done();
   });
+
+  const { metricsToken } = config;
+  if (metricsToken !== null) {
+    app.register((scope, _opts, done) => {
+      internalRoutes(scope, { config, pool, clock, metrics, token: metricsToken });
+      done();
+    });
+  }
 
   // Public token links (verify / mute) and OUR inbound email-provider webhook. Own scopes: no dashboard auth,
   // own parsers + per-IP limits. Every route still declares authz 'public' explicitly.
@@ -112,7 +137,7 @@ export function buildApp(deps: AppDeps): App {
   // Dashboard scope (JWT auth). Add all dashboard routes here.
   app.register((scope, _opts, done) => {
     addDashboardAuth(scope, { config, pool, clock, verify: verifyToken });
-    meRoutes(scope);
+    meRoutes(scope, { pool });
     projectRoutes(scope, { config, pool, clock });
     alertRoutes(scope, { config, pool, clock });
     monitorRoutes(scope, { config, pool, clock });

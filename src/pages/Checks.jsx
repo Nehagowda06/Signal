@@ -1,32 +1,119 @@
-import React, { useEffect, useState } from 'react';
-import { Activity, ArrowUpRight, Clock3, Globe2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Timer, X } from 'lucide-react';
-import { checks as seedChecks } from '../lib/data';
-import { dataSource } from '../lib/dataSource';
+import React, { useState } from 'react';
+import { Activity, Globe2, Pause, Play, Plus, RefreshCw } from 'lucide-react';
+import ProjectGate from '../components/console/ProjectGate';
+import { Empty, ErrorState, Loading } from '../components/console/States';
 import { Button, Modal, PageHeading, StatusBadge } from '../components/UI';
+import { api } from '../lib/api';
+import { ago, formatTime, monitorLabel } from '../lib/format';
+import { ASSERTION_OPS, bodyOf, EMPTY_MONITOR, formOf, opNeedsValue, statusText } from '../lib/monitorForm';
+import { usePages } from '../lib/useLoad';
+import { useToast } from '../lib/useToast';
 
-export default function Checks() {
-  const [rows, setRows] = useState(dataSource.config.USE_MOCK_DATA ? seedChecks.map(c => ({ ...c, paused: false })) : []);
-  const [modal, setModal] = useState(false);
-  const [running, setRunning] = useState('');
-  const [toast, setToast] = useState('');
-  const [form, setForm] = useState({ name: '', url: '', interval: '1 min', expected: '200' });
-  useEffect(() => { let active = true; dataSource.getChecks().then(items => { if (active && items) setRows(items.map(c => ({ ...c, paused: false }))); }).catch(() => {}); return () => { active = false; }; }, []);
-  const notify = t => { setToast(t); window.setTimeout(() => setToast(''), 2400); };
-  const runNow = async id => { setRunning(id); try { const result = await dataSource.runCheck(id); setRows(prev => prev.map(c => c.id === id ? { ...c, latency: result.latency, status: result.status, last: 'just now' } : c)); notify('Check completed · endpoint responded'); } catch { notify('Check could not be completed'); } finally { setRunning(''); } };
-  const togglePause = async id => { const current = rows.find(c => c.id === id); if (!current) return; const paused = !current.paused; try { await dataSource.updateCheck(id, { paused }); setRows(prev => prev.map(c => c.id === id ? { ...c, paused } : c)); } catch { notify('Could not update check'); } };
-  const addCheck = async e => { e.preventDefault(); const next = { id: `chk_${Date.now()}`, ...form, method: 'GET', status: 'Operational', latency: 0, uptime: '—', region: 'Virginia, US', last: 'not run yet', paused: false }; try { const created = await dataSource.createCheck(next); setRows(prev => [...prev, { ...next, ...created }]); setModal(false); setForm({ name: '', url: '', interval: '1 min', expected: '200' }); notify('New API check added'); } catch { notify('Could not create API check'); } };
+const INTERVALS = [[60, '1 min'], [300, '5 min'], [600, '10 min'], [900, '15 min'], [3600, '1 hour']];
+
+function MonitorForm({ monitor, onSubmit, onClose }) {
+  const [form, setForm] = useState(monitor ? formOf(monitor) : EMPTY_MONITOR);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const many = (monitor?.assertions.length ?? 0) > 1;
+  const set = key => event => setForm(current => ({ ...current, [key]: event.target.value }));
+  const submit = async event => {
+    event.preventDefault();
+    setBusy(true); setError('');
+    try { await onSubmit(bodyOf(form, many)); }
+    catch (cause) { setError(cause.message); setBusy(false); }
+  };
+  return <Modal title={monitor ? 'Edit API monitor' : 'Add an API monitor'} subtitle="A public URL that Signal requests on a schedule." onClose={onClose}>
+    <form className="modal-form" onSubmit={submit}>
+      <label>Monitor name<input required maxLength={80} value={form.name} onChange={set('name')} placeholder="e.g. Billing API"/></label>
+      <label>Endpoint URL<input required type="url" maxLength={2048} value={form.url} onChange={set('url')} placeholder="https://api.example.com/health"/></label>
+      <div className="form-grid-two">
+        <label>Interval<select value={form.intervalSeconds} onChange={set('intervalSeconds')}>{INTERVALS.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
+        <label>Expected status<input required value={form.expected} onChange={set('expected')} placeholder="200-299"/></label>
+      </div>
+      <label>Slow after (ms, optional)<input type="number" min={1} max={120000} value={form.latency} onChange={set('latency')}/></label>
+      {many ? <div className="form-note">This monitor has {monitor.assertions.length} response checks set through the API. Editing here keeps them.</div> : <div className="form-grid-two">
+        <label>JSON field to check (optional)<input maxLength={200} value={form.path} onChange={set('path')} placeholder="data.status"/></label>
+        <label>Condition<select value={form.op} onChange={set('op')}>{ASSERTION_OPS.map(op => <option key={op} value={op}>{op}</option>)}</select></label>
+        {opNeedsValue(form.op) && <label>Value<input maxLength={256} value={form.value} onChange={set('value')}/></label>}
+      </div>}
+      <div className="form-note">Public http(s) endpoints only. Signal sends a plain GET with no headers or credentials.</div>
+      {error && <div className="auth-error" role="alert">{error}</div>}
+      <div className="modal-actions"><Button onClick={onClose}>Cancel</Button><Button variant="blue" type="submit" disabled={busy}>{busy ? 'Saving…' : monitor ? 'Save' : 'Create monitor'}</Button></div>
+    </form>
+  </Modal>;
+}
+
+function History({ projectId, monitor, onClose }) {
+  const checks = usePages(cursor => api.listMonitorChecks({ projectId, monitorId: monitor.id, query: { limit: 25, cursor } }), [monitor.id]);
+  return <Modal title={`History · ${monitor.name}`} subtitle="Newest first" onClose={onClose}>
+    <div className="event-table-scroll"><table className="event-table"><thead><tr><th>RESULT</th><th>TIME</th><th>HTTP</th><th>MS</th><th>DETAIL</th></tr></thead>
+      <tbody>{checks.items.map(check => <tr key={check.id}>
+        <td><StatusBadge value={check.class === 'pass' ? 'Operational' : check.class === 'fail' ? 'Failed' : 'Not checked'}/></td>
+        <td className="mono-cell">{formatTime(check.checkedAt)}</td><td>{check.status ?? '—'}</td><td>{check.ms ?? '—'}</td>
+        <td>{check.class === 'internal_error' ? 'Problem on Signal’s side' : check.class === 'blocked_target' ? 'Address not allowed' : check.errorCode || check.assertions.filter(item => !item.ok).map(item => `check ${item.i + 1}: got ${item.actual ?? 'nothing'}`).join(', ') || 'OK'}</td>
+      </tr>)}</tbody></table></div>
+    {checks.error && <ErrorState error={checks.error} onRetry={checks.reload}/>}
+    {checks.loading && <Loading what="history"/>}
+    {!checks.loading && !checks.error && checks.items.length === 0 && <Empty title="Not checked yet"/>}
+    {checks.next && <div className="modal-actions"><Button onClick={checks.loadMore} disabled={checks.loading}>Load older</Button></div>}
+  </Modal>;
+}
+
+function Body({ project, env }) {
+  const args = { projectId: project.id, env };
+  const list = usePages(cursor => api.listMonitors({ ...args, query: { limit: 25, cursor } }), [project.id, env]);
+  const [dialog, setDialog] = useState(null);
+  const [busyId, setBusyId] = useState('');
+  const [toast, notify] = useToast();
+
+  const act = async (monitor, action, done) => {
+    setBusyId(monitor.id);
+    try { await action(); notify(done); list.reload(); }
+    catch (error) { notify(error.message); }
+    finally { setBusyId(''); }
+  };
+  const target = monitor => ({ projectId: project.id, monitorId: monitor.id });
+  const save = async body => {
+    if (dialog.monitor) await api.updateMonitor({ ...target(dialog.monitor), body });
+    else await api.createMonitor({ ...args, body });
+    setDialog(null);
+    notify('Monitor saved.');
+    list.reload();
+  };
+  const remove = monitor => {
+    if (window.confirm(`Delete the monitor "${monitor.name}"?`)) act(monitor, () => api.deleteMonitor(target(monitor)), 'Monitor deleted.');
+  };
+
   return <>
-    <PageHeading eyebrow="MONITORING / API CHECKS" title="API checks" subtitle="Scheduled requests that make sure critical endpoints are responding as expected." actions={<Button variant="blue" onClick={() => setModal(true)}><Plus size={14}/> Add check</Button>}/>
-    <div className="check-summary-row"><div><span className="summary-dot green"/><b>{rows.filter(c => c.status === 'Operational' && !c.paused).length}</b><small>Operational</small></div><div><span className="summary-dot amber"/><b>{rows.filter(c => c.status !== 'Operational' && !c.paused).length}</b><small>Degraded</small></div><div><span className="summary-dot gray"/><b>{rows.filter(c => c.paused).length}</b><small>Paused</small></div><div className="summary-last">Last sweep <b>18 seconds ago</b></div></div>
-    <div className="checks-toolbar"><div><b>All monitors</b><span>{rows.length} configured</span></div><div className="checks-toolbar-right"><span><i className="pulse-green"/> AUTO REFRESH ON</span><button className="quiet-icon"><MoreHorizontal size={17}/></button></div></div>
-    <div className="checks-card-list">{rows.map((check, i)=><article className={`api-check-card ${check.paused ? 'is-paused' : ''}`} key={check.id}>
-      <div className="api-check-main"><div className="api-check-icon"><Globe2 size={17}/></div><div className="api-check-title"><div><h3>{check.name}</h3><StatusBadge value={check.paused ? 'Paused' : check.status}/></div><p>{check.url}</p><span><span className="method-chip">{check.method}</span> Expected response <b>{check.expected}</b></span></div></div>
-      <div className="api-check-stats"><div><small>RESPONSE TIME</small><b>{check.latency ? `${check.latency} ms` : '—'}</b><div className="latency-spark">{[15,22,17,31,23,40,34,28,39,30].map((v,j)=><i key={j} style={{height:`${v}px`}}/>)}</div></div><div><small>30-DAY UPTIME</small><b>{check.uptime}</b></div><div><small>CHECK FREQUENCY</small><b>{check.interval}</b></div><div><small>LAST CHECK</small><b>{check.last}</b></div></div>
-      <div className="api-check-actions"><button className="icon-text-action" disabled={!!running || check.paused} onClick={() => runNow(check.id)}><RefreshCw size={13} className={running === check.id ? 'spin' : ''}/>{running === check.id ? 'Running' : 'Run now'}</button><button className="icon-text-action" onClick={() => togglePause(check.id)}>{check.paused ? <Play size={13}/> : <Pause size={13}/>} {check.paused ? 'Resume' : 'Pause'}</button><button className="quiet-icon"><MoreHorizontal size={16}/></button></div>
+    <PageHeading eyebrow={`MONITORING / ${env.toUpperCase()}`} title="API monitors" subtitle="Scheduled requests that check your public endpoints respond as expected." actions={<><Button onClick={list.reload}><RefreshCw size={14}/> Refresh</Button><Button variant="blue" onClick={() => setDialog({ kind: 'form' })}><Plus size={14}/> Add monitor</Button></>}/>
+    <div className="checks-card-list">{list.items.map(monitor => <article className={`api-check-card ${monitor.enabled ? '' : 'is-paused'}`} key={monitor.id}>
+      <div className="api-check-main"><div className="api-check-icon"><Globe2 size={17}/></div><div className="api-check-title"><div><h3>{monitor.name}</h3><StatusBadge value={monitorLabel(monitor)}/></div><p>{monitor.url}</p><span><span className="method-chip">GET</span> Expected <b>{statusText(monitor.expectedStatus)}</b></span></div></div>
+      <div className="api-check-stats">
+        <div><small>RESPONSE TIME</small><b>{monitor.lastMs === null ? '—' : `${monitor.lastMs} ms`}</b></div>
+        <div><small>LAST STATUS</small><b>{monitor.lastStatus ?? monitor.lastErrorCode ?? '—'}</b></div>
+        <div><small>FREQUENCY</small><b>{monitor.intervalSeconds >= 60 ? `${Math.round(monitor.intervalSeconds / 60)} min` : `${monitor.intervalSeconds} s`}</b></div>
+        <div><small>LAST CHECK</small><b>{monitor.lastCheckedAt ? ago(monitor.lastCheckedAt) : 'not yet'}</b></div>
+      </div>
+      <div className="api-check-actions">
+        <button type="button" className="icon-text-action" disabled={busyId === monitor.id || !monitor.enabled} onClick={() => act(monitor, () => api.runMonitor(target(monitor)), 'Check scheduled. Refresh in a few seconds.')}><RefreshCw size={13}/>Run now</button>
+        <button type="button" className="icon-text-action" disabled={busyId === monitor.id} onClick={() => act(monitor, () => api.updateMonitor({ ...target(monitor), body: { enabled: !monitor.enabled } }), monitor.enabled ? 'Paused.' : 'Resumed.')}>{monitor.enabled ? <Pause size={13}/> : <Play size={13}/>} {monitor.enabled ? 'Pause' : 'Resume'}</button>
+        <button type="button" className="icon-text-action" onClick={() => setDialog({ kind: 'history', monitor })}>History</button>
+        <button type="button" className="icon-text-action" onClick={() => setDialog({ kind: 'form', monitor })}>Edit</button>
+        <button type="button" className="icon-text-action" disabled={busyId === monitor.id} onClick={() => remove(monitor)}>Delete</button>
+      </div>
     </article>)}</div>
-    <div className="checks-note"><Activity size={15}/><p><b>Checks are synthetic.</b> Signal sends scheduled requests from its monitoring worker and validates status, latency and expected response values. It does not inspect your private network.</p></div>
-    {modal && <Modal title="Add an API check" subtitle="Configure a public endpoint to monitor on a schedule." onClose={() => setModal(false)}><form className="modal-form" onSubmit={addCheck}><label>Monitor name<input required placeholder="e.g. Billing API" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label><label>Endpoint URL<input required type="url" placeholder="https://api.example.com/health" value={form.url} onChange={e => setForm({ ...form, url: e.target.value })}/></label><div className="form-grid-two"><label>Interval<select value={form.interval} onChange={e => setForm({ ...form, interval: e.target.value })}><option>1 min</option><option>5 min</option><option>10 min</option><option>15 min</option></select></label><label>Expected status<select value={form.expected} onChange={e => setForm({ ...form, expected: e.target.value })}><option>200</option><option>201</option><option>202</option><option>204</option></select></label></div><div className="form-note"><ShieldInfo/>Only public HTTP(S) endpoints are supported in this mock frontend. Production backend must enforce SSRF protections.</div><div className="modal-actions"><Button onClick={() => setModal(false)}>Cancel</Button><Button variant="blue" type="submit">Create check</Button></div></form></Modal>}
-    {toast && <div className="toast-message">{toast}</div>}
+    {list.error && <ErrorState error={list.error} onRetry={list.reload}/>}
+    {list.loading && <Loading what="monitors"/>}
+    {!list.loading && !list.error && list.items.length === 0 && <Empty title="No monitors yet">Add a public endpoint to check on a schedule.</Empty>}
+    {list.next && <div className="table-footer"><Button onClick={list.loadMore} disabled={list.loading}>Load more</Button></div>}
+    <div className="checks-note"><Activity size={15}/><p><b>Checks are synthetic.</b> Signal requests the URL from its own server and records status, latency and your response checks. It cannot see a private network.</p></div>
+    {dialog?.kind === 'form' && <MonitorForm monitor={dialog.monitor} onSubmit={save} onClose={() => setDialog(null)}/>}
+    {dialog?.kind === 'history' && <History projectId={project.id} monitor={dialog.monitor} onClose={() => setDialog(null)}/>}
+    {toast && <div className="toast-message" role="status">{toast}</div>}
   </>;
 }
-function ShieldInfo(){return <span className="shield-info">i</span>}
+
+export default function Checks() {
+  return <ProjectGate>{(project, env) => <Body key={`${project.id}:${env}`} project={project} env={env}/>}</ProjectGate>;
+}

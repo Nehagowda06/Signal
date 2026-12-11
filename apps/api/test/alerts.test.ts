@@ -1,4 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto';
+import { listUndeliveredAlerts, withUserTx } from '@signal/db';
 import { createTestDatabase, type TestDatabase } from '@signal/db/testing';
 import { createLogger, parseConfig, signMuteToken, signVerifyToken } from '@signal/shared';
 import { FakeClock } from '@signal/shared/testing';
@@ -383,5 +384,87 @@ describe('inbound email webhook (bounce / complaint)', () => {
     expect(out).not.toContain(SECRET);
     expect(out).not.toContain(WH_KEY);
     expect(out).not.toMatch(/token=[A-Za-z0-9_-]{20}/);
+  });
+});
+
+describe('undelivered alerts', () => {
+  interface Undelivered { id: string; kind: string; environment: string | null; recipientId: string; reason: string }
+  const SMTP_ERROR = 'EmailSendError: 550 from smtp.internal.example';
+  const list = async (app: App, u: U, pid: string, query = '') => {
+    const r = await call(app, u, 'GET', `/v1/projects/${pid}/alerts/undelivered${query}`);
+    return { status: r.status, body: r.body, ...(r.json as unknown as { items: Undelivered[]; nextCursor: string | null }) };
+  };
+  async function outbox(pid: string, rid: string, o: { kind?: string; status: string; error?: string; env?: string; at?: string }): Promise<string> {
+    const rows = await q<{ id: string }>(
+      `INSERT INTO email_outbox (project_id, recipient_id, kind, dedupe_key, status, snapshot, last_error, sent_at, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5::text, jsonb_build_object('env', $6::text), $7, CASE WHEN $5::text = 'sent' THEN now() END, $8, $8) RETURNING id`,
+      [pid, rid, o.kind ?? 'opened', randomUUID(), o.status, o.env ?? 'live', o.error ?? null, o.at ?? '2026-06-01T10:00:00Z'],
+    );
+    return rows[0]?.id ?? '';
+  }
+  async function setup() {
+    const app = build();
+    const u = await user();
+    const pid = await project(app, u);
+    const rid = (await addR(app, u, pid)).json.id;
+    return { app, u, pid, rid };
+  }
+
+  it('lists failed + suppressed only, labelled by environment; no error text or address', async () => {
+    const { app, u, pid, rid } = await setup();
+    const failed = await outbox(pid, rid, { status: 'failed', error: SMTP_ERROR, env: 'test', kind: 'test', at: '2026-06-01T10:03:00Z' });
+    const suppressed = await outbox(pid, rid, { status: 'cancelled', error: 'address suppressed (bounce or complaint)', at: '2026-06-01T10:02:00Z' });
+    const verify = await outbox(pid, rid, { status: 'failed', kind: 'verify', at: '2026-06-01T10:01:00Z' });
+    for (const hidden of [{ status: 'sent' }, { status: 'pending' }, { status: 'cancelled', error: 'recipient muted' }]) await outbox(pid, rid, hidden);
+
+    const r = await list(app, u, pid);
+    expect(r.status).toBe(200);
+    expect(r.items.map((x) => [x.id, x.reason, x.environment])).toEqual([
+      [failed, 'send_failed', 'test'], [suppressed, 'address_suppressed', 'live'], [verify, 'send_failed', null],
+    ]);
+    expect(Object.keys(r.items[0] ?? {}).sort()).toEqual(['createdAt', 'environment', 'failedAt', 'id', 'incidentId', 'kind', 'reason', 'recipientId']);
+    expect(r.body).not.toContain('smtp.internal');
+    expect(r.body).not.toContain('@');
+  });
+
+  it("only the addressed project; another user → 404; their rows never leak", async () => {
+    const a = await setup();
+    const pid2 = await project(a.app, a.u);
+    const rid2 = (await addR(a.app, a.u, pid2)).json.id;
+    const mine = await outbox(a.pid, a.rid, { status: 'failed' });
+    await outbox(pid2, rid2, { status: 'failed' });
+    expect((await list(a.app, a.u, a.pid)).items.map((x) => x.id)).toEqual([mine]);
+    const b = await user();
+    expect((await list(a.app, b, a.pid)).status).toBe(404);
+    expect((await list(a.app, b, await project(a.app, b))).items).toEqual([]);
+  });
+
+  it('keyset pages: same timestamp, every row once; bad query → 400', async () => {
+    const { app, u, pid, rid } = await setup();
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push(await outbox(pid, rid, { status: 'failed' }));
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const p: Awaited<ReturnType<typeof list>> = await list(app, u, pid, `?limit=2${cursor === null ? '' : `&cursor=${cursor}`}`);
+      seen.push(...p.items.map((x) => x.id));
+      cursor = p.nextCursor;
+    } while (cursor !== null);
+    expect([...seen].sort()).toEqual([...ids].sort());
+    for (const bad of ['?limit=0', '?limit=101', '?cursor=zzzz', '?status=sent']) expect((await list(app, u, pid, bad)).status).toBe(400);
+  });
+
+  it('database: api reads own rows only, no private columns, no writes', async () => {
+    const { u, pid, rid } = await setup();
+    await outbox(pid, rid, { status: 'failed' });
+    const api = db.poolAs('api');
+    expect((await api.query('SELECT id FROM email_outbox')).rows).toEqual([]); // no user ctx → nothing
+    await expect(api.query('SELECT dedupe_key FROM email_outbox')).rejects.toMatchObject({ code: '42501' });
+    await expect(api.query('SELECT provider_message_id FROM email_outbox')).rejects.toMatchObject({ code: '42501' });
+    await expect(api.query("UPDATE email_outbox SET status = 'sent'")).rejects.toMatchObject({ code: '42501' });
+    await expect(api.query('DELETE FROM email_outbox')).rejects.toMatchObject({ code: '42501' });
+    const asOwner = await withUserTx(api, u.id, (tx) => listUndeliveredAlerts(tx, { projectId: pid, limit: 10 }));
+    const asStranger = await withUserTx(api, randomUUID(), (tx) => listUndeliveredAlerts(tx, { projectId: pid, limit: 10 })); // route check bypassed: RLS holds
+    expect([asOwner.items.length, asStranger.items.length]).toEqual([1, 0]);
   });
 });

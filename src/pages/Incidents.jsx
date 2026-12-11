@@ -1,28 +1,73 @@
-import React, { useEffect, useState } from 'react';
-import { Activity, ArrowUpRight, Check, ChevronDown, Clock3, ExternalLink, Filter, MoreHorizontal, RefreshCw, Search, ShieldAlert, X } from 'lucide-react';
-import { incidents as seedIncidents } from '../lib/data';
-import { dataSource } from '../lib/dataSource';
-import { Button, PageHeading, StatusBadge } from '../components/UI';
+import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Check, RefreshCw, X } from 'lucide-react';
+import { FixPrompt } from '../components/console/FixPrompt';
+import { IncidentCard, IncidentGuide } from '../components/console/Incidents';
+import ProjectGate from '../components/console/ProjectGate';
+import { Empty, ErrorState, Loading } from '../components/console/States';
+import { Button, PageHeading } from '../components/UI';
+import { api } from '../lib/api';
+import { formatTime } from '../lib/format';
+import { useLoad, usePages } from '../lib/useLoad';
+import { useToast } from '../lib/useToast';
+
+const TABS = [['Open', 'active'], ['Resolved', 'resolved'], ['All', undefined]];
+
+function Detail({ projectId, incidentId, onClose, onChange }) {
+  const incident = useLoad(() => api.getIncident({ projectId, incidentId }), [projectId, incidentId]);
+  const act = async action => {
+    await onChange(action, incidentId);
+    incident.reload();
+  };
+  const data = incident.data;
+  return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
+    <section className="incident-detail-modal" role="dialog" aria-modal="true" aria-label="Incident">
+      <header><div><span className="inspector-eyebrow">{data ? `INCIDENT / ${data.guide.code}` : 'INCIDENT'}</span><h2>{data?.guide.title ?? 'Incident'}</h2></div><button type="button" className="close-button" onClick={onClose} aria-label="Close"><X size={18}/></button></header>
+      {incident.error && <ErrorState error={incident.error} onRetry={incident.reload}/>}
+      {!incident.error && !data && <Loading what="the incident"/>}
+      {data && <>
+        <IncidentGuide incident={data}/>
+        {data.links.length > 0 && <div className="incident-detail-timeline"><h4>RECENT EVIDENCE</h4>{data.links.slice(0, 10).map((link, index) => <div key={index}><i className="timeline-marker blue"/><span><b>{link.provider}</b><small>{link.eventId || link.deliveryId || 'monitor check'}</small></span><time>{formatTime(link.createdAt)}</time></div>)}</div>}
+        <FixPrompt loadPrompt={builder => api.getFixPrompt({ projectId, incidentId, query: { builder } })}/>
+        <footer>
+          <Button onClick={onClose}>Close</Button>
+          {data.status === 'open' && <Button onClick={() => act('acknowledge')}>Acknowledge</Button>}
+          {data.status !== 'resolved' && <Button variant="blue" onClick={() => act('resolve')}><Check size={13}/> Mark resolved</Button>}
+        </footer>
+      </>}
+    </section>
+  </div>;
+}
+
+function Body({ project, env }) {
+  const [tab, setTab] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const [toast, notify] = useToast();
+  const selected = params.get('incident');
+  const list = usePages(cursor => api.listIncidents({ projectId: project.id, env, query: { status: TABS[tab][1], limit: 25, cursor } }), [project.id, env, tab]);
+  const select = id => setParams(id ? { incident: id } : {});
+  const change = async (action, incidentId) => {
+    try {
+      const call = action === 'resolve' ? api.resolveIncident : api.acknowledgeIncident;
+      await call({ projectId: project.id, incidentId });
+      notify(action === 'resolve' ? 'Marked resolved.' : 'Acknowledged.');
+      list.reload();
+    } catch (error) { notify(error.message); }
+  };
+
+  return <>
+    <PageHeading eyebrow={`RELIABILITY / ${env.toUpperCase()}`} title="Incidents" subtitle="Failures grouped into problems you can investigate and resolve." actions={<Button onClick={list.reload}><RefreshCw size={14}/> Refresh</Button>}/>
+    <div className="incidents-section-head"><div className="incident-tabs">{TABS.map(([name], index) => <button type="button" key={name} onClick={() => setTab(index)} className={tab === index ? 'active' : ''}>{name}</button>)}</div></div>
+    <div className="incident-list">{list.items.map(incident => <IncidentCard key={incident.id} incident={incident} onOpen={() => select(incident.id)} onResolve={() => change('resolve', incident.id)}/>)}</div>
+    {list.error && <ErrorState error={list.error} onRetry={list.reload}/>}
+    {list.loading && <Loading what="incidents"/>}
+    {!list.loading && !list.error && list.items.length === 0 && <Empty title="Nothing to see here">No incidents in this view.</Empty>}
+    {list.next && <div className="table-footer"><Button onClick={list.loadMore} disabled={list.loading}>Load older</Button></div>}
+    {selected && <Detail projectId={project.id} incidentId={selected} onClose={() => select(null)} onChange={change}/>}
+    {toast && <div className="toast-message" role="status">{toast}</div>}
+  </>;
+}
 
 export default function Incidents() {
-  const [rows, setRows] = useState(dataSource.config.USE_MOCK_DATA ? seedIncidents.map(i => ({ ...i })) : []);
-  const [tab, setTab] = useState('Open');
-  const [selected, setSelected] = useState(null);
-  const [toast, setToast] = useState('');
-  useEffect(() => { let active = true; dataSource.getIncidents().then(items => { if (active && items) setRows(items); }).catch(() => {}); return () => { active = false; }; }, []);
-  const visible = rows.filter(i => tab === 'All' || (tab === 'Open' ? i.status !== 'Resolved' : i.status === 'Resolved'));
-  const notify = t => { setToast(t); window.setTimeout(() => setToast(''), 2400); };
-  const resolve = async incident => { try { await dataSource.resolveIncident(incident.id); setRows(prev => prev.map(i => i.id === incident.id ? { ...i, status: 'Resolved' } : i)); setSelected({ ...incident, status: 'Resolved' }); notify(`${incident.id} marked as resolved`); } catch { notify('Could not update incident'); } };
-  return <>
-    <PageHeading eyebrow="RELIABILITY / INCIDENTS" title="Incidents" subtitle="Failures grouped into issues you can investigate and resolve." actions={<Button><Filter size={14}/> Filter view <ChevronDown size={13}/></Button>}/>
-    <div className="incident-overview-band"><div className="incident-count-block"><span className="incident-count-icon"><ShieldAlert size={19}/></span><div><small>OPEN INCIDENTS</small><b>{rows.filter(i => i.status !== 'Resolved').length.toString().padStart(2,'0')}</b></div></div><div className="incident-band-divider"/><div className="incident-band-stat"><small>CRITICAL</small><b>{rows.filter(i => i.severity === 'Critical' && i.status !== 'Resolved').length}</b></div><div className="incident-band-stat"><small>IN MONITORING</small><b>{rows.filter(i => i.status === 'Monitoring').length}</b></div><div className="incident-band-stat"><small>RESOLVED TODAY</small><b>{rows.filter(i => i.status === 'Resolved').length}</b></div><div className="incident-band-link">LAST UPDATED <b>just now</b></div></div>
-    <div className="incidents-section-head"><div className="incident-tabs">{['Open','Resolved','All'].map(t=><button key={t} onClick={() => setTab(t)} className={tab === t ? 'active' : ''}>{t}<small>{t === 'Open' ? rows.filter(i => i.status !== 'Resolved').length : t === 'Resolved' ? rows.filter(i => i.status === 'Resolved').length : rows.length}</small></button>)}</div><label className="incident-search"><Search size={14}/><input placeholder="Search incidents"/></label></div>
-    <div className="incident-list">{visible.map(incident=><article className="incident-card" key={incident.id}>
-      <div className={`incident-severity-line ${incident.severity.toLowerCase()}`}/><div className="incident-card-content"><div className="incident-card-top"><div className="incident-id-row"><span>{incident.id}</span><span className={`severity-label ${incident.severity.toLowerCase()}`}>{incident.severity}</span><StatusBadge value={incident.status}/></div><button className="quiet-icon"><MoreHorizontal size={17}/></button></div><button className="incident-title-button" onClick={() => setSelected(incident)}>{incident.title}<ArrowUpRight size={14}/></button><p>{incident.description}</p><div className="incident-card-meta"><span><Clock3 size={12}/>{incident.started}</span><span><Activity size={12}/>{incident.impact}</span><span><b>{incident.events}</b> associated events</span><span className="incident-source">SOURCE <b>{incident.source}</b></span></div></div>
-      <div className="incident-card-actions"><Button onClick={() => setSelected(incident)}>Inspect</Button>{incident.status !== 'Resolved' ? <Button variant="blue" onClick={() => resolve(incident)}><Check size={13}/> Resolve</Button> : <span className="resolved-mark"><Check size={13}/> Resolved</span>}</div>
-    </article>)}</div>
-    {visible.length === 0 && <div className="empty-state incident-empty"><Check size={24}/><b>Nothing to see here.</b><span>No incidents in this view.</span></div>}
-    {selected && <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setSelected(null)}><section className="incident-detail-modal"><header><div><span className="inspector-eyebrow">INCIDENT / {selected.id}</span><h2>{selected.title}</h2></div><button className="close-button" onClick={() => setSelected(null)}><X size={18}/></button></header><div className="incident-detail-status"><StatusBadge value={selected.severity}/><StatusBadge value={selected.status}/><span><Clock3 size={12}/>{selected.started}</span></div><p className="incident-detail-description">{selected.description}</p><div className="incident-detail-grid"><div><small>IMPACT</small><b>{selected.impact}</b></div><div><small>ASSOCIATED EVENTS</small><b>{selected.events}</b></div><div><small>SOURCE</small><b>{selected.source}</b></div><div><small>ROUTE</small><b>{selected.route}</b></div></div><div className="incident-detail-timeline"><h4>ACTIVITY</h4><div><i className="timeline-marker blue"/><span><b>Issue grouped</b><small>Signal grouped matching failures into this incident.</small></span><time>{selected.started}</time></div><div><i className="timeline-marker green"/><span><b>Telemetry received</b><small>Latest event context attached to the incident.</small></span><time>Just now</time></div></div><footer><Button onClick={() => setSelected(null)}>Close</Button>{selected.status !== 'Resolved' && <Button variant="blue" onClick={() => resolve(selected)}><Check size={13}/> Mark resolved</Button>}</footer></section></div>}
-    {toast && <div className="toast-message">{toast}</div>}
-  </>;
+  return <ProjectGate>{(project, env) => <Body key={`${project.id}:${env}`} project={project} env={env}/>}</ProjectGate>;
 }

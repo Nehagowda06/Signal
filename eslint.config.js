@@ -2,7 +2,12 @@ import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
-// Frontend (src/, FROZEN) is not linted here. Backend = apps/** + packages/**.
+// Frontend (src/): correctness rules only (undefined or unused names, raw sinks). A build alone does not catch a
+// missing import: the page crashes in the browser instead.
+const BROWSER_GLOBALS = [
+  'window', 'document', 'navigator', 'console', 'fetch', 'Response', 'URL', 'URLSearchParams', 'AbortController', 'AbortSignal',
+  'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'sessionStorage', 'performance', 'ResizeObserver', 'IntersectionObserver',
+];
 const EGRESS_MODULES = [
   'http', 'https', 'http2', 'net', 'tls', 'dgram',
   'node:http', 'node:https', 'node:http2', 'node:net', 'node:tls', 'node:dgram',
@@ -10,8 +15,20 @@ const EGRESS_MODULES = [
 ];
 
 export default defineConfig(
-  { ignores: ['src/**', 'public/**', '**/dist/**', '**/node_modules/**', '**/coverage/**', 'vite.config.js'] },
+  { ignores: ['src/lib/api-types.d.ts', 'public/**', '**/dist/**', '**/node_modules/**', '**/coverage/**', 'vite.config.js'] },
   js.configs.recommended,
+  {
+    files: ['src/**/*.{js,jsx}', 'web-test/**/*.{js,jsx}'],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } }, globals: Object.fromEntries(BROWSER_GLOBALS.map((name) => [name, 'readonly'])) },
+    rules: { eqeqeq: ['error', 'always'], 'no-eval': 'error', 'no-implied-eval': 'error', 'no-new-func': 'error',
+      'no-unused-vars': ['error', { varsIgnorePattern: '^React$' }],
+    },
+  },
+  {
+    // Frozen marketing page: carries unused icon imports; harmless, left untouched.
+    files: ['src/pages/Home.jsx'],
+    rules: { 'no-unused-vars': 'off' },
+  },
   {
     files: ['**/*.ts'],
     extends: [tseslint.configs.strictTypeChecked],
@@ -52,7 +69,8 @@ export default defineConfig(
   },
   {
     // Email provider client: URL comes from OUR config (RESEND_API_URL), never from a customer (see file header).
-    files: ['apps/worker/src/alerts/resend.ts', 'apps/worker/test/resend.test.ts'],
+    // Auth-provider admin client: same rule (URL from OUR config).
+    files: ['apps/worker/src/alerts/resend.ts', 'apps/worker/test/resend.test.ts', 'apps/worker/src/account/auth-admin.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },
   {
@@ -65,6 +83,11 @@ export default defineConfig(
     // Real-binary smoke test runs a local fake email provider over HTTP.
     files: ['apps/worker/test/main.smoke.test.ts', 'apps/worker/test/monitor-main.smoke.test.ts', 'apps/worker/test/fake-smtp.ts'],
     rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    // P1 exit demo: local fake servers, and fetch only to the API it started itself on 127.0.0.1.
+    files: ['apps/worker/test/exit-demo.test.ts'],
+    rules: { 'no-restricted-imports': 'off', 'no-restricted-globals': 'off' },
   },
   {
     // SDK is customer-side code: it MAY call fetch (that is its job) and tests may use Node.

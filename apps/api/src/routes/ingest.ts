@@ -1,4 +1,4 @@
-import { applyBatch, authenticateApiKey, recordQuotaHit, withIngestTx, type KeyIdentity, type Pool } from '@signal/db';
+import { applyBatch, authenticateApiKey, recordPing, recordQuotaHit, withIngestTx, type KeyIdentity, type Pool } from '@signal/db';
 import { PermanentError, TransientError, countStripped, ingestEnvelope, ingestRecord, type Clock, type Config, type IngestRecord } from '@signal/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { RateLimiter } from '../rate-limit';
@@ -55,7 +55,12 @@ export function ingestRoutes(scope: FastifyInstance, deps: IngestDeps): void {
   });
 
   // Key check without writing: SDK/setup UI can prove a key works and which environment it feeds.
-  scope.post('/v1/ping', { config: { authz: 'ingest' } }, (req) => ({ ok: true, environment: identityOf(req).env }));
+  // Setup wizard step 1: "the SDK reached us with a working key". Retry-safe: one row per environment, upserted.
+  scope.post('/v1/ping', { config: { authz: 'ingest' } }, async (req) => {
+    const identity = identityOf(req);
+    await recordPing(pool, identity, clock.now());
+    return { ok: true, environment: identity.env };
+  });
 
   scope.post('/v1/ingest', { config: { authz: 'ingest' } }, async (req, reply) => {
     const identity = identityOf(req);

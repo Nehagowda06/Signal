@@ -1,8 +1,9 @@
 import { CHECK_CLASSES, MONITOR_STATES, assertionSchema } from '@signal/shared';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
+import { listQuery } from '../src/page';
 import { checksQuery, createBody, patchBody } from '../src/routes/monitors';
-import { body, envKind, inEnv, int, json, noContent, resourceErrors, session, time, uuid } from './common';
+import { body, envKind, inEnv, int, json, noContent, pageSchema, resourceErrors, session, time, uuid } from './common';
 
 // Response shapes mirror view()/checkView() in routes/monitors.ts.
 const monitorSchema = z.strictObject({
@@ -24,8 +25,8 @@ const byId = z.object({ projectId: uuid, monitorId: uuid });
 export const monitorPaths: ZodOpenApiPathsObject = {
   '/v1/projects/{projectId}/environments/{env}/monitors': {
     get: {
-      operationId: 'listMonitors', security: session, requestParams: { path: inEnv },
-      responses: { '200': json(z.strictObject({ items: z.array(monitorSchema) }), 'Monitors of one environment'), ...resourceErrors() },
+      operationId: 'listMonitors', security: session, requestParams: { path: inEnv, query: listQuery },
+      responses: { '200': json(pageSchema(monitorSchema), 'Monitors of one environment, oldest first'), ...resourceErrors(400) },
     },
     post: {
       operationId: 'createMonitor', security: session, requestParams: { path: inEnv }, requestBody: body(createBody),

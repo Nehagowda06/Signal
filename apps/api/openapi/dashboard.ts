@@ -24,7 +24,7 @@ const overviewSchema = z.strictObject({
   usageToday: z.strictObject({ deliveries: int, strippedFields: int, rejectedRecords: int, quotaHits: int, eventTypeOverflow: int, deliveriesLimit: int }),
 }).meta({ id: 'Overview' });
 const setupSchema = z.strictObject({
-  activeKeys: int, keyLastUsedAt: time.nullable(), firstTestEventAt: time.nullable(), firstEventAt: time.nullable(), lastEventAt: time.nullable(),
+  activeKeys: int, keyLastUsedAt: time.nullable(), pingSeenAt: time.nullable(), firstTestEventAt: time.nullable(), firstEventAt: time.nullable(), lastEventAt: time.nullable(),
   sdk: z.strictObject({ instances: int, lastReportAt: time.nullable(), version: nstr, runtime: nstr }),
 }).meta({ id: 'SetupStatus' });
 

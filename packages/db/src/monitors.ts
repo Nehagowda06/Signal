@@ -2,6 +2,7 @@ import {
   PermanentError, type Assertion, type EnvKind, type MonitorState, type CheckClass, type StatusRange,
 } from '@signal/shared';
 import { clientOf, type UserTx } from './tx';
+import { page, stamp, type PageWindow, type Paged } from './dashboard';
 import { appendAudit } from './users';
 
 // API health monitors — dashboard side (UserTx; RLS: owner only). Runner side: monitor-worker.ts.
@@ -59,11 +60,18 @@ const toRecord = (r: Row): MonitorRecord => ({
 const lockKey = (projectId: string): string => `monitors:${projectId}`;
 
 /** Caller passed assertProjectAccess. Bounded by the per-project quota. */
-export async function listMonitors(tx: UserTx, projectId: string, env: EnvKind): Promise<MonitorRecord[]> {
-  const r = await clientOf(tx).query<Row>(
-    `SELECT ${COLS} ${FROM} WHERE m.project_id = $1 AND e.kind = $2 ORDER BY m.created_at, m.id LIMIT 200`, [projectId, env],
+export function listMonitors(tx: UserTx, projectId: string, env: EnvKind): Promise<MonitorRecord[]>;
+export function listMonitors(tx: UserTx, projectId: string, env: EnvKind, window: PageWindow): Promise<Paged<MonitorRecord>>;
+export async function listMonitors(tx: UserTx, projectId: string, env: EnvKind, window?: PageWindow): Promise<MonitorRecord[] | Paged<MonitorRecord>> {
+  const w = window ?? { limit: 200 };
+  const r = await clientOf(tx).query<Row & { cur_at: string; cur_id: string }>(
+    `SELECT ${COLS}, ${stamp('m.created_at')} AS cur_at, m.id::text AS cur_id ${FROM}
+     WHERE m.project_id = $1 AND e.kind = $2 AND ($3::timestamptz IS NULL OR (m.created_at, m.id) > ($3::timestamptz, $4::uuid))
+     ORDER BY m.created_at, m.id LIMIT $5`,
+    [projectId, env, w.after?.at ?? null, w.after?.id ?? null, w.limit + 1],
   );
-  return r.rows.map(toRecord);
+  const paged = page(r.rows, w.limit, toRecord);
+  return window === undefined ? paged.items : paged;
 }
 
 /** Own monitor of the project. Not found / not owned → not_found (404, never 403). */

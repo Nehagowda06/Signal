@@ -321,6 +321,19 @@ export async function applyBatch(tx: IngestTx, records: readonly IngestRecord[],
 }
 
 /** Visible quota hit (I14): own tiny tx after the rejected batch rolled back. Failure here must not mask the 429. */
+export async function recordPing(pool: Pool, identity: { projectId: string; environmentId: string; env: 'test' | 'live' }, now: Date): Promise<void> {
+  await withIngestTx(pool, identity, async (tx) => {
+    // Atomic upsert (one row per environment): concurrent or repeated pings only move the times outwards.
+    await clientOf(tx).query(
+      `INSERT INTO env_pings (project_id, environment_id, first_ping_at, last_ping_at) VALUES ($1, $2, $3, $3)
+       ON CONFLICT (environment_id) DO UPDATE SET
+         first_ping_at = LEAST(env_pings.first_ping_at, EXCLUDED.first_ping_at),
+         last_ping_at = GREATEST(env_pings.last_ping_at, EXCLUDED.last_ping_at)`,
+      [identity.projectId, identity.environmentId, now.toISOString()],
+    );
+  });
+}
+
 export async function recordQuotaHit(pool: Pool, identity: { projectId: string; environmentId: string; env: 'test' | 'live' }, now: Date): Promise<void> {
   await withIngestTx(pool, identity, async (tx) => {
     await clientOf(tx).query(

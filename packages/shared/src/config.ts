@@ -26,6 +26,15 @@ const portList = z.string().default('80,443').transform((v, ctx) => {
   }
   return ports;
 });
+// Browser origins allowed to call the dashboard API. Exact `scheme://host[:port]`; no wildcard, no path.
+const originList = z.string().default('').transform((v, ctx) => {
+  const origins = v.split(',').map((x) => x.trim()).filter((x) => x.length > 0);
+  if (origins.length > 10 || !origins.every((o) => URL.canParse(o) && /^https?:$/.test(new URL(o).protocol) && new URL(o).origin === o)) {
+    ctx.addIssue({ code: 'custom', message: 'origin list' });
+    return z.NEVER;
+  }
+  return origins;
+});
 const emailProvider = z.enum(['smtp', 'resend']).default('smtp');
 const logLevel = z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info');
 
@@ -51,6 +60,7 @@ const runtimeSchema = z.object({
   DB_POOL_MAX: int(1, 100, 10),
   DB_CONNECT_TIMEOUT_MS: int(100, 60_000, 5000),
   HTTP_BODY_LIMIT_BYTES: int(1024, 10_485_760, 65_536),
+  DASHBOARD_ORIGINS: originList,
   SHUTDOWN_TIMEOUT_MS: int(100, 120_000, 10_000),
   // Supabase Auth: issuer = <SUPABASE_URL>/auth/v1, JWKS = <issuer>/.well-known/jwks.json. No secrets needed.
   SUPABASE_URL: z.url(),
@@ -93,6 +103,9 @@ const runtimeSchema = z.object({
   if (v.MONITOR_DEFAULT_TIMEOUT_MS > v.MONITOR_MAX_TIMEOUT_MS) ctx.addIssue({ code: 'custom', path: ['MONITOR_DEFAULT_TIMEOUT_MS'], message: 'above max' });
   if (v.APP_ENV !== 'development' && v.APP_ENV !== 'test' && !v.SUPABASE_URL.startsWith('https://')) {
     ctx.addIssue({ code: 'custom', path: ['SUPABASE_URL'], message: 'https required' });
+  }
+  if (v.APP_ENV !== 'development' && v.APP_ENV !== 'test' && v.DASHBOARD_ORIGINS.some((o) => !o.startsWith('https://'))) {
+    ctx.addIssue({ code: 'custom', path: ['DASHBOARD_ORIGINS'], message: 'https required' });
   }
   if (v.APP_ENV === 'production') {
     const need = v.EMAIL_PROVIDER === 'resend' ? (['ALERT_TOKEN_SECRET', 'EMAIL_WEBHOOK_SECRET'] as const) : (['ALERT_TOKEN_SECRET'] as const);
@@ -217,6 +230,7 @@ export interface Config {
   dbAllowedHosts: readonly string[];
   allowPrivateTargets: boolean;
   bodyLimitBytes: number;
+  dashboardOrigins: readonly string[];
   shutdownTimeoutMs: number;
   authIssuer: string;
   authJwksUrl: string;
@@ -354,7 +368,7 @@ export function parseConfig(env: Env): Config {
   return {
     appEnv: v.APP_ENV, logLevel: v.LOG_LEVEL, databaseUrl: v.DATABASE_URL, host: v.HOST, port: v.PORT,
     dbPoolMax: v.DB_POOL_MAX, dbConnectTimeoutMs: v.DB_CONNECT_TIMEOUT_MS, dbAllowedHosts: v.DB_ALLOWED_HOSTS,
-    allowPrivateTargets: v.ALLOW_PRIVATE_TARGETS, bodyLimitBytes: v.HTTP_BODY_LIMIT_BYTES,
+    allowPrivateTargets: v.ALLOW_PRIVATE_TARGETS, bodyLimitBytes: v.HTTP_BODY_LIMIT_BYTES, dashboardOrigins: v.DASHBOARD_ORIGINS,
     shutdownTimeoutMs: v.SHUTDOWN_TIMEOUT_MS,
     authIssuer: issuer, authJwksUrl: `${issuer}/.well-known/jwks.json`, authAudience: v.AUTH_AUDIENCE,
     authClockSkewSeconds: v.AUTH_CLOCK_SKEW_SECONDS, authJwksTimeoutMs: v.AUTH_JWKS_TIMEOUT_MS,

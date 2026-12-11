@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authOf } from '../auth/plugin';
 import { projectOf } from '../authz';
+import { pageOf, parseListQuery, windowOf } from '../page';
 import { RateLimiter } from '../rate-limit';
 
 // Untrusted text: no control/format chars (rendered as text by the frontend; stored bounded).
@@ -37,8 +38,8 @@ export function projectRoutes(scope: FastifyInstance, deps: { config: Config; po
   const keyCreateLimit = new RateLimiter(config.rateLimitKeyCreatePerMinute, 60_000, config.rateLimitMaxKeys, clock);
 
   scope.get('/v1/projects', { config: { authz: 'dashboard' } }, async (req) => {
-    const items = await withUserTx(pool, authOf(req).userId, (tx) => listProjects(tx, config.maxProjectsPerUser));
-    return { items: items.map(projectView) };
+    const window = windowOf(parseListQuery(req.query));
+    return pageOf(await withUserTx(pool, authOf(req).userId, (tx) => listProjects(tx, window)), projectView);
   });
 
   scope.post('/v1/projects', { config: { authz: 'dashboard' } }, async (req, reply) => {
@@ -62,8 +63,8 @@ export function projectRoutes(scope: FastifyInstance, deps: { config: Config; po
 
   scope.get('/v1/projects/:projectId/environments/:env/keys', { config: { authz: 'dashboard:project' } }, async (req) => {
     const { env } = params(req.params);
-    const items = await withUserTx(pool, authOf(req).userId, (tx) => listApiKeys(tx, projectOf(req).id, env));
-    return { items: items.map(keyView) };
+    const window = windowOf(parseListQuery(req.query));
+    return pageOf(await withUserTx(pool, authOf(req).userId, (tx) => listApiKeys(tx, projectOf(req).id, env, window)), keyView);
   });
 
   // Secret returned ONCE here; only its SHA-256 is stored.

@@ -1,4 +1,5 @@
 import { PermanentError, type EnvKind, type Workflow } from '@signal/shared';
+import { page, stamp, type PageWindow, type Paged } from './dashboard';
 import { appendAudit } from './users';
 import { clientOf, type UserTx } from './tx';
 
@@ -43,10 +44,19 @@ export async function assertProjectAccess(tx: UserTx, projectId: string): Promis
   return toRecord(row);
 }
 
-/** Own live projects, newest first. Bounded by the per-user quota (≤ maxProjects), so no pagination needed. */
-export async function listProjects(tx: UserTx, limit: number): Promise<ProjectRecord[]> {
-  const r = await clientOf(tx).query<ProjectRow>(`${SELECT_PROJECT} WHERE p.deleted_at IS NULL ORDER BY p.created_at DESC, p.id LIMIT $1`, [limit]);
-  return r.rows.map(toRecord);
+/** Own live projects, newest first: the first `limit`, or one keyset window. */
+export function listProjects(tx: UserTx, limit: number): Promise<ProjectRecord[]>;
+export function listProjects(tx: UserTx, window: PageWindow): Promise<Paged<ProjectRecord>>;
+export async function listProjects(tx: UserTx, w: number | PageWindow): Promise<ProjectRecord[] | Paged<ProjectRecord>> {
+  const window: PageWindow = typeof w === 'number' ? { limit: w } : w;
+  const r = await clientOf(tx).query<ProjectRow & { cur_at: string; cur_id: string }>(
+    `SELECT s.*, ${stamp('s.created_at')} AS cur_at, s.id::text AS cur_id FROM (${SELECT_PROJECT} WHERE p.deleted_at IS NULL) s
+     WHERE ($1::timestamptz IS NULL OR (s.created_at, s.id) < ($1::timestamptz, $2::uuid))
+     ORDER BY s.created_at DESC, s.id DESC LIMIT $3`,
+    [window.after?.at ?? null, window.after?.id ?? null, window.limit + 1],
+  );
+  const paged = page(r.rows, window.limit, toRecord);
+  return typeof w === 'number' ? paged.items : paged;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { PermanentError, hashApiKey, parseApiKey, type EnvKind } from '@signal/shared';
 import type { Pool } from './pool';
+import { page, stamp, type PageWindow, type Paged } from './dashboard';
 import { appendAudit } from './users';
 import { clientOf, scopedTx, type UserTx } from './tx';
 
@@ -24,14 +25,23 @@ interface KeyRow {
 const toRecord = (r: KeyRow): ApiKeyRecord => ({ id: r.id, label: r.label, prefix: r.prefix, createdAt: r.created_at, lastUsedAt: r.last_used_at, revokedAt: r.revoked_at });
 const COLS = 'k.id, k.label, k.prefix, k.created_at, k.last_used_at, k.revoked_at';
 
-/** Keys of one environment (never the secret/hash). Caller must have passed assertProjectAccess for projectId. */
-export async function listApiKeys(tx: UserTx, projectId: string, env: EnvKind): Promise<ApiKeyRecord[]> {
-  const r = await clientOf(tx).query<KeyRow>(
-    `SELECT ${COLS} FROM api_keys k JOIN environments e ON e.id = k.environment_id AND e.project_id = k.project_id
-     WHERE k.project_id = $1 AND e.kind = $2 ORDER BY k.created_at DESC LIMIT 50`,
-    [projectId, env],
+/**
+ * Keys of one environment (never the secret/hash), newest first. Revoked keys accumulate → keyset window (without one:
+ * the newest 50). Caller must have passed assertProjectAccess for projectId.
+ */
+export function listApiKeys(tx: UserTx, projectId: string, env: EnvKind): Promise<ApiKeyRecord[]>;
+export function listApiKeys(tx: UserTx, projectId: string, env: EnvKind, window: PageWindow): Promise<Paged<ApiKeyRecord>>;
+export async function listApiKeys(tx: UserTx, projectId: string, env: EnvKind, window?: PageWindow): Promise<ApiKeyRecord[] | Paged<ApiKeyRecord>> {
+  const w = window ?? { limit: 50 };
+  const r = await clientOf(tx).query<KeyRow & { cur_at: string; cur_id: string }>(
+    `SELECT ${COLS}, ${stamp('k.created_at')} AS cur_at, k.id::text AS cur_id
+     FROM api_keys k JOIN environments e ON e.id = k.environment_id AND e.project_id = k.project_id
+     WHERE k.project_id = $1 AND e.kind = $2 AND ($3::timestamptz IS NULL OR (k.created_at, k.id) < ($3::timestamptz, $4::uuid))
+     ORDER BY k.created_at DESC, k.id DESC LIMIT $5`,
+    [projectId, env, w.after?.at ?? null, w.after?.id ?? null, w.limit + 1],
   );
-  return r.rows.map(toRecord);
+  const paged = page(r.rows, w.limit, toRecord);
+  return window === undefined ? paged.items : paged;
 }
 
 /**

@@ -4,6 +4,7 @@ import { AppError, PermanentError, TransientError, systemClock, type Clock, type
 import fastify, { type FastifyRequest } from 'fastify';
 import { addDashboardAuth } from './auth/plugin';
 import { installAuthz } from './authz';
+import { installCors } from './cors';
 import type { VerifiedUser } from './auth/verifier';
 import { alertLinkRoutes, emailWebhookRoutes } from './routes/alert-links';
 import { alertRoutes } from './routes/alerts';
@@ -62,9 +63,16 @@ export function buildApp(deps: AppDeps): App {
   installAuthz(app, pool); // before any route: every route must declare config.authz
 
   app.addHook('onRequest', (req: FastifyRequest, reply, done) => {
-    void reply.header('x-request-id', req.id);
+    // This server answers JSON (the token-link pages set their own CSP): nothing may load, frame or sniff it.
+    void reply
+      .header('x-request-id', req.id)
+      .header('content-security-policy', "default-src 'none'; frame-ancestors 'none'")
+      .header('strict-transport-security', 'max-age=31536000; includeSubDomains')
+      .header('x-content-type-options', 'nosniff')
+      .header('referrer-policy', 'no-referrer');
     done();
   });
+  installCors(app, config.dashboardOrigins);
 
   // Stable code only to client: no stack/SQL/host/path.
   app.setErrorHandler((err: unknown, req, reply) => {

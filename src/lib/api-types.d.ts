@@ -714,6 +714,7 @@ export interface components {
         SetupStatus: {
             activeKeys: number;
             keyLastUsedAt: string | null;
+            pingSeenAt: string | null;
             firstTestEventAt: string | null;
             firstEventAt: string | null;
             lastEventAt: string | null;
@@ -1087,7 +1088,10 @@ export interface operations {
     };
     listProjects: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1102,7 +1106,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["Project"][];
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Error */
@@ -1459,7 +1473,10 @@ export interface operations {
     };
     listApiKeys: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -1469,7 +1486,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Keys of one environment */
+            /** @description Keys of one environment, newest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1477,7 +1494,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["ApiKey"][];
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Error */
@@ -1697,7 +1724,10 @@ export interface operations {
     };
     listMonitors: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -1707,7 +1737,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Monitors of one environment */
+            /** @description Monitors of one environment, oldest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1715,7 +1745,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["Monitor"][];
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Error */
@@ -2288,7 +2328,10 @@ export interface operations {
     };
     listAlertRecipients: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -2297,7 +2340,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Recipients */
+            /** @description Recipients, oldest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2305,7 +2348,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["AlertRecipient"][];
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Error */

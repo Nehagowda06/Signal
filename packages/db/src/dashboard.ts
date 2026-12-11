@@ -22,6 +22,12 @@ export interface Paged<T> {
 /** UTC text with microseconds, round-trips through timestamptz without loss. */
 export const stamp = (col: string): string => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
+/** One keyset window: rows after the cursor, at most `limit`. */
+export interface PageWindow {
+  after?: PageCursor | undefined;
+  limit: number;
+}
+
 /** limit+1 rows fetched → next cursor only when a further row exists. */
 export function page<R extends { cur_at: string; cur_id: string }, T>(rows: R[], limit: number, map: (r: R) => T): Paged<T> {
   const more = rows.length > limit;
@@ -417,6 +423,8 @@ export interface SetupStatus {
   activeKeys: number;
   /** Any authenticated key call (ping or ingest), throttled to ≤1 write/min per key. */
   keyLastUsedAt: Date | null;
+  /** Last time the SDK `ping` reached us with a key of this environment. */
+  pingSeenAt: Date | null;
   /** First test event (`synthetic`). */
   firstTestEventAt: Date | null;
   /** First/last REAL delivery (synthetic excluded). */
@@ -430,12 +438,13 @@ export async function getSetupStatus(tx: UserTx, i: { projectId: string; env: En
   const c = clientOf(tx);
   const envId = await environmentId(c, i.projectId, i.env);
   const r = await c.query<{
-    active_keys: number; key_last_used_at: Date | null; first_test: Date | null; first_event: Date | null; last_event: Date | null;
+    active_keys: number; key_last_used_at: Date | null; ping_seen_at: Date | null; first_test: Date | null; first_event: Date | null; last_event: Date | null;
     instances: number; sdk_last: Date | null; sdk_version: string | null; sdk_runtime: string | null;
   }>(
     `SELECT
        (SELECT count(*)::int FROM api_keys WHERE environment_id = $1 AND revoked_at IS NULL) AS active_keys,
        (SELECT max(last_used_at) FROM api_keys WHERE environment_id = $1 AND revoked_at IS NULL) AS key_last_used_at,
+       (SELECT last_ping_at FROM env_pings WHERE environment_id = $1) AS ping_seen_at,
        (SELECT min(first_received_at) FROM deliveries WHERE environment_id = $1 AND synthetic) AS first_test,
        (SELECT min(first_received_at) FROM deliveries WHERE environment_id = $1 AND NOT synthetic) AS first_event,
        (SELECT max(first_received_at) FROM deliveries WHERE environment_id = $1 AND NOT synthetic) AS last_event,
@@ -448,7 +457,7 @@ export async function getSetupStatus(tx: UserTx, i: { projectId: string; env: En
   const row = r.rows[0];
   if (!row) throw new Error('setup query returned no row');
   return {
-    activeKeys: row.active_keys, keyLastUsedAt: row.key_last_used_at, firstTestEventAt: row.first_test, firstEventAt: row.first_event, lastEventAt: row.last_event,
+    activeKeys: row.active_keys, keyLastUsedAt: row.key_last_used_at, pingSeenAt: row.ping_seen_at, firstTestEventAt: row.first_test, firstEventAt: row.first_event, lastEventAt: row.last_event,
     sdk: { instances: row.instances, lastReportAt: row.sdk_last, version: row.sdk_version, runtime: row.sdk_runtime },
   };
 }

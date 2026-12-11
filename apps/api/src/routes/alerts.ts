@@ -7,7 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authOf } from '../auth/plugin';
 import { projectOf } from '../authz';
-import { decodeCursor, pageOf, pageQuery } from '../page';
+import { decodeCursor, pageOf, pageQuery, parseListQuery, windowOf } from '../page';
 import { RateLimiter } from '../rate-limit';
 
 // Dashboard side of alerts (JWT + project ownership via the choke point). Bodies are .strict(): project/owner/status
@@ -44,8 +44,8 @@ export function alertRoutes(scope: FastifyInstance, deps: { config: Config; pool
   };
 
   scope.get('/v1/projects/:projectId/alert-recipients', { config: { authz: 'dashboard:project' } }, async (req) => {
-    const items = await withUserTx(pool, authOf(req).userId, (tx) => listRecipients(tx, projectOf(req).id));
-    return { items };
+    const window = windowOf(parseListQuery(req.query));
+    return pageOf(await withUserTx(pool, authOf(req).userId, (tx) => listRecipients(tx, projectOf(req).id, window)), (r) => r);
   });
 
   scope.post('/v1/projects/:projectId/alert-recipients', { config: { authz: 'dashboard:project' } }, async (req, reply) => {

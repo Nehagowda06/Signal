@@ -1,8 +1,9 @@
 import { WORKFLOWS } from '@signal/shared';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
+import { listQuery } from '../src/page';
 import { createKeyBody, createProjectBody, updateProjectBody } from '../src/routes/projects';
-import { body, envKind, inEnv, inProject, json, noContent, resourceErrors, session, sessionErrors, time, uuid } from './common';
+import { body, envKind, inEnv, inProject, json, noContent, pageSchema, resourceErrors, session, sessionErrors, time, uuid } from './common';
 
 const projectSchema = z.strictObject({
   id: uuid, name: z.string(), workflow: z.enum(WORKFLOWS), createdAt: time,
@@ -16,8 +17,8 @@ const createdKeySchema = z.strictObject({ ...keyFields, environment: envKind, se
 export const projectPaths: ZodOpenApiPathsObject = {
   '/v1/projects': {
     get: {
-      operationId: 'listProjects', security: session,
-      responses: { '200': json(z.strictObject({ items: z.array(projectSchema) }), 'Own projects, newest first'), ...sessionErrors() },
+      operationId: 'listProjects', security: session, requestParams: { query: listQuery },
+      responses: { '200': json(pageSchema(projectSchema), 'Own projects, newest first'), ...sessionErrors(400) },
     },
     post: {
       operationId: 'createProject', security: session, requestBody: body(createProjectBody),
@@ -35,8 +36,8 @@ export const projectPaths: ZodOpenApiPathsObject = {
   },
   '/v1/projects/{projectId}/environments/{env}/keys': {
     get: {
-      operationId: 'listApiKeys', security: session, requestParams: { path: inEnv },
-      responses: { '200': json(z.strictObject({ items: z.array(keySchema) }), 'Keys of one environment'), ...resourceErrors() },
+      operationId: 'listApiKeys', security: session, requestParams: { path: inEnv, query: listQuery },
+      responses: { '200': json(pageSchema(keySchema), 'Keys of one environment, newest first'), ...resourceErrors(400) },
     },
     post: {
       operationId: 'createApiKey', security: session, requestParams: { path: inEnv }, requestBody: body(createKeyBody),

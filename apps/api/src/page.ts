@@ -40,6 +40,21 @@ export const pageQuery = {
 /** 'true'|'false' only (a typo is a 400, never a silently ignored filter). */
 export const boolQuery = z.enum(['true', 'false']).transform((v) => v === 'true');
 
+/** Keyset window from a validated list query. */
+export const windowOf = (q: { limit: number; cursor?: string | undefined }): { after: PageCursor | undefined; limit: number } => ({
+  after: q.cursor === undefined ? undefined : decodeCursor(q.cursor),
+  limit: q.limit,
+});
+
+/** Query of a list with no filters. `.strict()`: an unknown parameter is a 400. */
+export const listQuery = z.object({ ...pageQuery }).strict();
+
+export function parseListQuery(input: unknown): z.infer<typeof listQuery> {
+  const r = listQuery.safeParse(input);
+  if (!r.success) throw new PermanentError('invalid_request');
+  return r.data;
+}
+
 export const pageOf = <T, V>(p: { items: T[]; next: PageCursor | null }, view: (t: T) => V): { items: V[]; nextCursor: string | null } => ({
   items: p.items.map(view),
   nextCursor: p.next === null ? null : encodeCursor(p.next),

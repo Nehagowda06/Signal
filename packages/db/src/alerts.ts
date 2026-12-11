@@ -3,7 +3,7 @@ import {
   type UndeliveredReason,
 } from '@signal/shared';
 import type { PoolClient } from 'pg';
-import { page, stamp, type PageCursor, type Paged } from './dashboard';
+import { page, stamp, type PageCursor, type PageWindow, type Paged } from './dashboard';
 import { appendAudit } from './users';
 import { clientOf, withGlobalTx, type GlobalTx, type RecipientTx, type UserTx } from './tx';
 import type { Pool } from './pool';
@@ -35,9 +35,18 @@ const DAY_MS = 86_400_000;
 const lockKey = (projectId: string): string => `recipients:${projectId}`;
 
 /** Caller passed assertProjectAccess for projectId. Bounded by the per-project recipient cap. */
-export async function listRecipients(tx: UserTx, projectId: string): Promise<RecipientRecord[]> {
-  const r = await clientOf(tx).query<RecipientRow>(`SELECT ${COLS} FROM alert_recipients WHERE project_id = $1 ORDER BY created_at, id LIMIT 100`, [projectId]);
-  return r.rows.map(toRecord);
+export function listRecipients(tx: UserTx, projectId: string): Promise<RecipientRecord[]>;
+export function listRecipients(tx: UserTx, projectId: string, window: PageWindow): Promise<Paged<RecipientRecord>>;
+export async function listRecipients(tx: UserTx, projectId: string, window?: PageWindow): Promise<RecipientRecord[] | Paged<RecipientRecord>> {
+  const w = window ?? { limit: 100 };
+  const r = await clientOf(tx).query<RecipientRow & { cur_at: string; cur_id: string }>(
+    `SELECT ${COLS}, ${stamp('created_at')} AS cur_at, id::text AS cur_id FROM alert_recipients
+     WHERE project_id = $1 AND ($2::timestamptz IS NULL OR (created_at, id) > ($2::timestamptz, $3::uuid))
+     ORDER BY created_at, id LIMIT $4`,
+    [projectId, w.after?.at ?? null, w.after?.id ?? null, w.limit + 1],
+  );
+  const paged = page(r.rows, w.limit, toRecord);
+  return window === undefined ? paged.items : paged;
 }
 
 /** `alert` job: planner turns it into the verification mail. dedupe: one pending per recipient (nonce read at plan time). */

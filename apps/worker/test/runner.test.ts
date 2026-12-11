@@ -174,6 +174,7 @@ describe('runner', () => {
     let aborted = false;
     const r = mk(queue, async (_job, c) => {
       await env.db.admin.query("UPDATE jobs SET leased_until = now() - interval '1 minute' WHERE id = $1", [id]);
+      if (c.signal.aborted) { aborted = true; return; } // heartbeat may abort before we subscribe: no event then
       await new Promise<void>((res) => { c.signal.addEventListener('abort', () => { aborted = true; res(); }); });
     }, { leaseMs: 90 });
     await r.tick();

@@ -1,0 +1,14 @@
+# Local project for the Signal examples. Not linked to any hosted Supabase project.
+project_id = "signal-example"
+
+# Webhooks carry no Supabase token: JWT verification must be off, or the gateway answers 401 and the handler never runs.
+[functions.proof-npm]
+verify_jwt = false
+
+[functions.proof-file]
+verify_jwt = false
+
+# Local only: by default the CLI ends the instance after each response, so background sends (`EdgeRuntime.waitUntil`,
+# which the SDK uses) never finish.
+[edge_runtime]
+policy = "per_worker"

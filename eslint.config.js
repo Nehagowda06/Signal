@@ -15,7 +15,8 @@ const EGRESS_MODULES = [
 ];
 
 export default defineConfig(
-  { ignores: ['src/lib/api-types.d.ts', 'public/**', '**/dist/**', '**/node_modules/**', '**/coverage/**', 'vite.config.js'] },
+  { ignores: ['src/lib/api-types.d.ts', 'public/**', '**/dist/**', '**/node_modules/**', '**/coverage/**', 'vite.config.js',
+    'examples/**'] }, // examples are Deno code: type-checked by `deno check` in apps/api/test/edge-example.test.ts
   js.configs.recommended,
   {
     files: ['src/**/*.{js,jsx}', 'web-test/**/*.{js,jsx}'],
@@ -83,6 +84,11 @@ export default defineConfig(
     // Real-binary smoke test runs a local fake email provider over HTTP.
     files: ['apps/worker/test/main.smoke.test.ts', 'apps/worker/test/monitor-main.smoke.test.ts', 'apps/worker/test/fake-smtp.ts'],
     rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    // Edge example proofs: read DENO_BIN / SUPABASE_BIN, run a stand-in npm registry, call functions they started (local only).
+    files: ['apps/api/test/edge-example.test.ts', 'apps/api/test/edge-runtime.smoke.test.ts', 'apps/api/test/edge-helpers.ts'],
+    rules: { 'no-restricted-imports': 'off', 'no-restricted-globals': 'off', 'no-restricted-syntax': 'off' },
   },
   {
     // P1 exit demo: local fake servers, and fetch only to the API it started itself on 127.0.0.1.

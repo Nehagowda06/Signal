@@ -48,6 +48,20 @@ jobs:
         run: pnpm smoke:ssrf
       - name: exit demo (API + worker + monitor + SDK)
         run: pnpm demo
+  # P2.1: the example Edge Functions under Deno, both import paths, against the real ingest API.
+  # The real Supabase Edge runtime is a local smoke (`pnpm smoke:edge`), not run here.
+  edge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: npm i --prefix /tmp/denobin deno@2.9.9 --no-audit --no-fund
+      - run: pnpm test:edge
+        env:
+          DENO_BIN: /tmp/denobin/node_modules/.bin/deno
   gitleaks:
     runs-on: ubuntu-latest
     steps:

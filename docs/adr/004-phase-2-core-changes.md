@@ -8,4 +8,5 @@ Phase 02 doc: "Core change needed → STOP". All expand-only (nothing dropped or
 | `monitors.kind` column (`http` default, `endpoint_probe`) | P2.6 | same safeFetch path, different classification |
 | optional event fields `provider_created_at`, `api_version` | P2.2 | allowlisted; never used for ordering (I13) |
 | `object_id` limit 64 → 100 (user OK 2026-12-11) | P2.2 | Checkout Session ids reach 66 chars; input checks only, no migration |
+| P2.4 details (user OK 2026-12-12) | P2.4 | rules switch on automatically (worker adds an `auto` row when a starter step name is first seen) or by user; five starter step names; API first, UI section next; `expected_step_rules` per environment, worker_core may SELECT + INSERT only; docs/expected-steps.md |
 Unchanged: auth, tenant model, safeFetch. DB result codes (P2.3) fit the existing step `code` field: no schema change.

@@ -5,6 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
+    "demo": "pnpm --filter @signal/worker demo",
+    "smoke:tenant": "pnpm --filter @signal/db exec vitest run tenancy && pnpm --filter @signal/api exec vitest run projects dashboard",
+    "smoke:ingest": "pnpm --filter @signal/db exec vitest run ingest -t concurrency",
+    "smoke:ssrf": "pnpm --filter @signal/shared exec vitest run net && pnpm --filter @signal/worker exec vitest run safe-fetch",
     "build": "pnpm --filter @signal-sdk/monitor build && vite build",
     "preview": "vite preview",
     "lint": "eslint .",

@@ -6,6 +6,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "demo": "vitest run exit-demo --silent=false",
     "dev": "tsx watch src/main.ts",
     "dev:monitor": "tsx watch src/monitor-main.ts",
     "jobs": "tsx src/bin/jobs.ts"

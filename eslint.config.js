@@ -85,6 +85,11 @@ export default defineConfig(
     rules: { 'no-restricted-imports': 'off' },
   },
   {
+    // P1 exit demo: local fake servers, and fetch only to the API it started itself on 127.0.0.1.
+    files: ['apps/worker/test/exit-demo.test.ts'],
+    rules: { 'no-restricted-imports': 'off', 'no-restricted-globals': 'off' },
+  },
+  {
     // SDK is customer-side code: it MAY call fetch (that is its job) and tests may use Node.
     files: ['packages/sdk/**/*.ts'],
     rules: { 'no-restricted-imports': 'off', 'no-restricted-globals': 'off', 'no-restricted-syntax': 'off' },

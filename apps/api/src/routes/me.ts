@@ -1,4 +1,4 @@
-import { listOwnAudit, withUserTx, type Pool } from '@signal/db';
+import { deleteAccount, listOwnAudit, withUserTx, type Pool } from '@signal/db';
 import { PermanentError } from '@signal/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -21,6 +21,12 @@ export function meRoutes(scope: FastifyInstance, deps: { pool: Pool }): void {
   scope.get('/v1/me', { config: { authz: 'dashboard' } }, (req) => {
     const a = authOf(req);
     return { id: a.userId, email: a.email };
+  });
+
+  // Delete own account: access ends at once; data purge and removal of the sign-in record follow in the worker.
+  scope.delete('/v1/me', { config: { authz: 'dashboard' } }, async (req, reply) => {
+    await withUserTx(deps.pool, authOf(req).userId, (tx) => deleteAccount(tx, req.id));
+    return reply.status(202).send({ status: 'scheduled' });
   });
 
   // Own audit read: actions by the caller only. Newest first.

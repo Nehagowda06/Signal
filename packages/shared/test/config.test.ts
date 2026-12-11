@@ -126,10 +126,12 @@ describe('alert config (P1.6)', () => {
   it('worker: production requires mail settings + https + TLS; bad from-address refused', () => {
     expect(() => parseWorkerConfig({ ...w, APP_ENV: 'production' })).toThrow(/SMTP_PASS/);
     expect(() => parseWorkerConfig({ ...w, ...smtp, APP_ENV: 'production' })).toThrow(/PUBLIC_API_URL/); // http not allowed
-    expect(parseWorkerConfig({ ...w, ...smtp, ...prod, APP_ENV: 'production' }).mail).not.toBeNull();
+    const admin = { SUPABASE_URL: 'https://abc.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'x'.repeat(40) }; // account deletion (P1.10)
+    expect(() => parseWorkerConfig({ ...w, ...smtp, ...prod, APP_ENV: 'production' })).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
+    expect(parseWorkerConfig({ ...w, ...smtp, ...prod, ...admin, APP_ENV: 'production' }).mail).not.toBeNull();
     expect(() => parseWorkerConfig({ ...w, ...smtp, ...prod, APP_ENV: 'production', SMTP_TLS: 'none' })).toThrow(/SMTP_TLS/);
     expect(parseWorkerConfig({ ...w, ...smtp, SMTP_TLS: 'none' }).mail?.provider).toMatchObject({ tls: 'none' }); // test servers
-    expect(parseWorkerConfig({ ...w, ...smtp, ...prod, APP_ENV: 'production', SMTP_PORT: '465', SMTP_TLS: 'implicit' }).mail?.provider).toMatchObject({ tls: 'implicit', port: 465 });
+    expect(parseWorkerConfig({ ...w, ...smtp, ...prod, ...admin, APP_ENV: 'production', SMTP_PORT: '465', SMTP_TLS: 'implicit' }).mail?.provider).toMatchObject({ tls: 'implicit', port: 465 });
     expect(() => parseWorkerConfig({ ...w, ...smtp, EMAIL_FROM: 'a@b.co\r\nBcc: x@y.zz' })).toThrow(/EMAIL_FROM/);
     expect(() => parseWorkerConfig({ ...w, ...smtp, ALERT_TOKEN_SECRET: 'short' })).toThrow(/ALERT_TOKEN_SECRET/);
     expect(() => parseWorkerConfig({ ...w, ...resend, APP_ENV: 'production' })).toThrow(/PUBLIC_API_URL/);

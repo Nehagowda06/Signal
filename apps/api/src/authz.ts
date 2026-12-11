@@ -11,8 +11,9 @@ import { authOf } from './auth/plugin';
  *   dashboard         Supabase JWT (authn); no resource id
  *   ingest            API key (Bearer sig_…) on the ingest scope; never a JWT, never dashboard data
  *   dashboard:project JWT + :projectId ownership via assertProjectAccess (hook attached HERE, not per handler)
+ *   internal          operator bearer token (METRICS_TOKEN); counts only, no tenant data
  */
-export type Authz = 'public' | 'ingest' | 'dashboard' | 'dashboard:project';
+export type Authz = 'public' | 'ingest' | 'dashboard' | 'dashboard:project' | 'internal';
 
 declare module 'fastify' {
   interface FastifyContextConfig {

@@ -10,7 +10,13 @@ const auditSchema = z.strictObject({
 }).meta({ id: 'AuditEntry', description: 'One action by the caller. Strings are untrusted: render as text.' });
 
 export const mePaths: ZodOpenApiPathsObject = {
-  '/v1/me': { get: { operationId: 'getMe', security: session, responses: { '200': json(meSchema, 'Verified caller'), ...sessionErrors() } } },
+  '/v1/me': {
+    get: { operationId: 'getMe', security: session, responses: { '200': json(meSchema, 'Verified caller'), ...sessionErrors() } },
+    delete: {
+      operationId: 'deleteMe', security: session,
+      responses: { '202': json(z.strictObject({ status: z.literal('scheduled') }), 'Access ended; data removal follows'), ...sessionErrors() },
+    },
+  },
   '/v1/me/audit-log': {
     get: {
       operationId: 'listMyAuditLog', security: session, requestParams: { query: auditQuery },

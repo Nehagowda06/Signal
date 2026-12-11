@@ -69,7 +69,8 @@ export default defineConfig(
   },
   {
     // Email provider client: URL comes from OUR config (RESEND_API_URL), never from a customer (see file header).
-    files: ['apps/worker/src/alerts/resend.ts', 'apps/worker/test/resend.test.ts'],
+    // Auth-provider admin client: same rule (URL from OUR config).
+    files: ['apps/worker/src/alerts/resend.ts', 'apps/worker/test/resend.test.ts', 'apps/worker/src/account/auth-admin.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },
   {

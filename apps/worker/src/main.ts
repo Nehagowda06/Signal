@@ -2,7 +2,9 @@ import { hostname } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { assertSafeDb, createPool } from '@signal/db';
 import { createLogger, systemClock } from '@signal/shared';
+import { createAuthAdmin } from './account/auth-admin';
 import { loadWorkerConfig } from './config';
+import { beatCore, every, runMaintenance } from './maintenance';
 import { CircuitBreaker } from './alerts/breaker';
 import { mailHandler } from './alerts/send';
 import { createEmailSender } from './alerts/sender';
@@ -65,6 +67,19 @@ const sweepTimer = setInterval(() => {
     .finally(() => { sweeping = false; });
 }, config.sweepIntervalMs);
 
+if (!config.authAdmin) logger.warn('account deletion: sign-in records are kept until SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set');
+const authAdmin = config.authAdmin ? createAuthAdmin(config.authAdmin) : null;
+const stopMaintenance = every(
+  config.maintenance.intervalMs,
+  () => runMaintenance({ pool, clock: systemClock, logger, settings: config.maintenance, authAdmin }),
+  (err) => { logger.error({ err }, 'maintenance failed'); },
+);
+const stopHeartbeat = every(
+  config.heartbeatIntervalMs,
+  () => beatCore(pool, { queues: Object.keys(queues), now: systemClock.now() }),
+  (err) => { logger.error({ err }, 'heartbeat failed'); },
+);
+
 runner.start();
 logger.info('worker started');
 
@@ -74,6 +89,8 @@ function shutdown(signal: string): void {
   stopping = true;
   logger.info({ signal }, 'shutting down');
   clearInterval(sweepTimer);
+  stopMaintenance();
+  stopHeartbeat();
   const force = setTimeout(() => {
     logger.error('shutdown timeout, forcing exit');
     process.exit(1);

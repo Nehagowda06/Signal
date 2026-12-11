@@ -2,6 +2,7 @@
 /** @param {(method: string, path: string, options?: { query?: object, body?: object }) => Promise<any>} request */
 export const createApi = (request) => ({
   getMe: () => request('GET', '/v1/me'),
+  deleteMe: () => request('DELETE', '/v1/me'),
   listMyAuditLog: ({ query } = {}) => request('GET', '/v1/me/audit-log', { query }),
   listProjects: ({ query } = {}) => request('GET', '/v1/projects', { query }),
   createProject: ({ body }) => request('POST', '/v1/projects', { body }),

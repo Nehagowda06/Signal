@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { checkReady, type Pool } from '@signal/db';
+import { checkReady, readHeartbeats, type Pool } from '@signal/db';
 import { AppError, PermanentError, TransientError, systemClock, type Clock, type Config, type Logger } from '@signal/shared';
 import fastify, { type FastifyRequest } from 'fastify';
 import { addDashboardAuth } from './auth/plugin';
@@ -11,6 +11,8 @@ import { alertRoutes } from './routes/alerts';
 import { dashboardRoutes } from './routes/dashboard';
 import { monitorRoutes } from './routes/monitors';
 import { ingestRoutes } from './routes/ingest';
+import { internalRoutes } from './routes/internal';
+import { createIngestMetrics } from './metrics';
 import { meRoutes } from './routes/me';
 import { projectRoutes } from './routes/projects';
 
@@ -90,21 +92,36 @@ export function buildApp(deps: AppDeps): App {
   // Liveness: process only.
   app.get('/healthz', { config: { authz: 'public' } }, () => ({ status: 'ok' }));
 
-  // Readiness: DB reachable + migrations at head.
+  // Readiness: DB reachable + migrations at head + the core worker not far behind on due jobs.
   app.get('/readyz', { config: { authz: 'public' } }, async (req) => {
     const r = await checkReady(pool);
     if (!r.ok) {
       req.log.warn({ reason: r.reason, err: r.error }, 'not ready');
       throw new TransientError('not_ready');
     }
+    const core = (await readHeartbeats(pool)).find((h) => h.kind === 'core');
+    const oldest = typeof core?.stats.oldestDueAt === 'string' ? Date.parse(core.stats.oldestDueAt) : null;
+    if (oldest !== null && clock.now().getTime() - oldest > config.readyMaxJobLagMs) {
+      req.log.warn({ reason: 'jobs_lagging' }, 'not ready');
+      throw new TransientError('not_ready');
+    }
     return { status: 'ready' };
   });
 
+  const metrics = createIngestMetrics();
   // Ingest scope (API-key auth, own limits). Separate scope: a session never works here, a key never works below.
   app.register((scope, _opts, done) => {
-    ingestRoutes(scope, { config, pool, clock });
+    ingestRoutes(scope, { config, pool, clock, metrics });
     done();
   });
+
+  const { metricsToken } = config;
+  if (metricsToken !== null) {
+    app.register((scope, _opts, done) => {
+      internalRoutes(scope, { config, pool, clock, metrics, token: metricsToken });
+      done();
+    });
+  }
 
   // Public token links (verify / mute) and OUR inbound email-provider webhook. Own scopes: no dashboard auth,
   // own parsers + per-IP limits. Every route still declares authz 'public' explicitly.

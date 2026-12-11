@@ -1,12 +1,14 @@
 import { applyBatch, authenticateApiKey, recordPing, recordQuotaHit, withIngestTx, type KeyIdentity, type Pool } from '@signal/db';
-import { PermanentError, TransientError, countStripped, ingestEnvelope, ingestRecord, type Clock, type Config, type IngestRecord } from '@signal/shared';
+import { AppError, PermanentError, TransientError, countStripped, ingestEnvelope, ingestRecord, type Clock, type Config, type IngestRecord } from '@signal/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { IngestMetrics } from '../metrics';
 import { RateLimiter } from '../rate-limit';
 
 export interface IngestDeps {
   config: Config;
   pool: Pool;
   clock: Clock;
+  metrics: IngestMetrics;
 }
 
 const MAX_AUTH_HEADER = 512; // keys are ~55 chars; anything longer is not ours
@@ -30,10 +32,16 @@ type RecordResult = { index: number; status: 'accepted' } | { index: number; sta
  * Order: IP limit → load shed → authenticate → key limit. Hot path after that: validate → write → enqueue → 202 (I7).
  */
 export function ingestRoutes(scope: FastifyInstance, deps: IngestDeps): void {
-  const { config, pool, clock } = deps;
+  const { config, pool, clock, metrics } = deps;
   const minute = 60_000;
   const byIp = new RateLimiter(config.rateLimitIngestIpPerMinute, minute, config.rateLimitMaxKeys, clock);
   const byKey = new RateLimiter(config.rateLimitIngestKeyPerMinute, minute, config.rateLimitMaxKeys, clock);
+
+  // Rejections by stable code (parser errors have no code of ours → invalid_request).
+  scope.addHook('onError', (_req, _reply, error, done) => {
+    metrics.rejected(error instanceof AppError ? error.code : 'invalid_request');
+    done();
+  });
 
   scope.addHook('onRequest', async (req) => {
     const ip = byIp.hit(req.ip);
@@ -84,6 +92,7 @@ export function ingestRoutes(scope: FastifyInstance, deps: IngestDeps): void {
     const rejected = results.length - valid.length;
     if (valid.length === 0) {
       // Whole request unusable: 422 + per-index reasons. Counted so it is visible, not silent.
+      metrics.rejected('invalid_record', rejected);
       return reply.status(422).send({ error: { code: 'invalid_records', message: 'No valid records', request_id: req.id }, results });
     }
 
@@ -111,6 +120,8 @@ export function ingestRoutes(scope: FastifyInstance, deps: IngestDeps): void {
       if (err instanceof TransientError) throw new TransientError(err.code, { cause: err, retryAfterSeconds: config.ingestRetryAfterSeconds });
       throw err;
     }
+    metrics.accepted(valid.length);
+    metrics.rejected('invalid_record', rejected);
     return reply.status(202).send({ accepted: valid.length, rejected, results });
   });
 }

@@ -188,6 +188,7 @@ describe('responses match the documented schemas', () => {
     await hit('delete', `${recipients}/{recipientId}`, 204, as({ params: byRecipient }));
     await hit('delete', '/v1/projects/{projectId}/environments/{env}/keys/{keyId}', 204, as({ params: { ...inEnv, keyId: key.id as string } }));
     await hit('delete', '/v1/projects/{projectId}', 204, as({ params: inProject }));
+    await hit('delete', '/v1/me', 202, as({}));
 
     const all = Object.entries(documented).flatMap(([path, ops]) => Object.keys(ops).map((m) => `${m} ${path}`));
     expect([...succeeded].sort()).toEqual(all.sort());

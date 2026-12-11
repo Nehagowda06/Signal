@@ -376,7 +376,7 @@ describe('inbound email webhook (bounce / complaint)', () => {
     const good = mail();
     const raw = body('email.bounced', [good, 'a@b.co\r\nBcc: x@y.zz', 'not-an-address'], 'Permanent');
     expect((await post(app, raw, signed(raw))).statusCode).toBe(200);
-    expect((await q<{ email: string }>('SELECT email FROM email_suppressions WHERE email = $1 OR email LIKE $2', [good, '%bcc%'])).map((x) => x.email)).toEqual([good]);
+    expect((await q<{ email: string }>('SELECT email FROM email_suppressions WHERE email = $1 OR email ~ $2 OR email = $3 OR email LIKE $4', [good, '[\\r\\n]', 'not-an-address', '%@y.zz'])).map((x) => x.email)).toEqual([good]);
   });
 
   it('logs never contain tokens or secrets from these flows', () => {

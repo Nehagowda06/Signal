@@ -82,13 +82,17 @@ async function tx_query(tx: UserTx, sql: string): Promise<number> {
 }
 
 describe('audit_log is append-only', () => {
-  it('api: insert as self only; no select/update/delete; owner blocked by trigger', async () => {
+  it('api: insert as self only; reads own rows only; no update/delete; owner blocked by trigger', async () => {
     const api = db.poolAs('api');
     const [a, b] = [randomUUID(), randomUUID()];
     await ensureUser(api, { userId: a, email: null });
     await expect(withUserTx(api, a, (tx) => tx_query(tx, `INSERT INTO audit_log (actor_user_id, action) VALUES ('${b}', 'user.first_seen')`))).rejects.toMatchObject({ code: '42501' });
     await expect(withUserTx(api, a, (tx) => appendAudit(tx, { action: 'user.first_seen' }))).resolves.toBeUndefined();
-    await expect(api.query('SELECT * FROM audit_log')).rejects.toMatchObject({ code: '42501' });
+    // SELECT is granted for own audit read (migration audit_read): without a user ctx RLS yields nothing.
+    expect((await api.query('SELECT * FROM audit_log')).rows).toEqual([]);
+    await ensureUser(api, { userId: b, email: null }); // someone else's row exists
+    const seen = await withUserTx(api, a, async (tx) => (await clientOf(tx).query<{ actor_user_id: string }>('SELECT DISTINCT actor_user_id FROM audit_log')).rows);
+    expect(seen).toEqual([{ actor_user_id: a }]); // RLS alone (no WHERE) never shows another user's rows
     await expect(api.query('UPDATE audit_log SET action = $1', ['x.y'])).rejects.toMatchObject({ code: '42501' });
     await expect(api.query('DELETE FROM audit_log')).rejects.toMatchObject({ code: '42501' });
     // superuser too (trigger)

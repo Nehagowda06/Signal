@@ -3,7 +3,9 @@
 Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-11. User merges; nothing deployed.
 
 ## Done
-- **P1.9b API_CONTRACT reconcile (branch `p1/api-contract`, not merged):** API_CONTRACT.md now maps each frontend call to the real route (source of truth: docs/openapi.json). Wiring blockers found: no Bearer token (auth adapter = stub), paths lack `/v1`, no CORS, error shape differs, integrations page shows a nonexistent endpoint. Backend gaps: project rename, audit read.
+- **P1.9b own audit read (branch `p1/project-rename`, not merged):** `GET /v1/me/audit-log` (keyset). Migration `1765360900000_audit_read.sql`: `SELECT` grant to `api` + policy actor = caller + index; log stays append-only. **Not applied to Supabase** (API `/readyz` fails there until it is). Down migration checked once by hand.
+- **P1.9b project rename (branch `p1/project-rename`, not merged):** `PATCH /v1/projects/:projectId` `{ name }`, audited (`project.update`, no name stored). No migration (grant existed), no new dep.
+- **P1.9b API_CONTRACT reconcile (merged, PR #3 of the new repo):** API_CONTRACT.md now maps each frontend call to the real route (source of truth: docs/openapi.json). Wiring blockers found: no Bearer token (auth adapter = stub), paths lack `/v1`, no CORS, error shape differs, integrations page shows a nonexistent endpoint. Backend gaps then: project rename (see above), audit read.
 - **P1.9b monitor run-now (merged, PR #2 of the new repo):** `POST /v1/projects/:projectId/monitors/:monitorId/run` → 202. Only makes the monitor due; the monitor process fetches. Refused: disabled (400), last result younger than `MONITOR_MIN_INTERVAL_S` (429 + Retry-After), per-user monitor rate limit (429). Already due / in flight → no-op. No migration, no new dep.
 - **P1.9b OpenAPI contract (merged, PR #1 of the new repo):** OpenAPI 3.1 from zod for every route except `/healthz` + `/readyz`. `pnpm openapi` writes docs/openapi.json + src/lib/api-types.d.ts. Tests fail when: committed files drift, a registered route is undocumented (or reverse), a real response stops matching its schema. Dev deps zod-openapi 6.0.3, openapi-typescript 7.13.0 (peer wants TS 5, repo on TS 6: output compiles). Not yet then: run-now (see above), audit read (migration), API_CONTRACT reconcile, frontend wiring.
 - **Test + CI fixes (same branch):** (1) intermittent API failures = test harness opened a new pg pool per `poolAs` call → Postgres `too many clients`; now one pool per role (peak connections 64–95 → 18–25). (2) Windows: SDK build script + runtime test path, worker smoke tests spawn node directly (on Windows SIGTERM exit-0 not assertable). (3) Gitleaks: credential-shaped test literals now joined at runtime. History still holds the old literals (commit 45bba9a): a re-scan of that commit still fails.
@@ -19,13 +21,13 @@ Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-11. User mer
 - #1 P1/foundations · #2 react-router-dom 7.18.7 (audit) · #3 commit-trailer rule · #4 P1/sdk · #5 P1.5 jobs/detectors/incidents · #6 P1.6 alerts · #7 Gmail SMTP provider · #8 P1.7 monitor + safeFetch · #9 RLS policies for global tables (migration 9) · #10 P1.8 fix guidance.
 - Commit rules: NO `Co-Authored-By`, `Claude-Session` or any AI attribution trailer; no Claude as author/committer/reference in commits or PR text. Git identity = repo owner. Enforced by `.githooks/commit-msg` (`git config core.hooksPath .githooks`) + CI `commit-trailers`. No force-push without explicit user GO.
 
-## Tests (last full run, Windows 11 + Testcontainers, branch `p1/monitor-run-now`)
-- 1100 pass, 5 skipped: shared 424, sdk 68 (+4 runtime-matrix skipped: Node20/24/Deno/Bun not installed), db 168, api 194 (+1 opt-in live skipped), worker 246 (with `--maxWorkers=2`). Lint + typecheck clean. Migration 8 zero→head, populated→head, down verified by the db migration tests.
+## Tests (last full run, Windows 11 + Testcontainers, branch `p1/project-rename`)
+- 1116 pass, 5 skipped: shared 424, sdk 68 (+4 runtime-matrix skipped: Node20/24/Deno/Bun not installed), db 168, api 210 (+1 opt-in live skipped), worker 246 (default parallelism). Lint + typecheck clean. Migration 8 zero→head, populated→head, down verified by the db migration tests.
 - Gitleaks not run locally (not installed); CI green on `main` after PR #1.
 - Worker timing flakes on a memory-starved Windows machine at default parallelism (fixed-deadline waits expire). `runner.test.ts` "lease lost" also had a race in the test itself (subscribed to `abort` without checking `signal.aborted`); fixed.
 - P1.7 adds 429 tests vs the P1.6 run (shared +250, db +22, api +62, worker +95): SSRF corpus + assertion table + state machine + config; safeFetch vs local servers (rebinding flip, slow-drip, huge body, redirect-to-private, identity encoding); monitor repos, fencing, least-privilege; runner/scheduler double-run, kill mid-check, caps; API authz/tenant/mass-assignment/SSRF/quota/rate; real-binary monitor process.
 - Known flaky (pre-existing, not P1.7): `apps/api/test/app.test.ts` "request id … replaces malformed" fails ~1 run in 100 when the random UUID contains the letters `bad`. Not touched (out of scope).
-- Not exercised here: CI workflow remotely, real DNS/TLS to the internet, egress firewall.
+- Not exercised here: real DNS/TLS to the internet, egress firewall.
 
 ## Pending
 - **P1.7 review points:** (1) `monitor_down` added to the `incidents_kind` + `alert_rules_kind` CHECKs (P1.5/P1.6 tables). (2) `worker_monitor` can read/update monitor rows across projects (claim is global); writes limited by column grants, lease + `config_version` fencing; check/job INSERT need project ctx; no access to incidents, alerts, recipients or other jobs. (3) `blocked_target` and `internal_error` are neutral: never alert, never move streaks. (4) Per-target-host cap is per-process (shared store deferred to deploy). (5) API validates the URL statically; DNS-based blocking happens at run time. (6) No gzip decoding: compressed body + assertions → `bad_json`. (7) SERVFAIL = `dns_fail` (customer); resolver timeout/refused = `dns_unavailable` (ours). (8) Deleting a monitor resolves its incident silently (no recovery mail). (9) Egress firewall, non-root, no cloud role = deploy-phase controls (not provable in this sandbox). (10) Diff >400 LOC (one milestone). (11) `monitor_down` fix text: P1.8 `MON_*` codes.
@@ -41,25 +43,28 @@ Rules: CLAUDE.md. Decisions: docs/adr/001-stack.md. Updated 2026-12-11. User mer
 - None. Sandbox: `service postgresql start`; `export TEST_DATABASE_ADMIN_URL=<local superuser URL>` in every shell (throwaway PG only).
 
 ## Next step
-- User: review `p1/api-contract`. Decisions needed: frontend wiring scope (incl. Supabase browser client = new dep); migration for audit-log read (SELECT grant). Then rest of P1.9, P1.10 retention/purge (incl. `monitor_checks`).
+- User: review `p1/project-rename`; OK to apply migration 10 to Supabase. Decision: frontend wiring scope + `@supabase/supabase-js` (new dep). Then P1.6 delivery-failure visibility, P1.8 codes, P1.10–P1.12, exit demo.
+
+## Phase 1 audit (2026-12-11): NOT complete
+Exit not met. No single scripted demo (signup → project → key → SDK success, failure, duplicate, invalid sig, incomplete → incidents + mail + dashboard data; monitor vs test server): covered only by separate tests. Open work per milestone below. Also smaller: no unmute route; monitor/recipient/key/project lists are quota-bounded, not keyset; setup status has no `ping_seen_at` (uses key last-used); account delete (P1.1).
 
 ## Backend milestones (done | partial | not)
 
 | Milestone | Status |
 |---|---|
-| P1.0 Foundations | done (merged) — CI untested remotely; worker scaffold = apps/worker (P1.5) |
+| P1.0 Foundations | done (merged; CI green on `main`). No separate `migrator` role: whichever role runs migrations |
 | P1.1 Identity | partial — JWT verify (JWKS, iss/aud/exp/scope), users map, audit_log, RLS, rate limit, GET /v1/me done + verified live on Supabase; JWT-on-ingest 401 tested (P1.3); account delete deferred to P1.10 |
-| P1.2 Tenancy + keys | partial — built + tested; awaiting user OK; project purge deferred to P1.10; API paths to reconcile with API_CONTRACT in P1.9 |
-| P1.3 Ingest + model + state | done (merged; migration 5 applied to Supabase) |
+| P1.2 Tenancy + keys | partial — built + tested; awaiting user OK; project purge deferred to P1.10 |
+| P1.3 Ingest + model + state | done (merged; migration 5 applied to Supabase). Test gap: no randomized schema fuzz |
 | P1.4 SDK | done (merged, PR #4) — built + tested (72 SDK tests, runtime matrix Node 20/22/24 + Deno + Bun + edge-like, e2e vs real API+DB); package name provisional |
 | P1.5 Jobs + detectors + incidents | done (merged, PR #5) — migration applied to Supabase |
-| P1.6 Alerts | done (merged, PR #6); email via Gmail SMTP (merged, PR #7); migration applied to Supabase; real send needs Gmail App Password + secrets (see Pending) |
+| P1.6 Alerts | partial — built (PR #6, Gmail SMTP PR #7; migration applied to Supabase). Missing: dashboard cannot show "alert not delivered". Real send needs Gmail App Password + secrets (see Pending) |
 | P1.7 API health monitor + safeFetch | done (merged, PR #8) — migration applied to Supabase; egress firewall = deploy phase |
-| P1.8 Fix guidance | done (merged, PR #10) — docs/fix-guidance.md; no migration, no new dep; dashboard display + copy button = P1.9 |
-| P1.9 Dashboard API + frontend wiring | partial — P1.9a read side + incident actions, OpenAPI/client (merged), monitor run-now (merged), contract reconcile (unmerged) built; frontend wiring, audit read, project rename open |
-| P1.10 Retention + self-health | not |
+| P1.8 Fix guidance | partial — docs/fix-guidance.md. Missing seed codes: SIG_MISSING_HEADER, SIG_MODE_MISMATCH, PROC_STEP_FAILED, CFG_* |
+| P1.9 Dashboard API + frontend wiring | partial — read side, incident actions, OpenAPI types, run-now, contract reconcile (merged), rename + own audit read (unmerged). Open: frontend wiring + setup flow + XSS render test (API_CONTRACT.md) |
+| P1.10 Retention + self-health | not (no retention purge, stale-outbox sweeper, worker heartbeat, job-lag readiness, metrics) |
 | P1.11 Readiness framework | not |
-| P1.12 Early-gate smoke | not |
+| P1.12 Early-gate smoke | not as separate CI jobs (tenant, concurrent-ingest and SSRF tests do run in `pnpm test`) |
 | P2 Workflow A (Supabase) | not |
 | P3 Workflow B (Vercel) | not |
 | P4 Workflow C (custom) | not |

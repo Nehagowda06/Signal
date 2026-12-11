@@ -67,4 +67,27 @@ export async function ensureUser(pool: Pool, input: { userId: string; email: str
   });
 }
 
+export interface AuditEntry {
+  /** bigint as text (keyset position). */
+  id: string;
+  action: string;
+  projectId: string | null;
+  targetId: string | null;
+  requestId: string | null;
+  createdAt: Date;
+}
+
+/** The caller's OWN actions, newest first, keyset by id. Filtered here and by RLS (2nd layer). */
+export async function listOwnAudit(tx: UserTx, i: { before?: string | undefined; limit: number }): Promise<{ items: AuditEntry[]; next: string | null }> {
+  const r = await clientOf(tx).query<{ id: string; action: string; project_id: string | null; target_id: string | null; request_id: string | null; created_at: Date }>(
+    `SELECT id::text AS id, action, project_id, target_id, request_id, created_at FROM audit_log
+     WHERE actor_user_id = $1 AND id < $2::bigint ORDER BY audit_log.id DESC LIMIT $3`,
+    [tx.userId, i.before ?? '9223372036854775807', i.limit + 1],
+  );
+  const items = r.rows.slice(0, i.limit).map((x) => ({
+    id: x.id, action: x.action, projectId: x.project_id, targetId: x.target_id, requestId: x.request_id, createdAt: x.created_at,
+  }));
+  return { items, next: r.rows.length > i.limit ? (items.at(-1)?.id ?? null) : null };
+}
+
 export { withUserTx, type UserTx };

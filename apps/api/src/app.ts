@@ -112,7 +112,7 @@ export function buildApp(deps: AppDeps): App {
   // Dashboard scope (JWT auth). Add all dashboard routes here.
   app.register((scope, _opts, done) => {
     addDashboardAuth(scope, { config, pool, clock, verify: verifyToken });
-    meRoutes(scope);
+    meRoutes(scope, { pool });
     projectRoutes(scope, { config, pool, clock });
     alertRoutes(scope, { config, pool, clock });
     monitorRoutes(scope, { config, pool, clock });

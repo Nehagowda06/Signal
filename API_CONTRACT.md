@@ -19,7 +19,7 @@ Source of truth = [docs/openapi.json](docs/openapi.json) (generated from zod, `p
 | Frontend today | Real | Frontend must change |
 |---|---|---|
 | `GET /project` | `GET P` | project comes from the selected id |
-| `PATCH /project` | none | rename not built; alert email → recipients |
+| `PATCH /project` | `PATCH P` `{ name }` | name only (no `env`); alert email → recipients |
 | `GET /projects` · `GET /projects/:id` | `GET /v1/projects` · `GET P` | `workflow` (not `workflowId`); `environments[] = {id, kind}`; no `health`, `workflowLabel`, counters |
 | `POST /projects` | `POST /v1/projects` | body `{ name, workflow }` |
 | (none) | `DELETE P` | |
@@ -70,4 +70,4 @@ All stored strings (names, URLs, errors, event types) are untrusted: render as t
 
 ## Open backend gaps (P1.9)
 
-Project rename · own audit-log read (needs a migration).
+Alert delivery failures not exposed. (Own audit log: `GET /v1/me/audit-log`, no frontend screen yet.)

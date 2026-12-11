@@ -66,6 +66,14 @@ export async function createProject(tx: UserTx, input: { name: string; workflow:
   return assertProjectAccess(tx, id);
 }
 
+/** Rename only (workflow is fixed at create). Safe for retry: same name → same state. */
+export async function renameProject(tx: UserTx, projectId: string, name: string, requestId?: string): Promise<ProjectRecord> {
+  const r = await clientOf(tx).query('UPDATE projects SET name = $2 WHERE id = $1 AND deleted_at IS NULL', [projectId, name]);
+  if (r.rowCount === 0) throw new PermanentError('not_found');
+  await appendAudit(tx, { action: 'project.update', requestId, projectId, targetId: projectId });
+  return assertProjectAccess(tx, projectId);
+}
+
 /**
  * Soft delete: hidden at once, keys revoked at once (same tx). Physical purge of tenant data runs async in
  * bounded batches (P1.10 — NOT built yet). Safe for retry: already deleted → not_found.

@@ -1,7 +1,7 @@
 import { WORKFLOWS } from '@signal/shared';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
-import { createKeyBody, createProjectBody } from '../src/routes/projects';
+import { createKeyBody, createProjectBody, updateProjectBody } from '../src/routes/projects';
 import { body, envKind, inEnv, inProject, json, noContent, resourceErrors, session, sessionErrors, time, uuid } from './common';
 
 const projectSchema = z.strictObject({
@@ -26,6 +26,11 @@ export const projectPaths: ZodOpenApiPathsObject = {
   },
   '/v1/projects/{projectId}': {
     get: { operationId: 'getProject', security: session, requestParams: { path: inProject }, responses: { '200': json(projectSchema, 'Project'), ...resourceErrors() } },
+    patch: {
+      operationId: 'updateProject', security: session, requestParams: { path: inProject }, requestBody: body(updateProjectBody),
+      description: 'Rename. The workflow is fixed at create.',
+      responses: { '200': json(projectSchema, 'Updated'), ...resourceErrors(400, 413) },
+    },
     delete: { operationId: 'deleteProject', security: session, requestParams: { path: inProject }, responses: { '204': noContent('Deleted'), ...resourceErrors() } },
   },
   '/v1/projects/{projectId}/environments/{env}/keys': {

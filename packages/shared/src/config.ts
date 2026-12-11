@@ -99,6 +99,7 @@ const runtimeSchema = z.object({
   MONITOR_MAX_TIMEOUT_MS: int(100, 30_000, 30_000),
   MONITOR_ALLOWED_PORTS: portList,
   RATE_LIMIT_MONITOR_PER_MINUTE: int(1, 1000, 10),
+  RATE_LIMIT_STEP_RULE_PER_MINUTE: int(1, 1000, 20),
   // Self-health (P1.10). Without METRICS_TOKEN the /internal routes do not exist.
   METRICS_TOKEN: secret,
   READY_MAX_JOB_LAG_MS: int(1000, 86_400_000, 300_000),
@@ -297,6 +298,7 @@ export interface Config {
   monitorMaxTimeoutMs: number;
   monitorAllowedPorts: readonly number[];
   rateLimitMonitorPerMinute: number;
+  rateLimitStepRulePerMinute: number;
   /** Bearer token of the /internal routes; null = routes not registered. */
   metricsToken: string | null;
   readyMaxJobLagMs: number;
@@ -438,7 +440,7 @@ export function parseConfig(env: Env): Config {
     rateLimitRecipientPerMinute: v.RATE_LIMIT_RECIPIENT_PER_MINUTE, rateLimitTestAlertPerMinute: v.RATE_LIMIT_TEST_ALERT_PER_MINUTE,
     rateLimitPublicPerMinute: v.RATE_LIMIT_PUBLIC_PER_MINUTE,
     monitorsPerProject: v.MONITORS_PER_PROJECT, monitorMinIntervalS: v.MONITOR_MIN_INTERVAL_S, monitorDefaultTimeoutMs: v.MONITOR_DEFAULT_TIMEOUT_MS,
-    monitorMaxTimeoutMs: v.MONITOR_MAX_TIMEOUT_MS, monitorAllowedPorts: v.MONITOR_ALLOWED_PORTS, rateLimitMonitorPerMinute: v.RATE_LIMIT_MONITOR_PER_MINUTE,
+    monitorMaxTimeoutMs: v.MONITOR_MAX_TIMEOUT_MS, monitorAllowedPorts: v.MONITOR_ALLOWED_PORTS, rateLimitMonitorPerMinute: v.RATE_LIMIT_MONITOR_PER_MINUTE, rateLimitStepRulePerMinute: v.RATE_LIMIT_STEP_RULE_PER_MINUTE,
     metricsToken: v.METRICS_TOKEN ?? null, readyMaxJobLagMs: v.READY_MAX_JOB_LAG_MS, heartbeatStaleMs: v.HEARTBEAT_STALE_MS,
     readinessWindowMs: v.READINESS_WINDOW_HOURS * 3_600_000,
   };

@@ -1,9 +1,10 @@
 import {
-  autoResolve, enqueueReadiness, loadDeliveryFacts, lockDelivery, lockEvent, peekEventKey, recordFindings, withWorkerTx,
-  type Pool, type RecordResult,
+  autoEnableStepRule, autoResolve, enqueueReadiness, eventSatisfiesRule, loadDeliveryFacts, loadStepRule, lockDelivery, lockEvent, peekEventKey,
+  recordFindings, resolveSatisfiedStepIncidents, withWorkerTx,
+  type AppliedStepRule, type Pool, type RecordResult, type WorkerTx,
 } from '@signal/db';
-import { AUTO_RESOLVE_KINDS } from '@signal/shared';
-import { detectAll, type DetectContext } from './detectors';
+import { AUTO_RESOLVE_KINDS, starterStepsFor, type DeliveryFacts } from '@signal/shared';
+import { detectAll, subjectOf, type DetectContext } from './detectors';
 
 export interface ProcessResult {
   status: 'processed' | 'gone' | 'synthetic';
@@ -11,6 +12,24 @@ export interface ProcessResult {
   /** Auto-resolvable findings not opened because their event had already recovered (no open→instant-recover noise). */
   skippedRecovered?: number;
   resolved: string[];
+}
+
+/**
+ * P2.4: the expected-step rule for a processed delivery of a trusted event. No rule row + a starter step name in the reported
+ * steps → add the enabled `auto` rule (idempotent). A missing or disabled rule = off: an unannotated handler never alarms.
+ */
+async function withStepRule(tx: WorkerTx, environmentId: string, f: DeliveryFacts): Promise<{ facts: DeliveryFacts; rule: AppliedStepRule | null }> {
+  if (f.eventId === null || f.eventType === null || f.outcome !== 'processed') return { facts: f, rule: null };
+  let rule = await loadStepRule(tx, environmentId, f.provider, f.eventType);
+  if (rule === null) {
+    const starter = starterStepsFor(f.provider, f.eventType);
+    if (starter.length > 0 && (f.steps ?? []).some((s) => starter.includes(s.name))) {
+      rule = await autoEnableStepRule(tx, { environmentId, provider: f.provider, eventType: f.eventType, steps: starter });
+    }
+  }
+  if (rule === null || !rule.enabled) return { facts: f, rule: null };
+  const ruleEventSatisfied = await eventSatisfiesRule(tx, { environmentId, provider: f.provider, eventId: f.eventId, rule });
+  return { facts: { ...f, stepRule: { id: rule.id, steps: rule.steps, anyOf: rule.anyOf }, ruleEventSatisfied }, rule };
 }
 
 /**
@@ -26,9 +45,10 @@ export async function processDelivery(
     await lockDelivery(tx, o.environmentId, o.deliveryId);
     const key = await peekEventKey(tx, o.environmentId, o.deliveryId);
     if (key) await lockEvent(tx, o.environmentId, key.provider, key.eventId);
-    const facts = await loadDeliveryFacts(tx, o.environmentId, o.deliveryId);
-    if (!facts) return { status: 'gone', resolved: [] };
-    if (facts.synthetic) return { status: 'synthetic', resolved: [] };
+    const loaded = await loadDeliveryFacts(tx, o.environmentId, o.deliveryId);
+    if (!loaded) return { status: 'gone', resolved: [] };
+    if (loaded.synthetic) return { status: 'synthetic', resolved: [] };
+    const { facts, rule } = await withStepRule(tx, o.environmentId, loaded);
     const all = detectAll(facts, o.ctx);
     // failed/incomplete for an event that ALREADY has a processed valid delivery: recovered before we looked
     // (retry won, or backlog) → not actionable. Kept out so the outcome does not depend on job timing.
@@ -40,6 +60,12 @@ export async function processDelivery(
       { provider: facts.provider, eventId: facts.eventId, deliveryId: facts.deliveryId, extraIncidentIds: record.incidentIds },
       o.ctx.now,
     );
+    // The event now satisfies its rule: recover the payment_not_applied incidents it was linked to (only when ALL their events did).
+    if (rule !== null && facts.ruleEventSatisfied === true && facts.eventId !== null) {
+      resolved.push(...await resolveSatisfiedStepIncidents(tx, {
+        environmentId: o.environmentId, provider: facts.provider, eventId: facts.eventId, subjectKey: subjectOf(facts.provider, facts.eventType), rule, now: o.ctx.now,
+      }));
+    }
     if (o.readinessDelayMs !== undefined) {
       await enqueueReadiness(tx, { projectId: o.projectId, environmentId: o.environmentId, now: o.ctx.now, delayMs: o.readinessDelayMs });
     }

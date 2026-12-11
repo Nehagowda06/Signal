@@ -6,6 +6,7 @@ import { dashboardPaths } from './dashboard';
 import { ingestPaths } from './ingest';
 import { mePaths } from './me';
 import { monitorPaths } from './monitors';
+import { stepRulePaths } from './step-rules';
 import { projectPaths } from './projects';
 
 /** Repo-relative outputs. Both generated: never hand-edit (`pnpm openapi`). */
@@ -14,7 +15,7 @@ export const TYPES_FILE = 'src/lib/api-types.d.ts';
 export const CLIENT_FILE = 'src/lib/api-client.js';
 
 /** One entry per route file. test/openapi.test.ts fails if a registered route is missing here (or the reverse). */
-export const paths = { ...mePaths, ...projectPaths, ...monitorPaths, ...alertPaths, ...dashboardPaths, ...ingestPaths, ...alertLinkPaths };
+export const paths = { ...mePaths, ...projectPaths, ...monitorPaths, ...stepRulePaths, ...alertPaths, ...dashboardPaths, ...ingestPaths, ...alertLinkPaths };
 
 interface Operation {
   operationId?: string;

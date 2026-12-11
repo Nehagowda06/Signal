@@ -8,7 +8,7 @@ export const FIX_CATALOG_VERSION = 1;
 /** Code families. A code exists only if something produces it (no dead entries). */
 export const FIX_CODES = [
   'SIG_INVALID', 'SIG_MISSING_HEADER', 'SIG_BODY_NOT_RAW', 'SIG_TIMESTAMP_TOLERANCE', 'SIG_UNVERIFIED',
-  'PROC_UNHANDLED', 'PROC_STEP_FAILED', 'PROC_DB_ERROR', 'PROC_DB_ZERO_ROWS', 'PROC_INCOMPLETE', 'PROC_SLOW',
+  'PROC_UNHANDLED', 'PROC_STEP_FAILED', 'PROC_DB_ERROR', 'PROC_DB_ZERO_ROWS', 'PROC_STEP_MISSING', 'PROC_INCOMPLETE', 'PROC_SLOW',
   'DUP_DOUBLE_PROCESSED',
   'ENV_MODE_MISMATCH',
   'NET_NO_TIMEOUT', 'NET_TIMEOUT', 'NET_HTTP_ERROR', 'NET_SLOW',
@@ -204,6 +204,27 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     ],
     fields: [...WEBHOOK_FIELDS, ['failed_step', 'Failed step'], ['step_code', 'Step result'], ...ERROR_FIELDS],
     notes: DB_NOTES,
+  },
+  PROC_STEP_MISSING: {
+    title: 'A webhook finished, but a step your rule requires did not run',
+    observed: 'A delivery of this event finished as processed, but the steps it reported do not include every step that the rule for this event type requires as ok. The required steps and the reported steps are shown below.',
+    causes: [
+      'The handler returned early, for example on a condition, before it reached the step.',
+      'A database or API error was caught and ignored, and the handler still answered with success.',
+      'The step name in the code differs from the name in the rule, for example after a rename or a typo.',
+      'This event type needs no action in your app. Then the rule should be switched off.',
+    ],
+    steps: [
+      'Compare the reported steps below with the required steps and find where the handler skips or hides the missing one.',
+      'Check every database and API call in the handler for an ignored error, and answer with an error status when a required step fails, so the provider retries.',
+      'If the step was renamed, change the rule to the new name or the code to the old one.',
+      'If this event needs no action, switch its rule off.',
+      'Redeliver the event from the provider dashboard and check that this incident clears.',
+    ],
+    fields: [
+      ...WEBHOOK_FIELDS, ['required_steps', 'Required steps'], ['any_of_steps', 'Needs one of'], ['missing_steps', 'Missing or failed'],
+      ['reported_steps', 'Reported steps'], ['failed_step', 'Failed step'], ['step_code', 'Step result'],
+    ],
   },
   PROC_INCOMPLETE: {
     title: 'Webhook handler started but never finished',

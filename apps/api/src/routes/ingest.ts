@@ -97,9 +97,10 @@ export function ingestRoutes(scope: FastifyInstance, deps: IngestDeps): void {
     }
 
     const now = clock.now();
+    let configOverflow: number;
     try {
       // 202 only AFTER commit (I7): any throw below → no 2xx, nothing persisted.
-      await withIngestTx(pool, identity, (tx) =>
+      const applied = await withIngestTx(pool, identity, (tx) =>
         applyBatch(tx, valid, {
           now,
           maxEventTypesPerProject: config.maxEventTypesPerProject,
@@ -108,6 +109,7 @@ export function ingestRoutes(scope: FastifyInstance, deps: IngestDeps): void {
           rejectedRecords: rejected,
         }),
       );
+      configOverflow = applied.configOverflow;
     } catch (err) {
       if ((err as { code?: unknown }).code === 'quota_exceeded') {
         try {
@@ -120,6 +122,7 @@ export function ingestRoutes(scope: FastifyInstance, deps: IngestDeps): void {
       if (err instanceof TransientError) throw new TransientError(err.code, { cause: err, retryAfterSeconds: config.ingestRetryAfterSeconds });
       throw err;
     }
+    if (configOverflow > 0) metrics.rejected('config_name_overflow', configOverflow); // I14: over the per-environment cap, visible not silent
     metrics.accepted(valid.length);
     metrics.rejected('invalid_record', rejected);
     return reply.status(202).send({ accepted: valid.length, rejected, results });

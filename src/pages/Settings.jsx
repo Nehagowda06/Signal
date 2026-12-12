@@ -6,6 +6,7 @@ import { Button, PageHeading, StatusBadge } from '../components/UI';
 import { useAuth, useProjects } from '../context/AppContext';
 import { api } from '../lib/api';
 import { formatTime, label, RULE_TEXT } from '../lib/format';
+import { EMPTY_RULE, RULE_SOURCE_TEXT, ruleBodyOf, ruleText, STEP_RULE_PROVIDERS, toggledBody } from '../lib/stepRuleForm';
 import { useLoad, usePages } from '../lib/useLoad';
 import { useToast } from '../lib/useToast';
 
@@ -114,9 +115,41 @@ function Rules({ project, env, notify }) {
   </Card>;
 }
 
+function StepRules({ project, env, notify }) {
+  const rules = useLoad(() => api.listStepRules({ projectId: project.id, env }), [project.id, env]);
+  const [form, setForm] = useState(EMPTY_RULE);
+  const set = key => event => setForm({ ...form, [key]: event.target.value });
+  const run = async (action, done) => {
+    try { await action(); notify(done); rules.reload(); }
+    catch (error) { notify(error.code === 'limit_reached' ? 'This environment already has the most rules allowed. Delete one first.' : error.message); }
+  };
+  const add = event => {
+    event.preventDefault();
+    let body;
+    try { body = ruleBodyOf(form); } catch (error) { notify(error.message); return; }
+    run(async () => { await api.putStepRule({ projectId: project.id, env, body }); setForm(EMPTY_RULE); }, 'Rule saved.');
+  };
+  const items = rules.data?.items ?? [];
+  return <Card id="steps" number="05" title="Expected steps" subtitle={`For ${env}. A webhook that answers OK but skips a required step opens an incident.`}>
+    <div className="notification-options">{items.map(rule => <Row key={rule.id} title={`${rule.provider} · ${rule.eventType}`} detail={`${rule.enabled ? ruleText(rule) : 'Off'} · ${RULE_SOURCE_TEXT[rule.source] ?? ''}`}>
+      <button type="button" className={`toggle-switch ${rule.enabled ? 'on' : ''}`} onClick={() => run(() => api.putStepRule({ projectId: project.id, env, body: toggledBody(rule) }), rule.enabled ? 'Rule turned off.' : 'Rule turned on.')} aria-label={`Toggle the rule for ${rule.eventType}`} aria-pressed={rule.enabled}><i/></button>{' '}
+      <Button onClick={() => { if (window.confirm('Delete this rule? A step name your handler reports can switch it on again.')) run(() => api.deleteStepRule({ projectId: project.id, ruleId: rule.id }), 'Rule deleted.'); }}>Delete</Button>
+    </Row>)}</div>
+    <State state={rules} what="rules"/>
+    {!rules.loading && !rules.error && items.length === 0 && <Empty title="No rules yet">Rules switch on by themselves when your handler reports a step such as apply_payment. Until then, nothing is checked. You can also add one below.</Empty>}
+    <form className="settings-form-grid" onSubmit={add}>
+      <label>Source<select value={form.provider} onChange={set('provider')}>{STEP_RULE_PROVIDERS.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
+      <label>Event type<input required maxLength={100} value={form.eventType} onChange={set('eventType')} placeholder="checkout.session.completed"/><small>End with .* to cover a family, e.g. customer.subscription.*</small></label>
+      <label>Required steps<input maxLength={700} value={form.steps} onChange={set('steps')} placeholder="apply_payment"/><small>All must run and succeed. Separate with commas.</small></label>
+      <label>At least one of (optional)<input maxLength={700} value={form.anyOf} onChange={set('anyOf')} placeholder="grant_access, no_action_needed"/><small>For events that sometimes need no action.</small></label>
+      <Button type="submit">Save rule</Button>
+    </form>
+  </Card>;
+}
+
 function Activity() {
   const log = usePages(cursor => api.listMyAuditLog({ query: { limit: 10, cursor } }), []);
-  return <Card id="activity" number="05" title="Your activity" subtitle="Security-relevant actions on your account.">
+  return <Card id="activity" number="06" title="Your activity" subtitle="Security-relevant actions on your account.">
     <div className="notification-options">{log.items.map(entry => <Row key={entry.id} title={label(entry.action.replaceAll('.', ' '))} detail={formatTime(entry.createdAt)}/>)}</div>
     <State state={log} what="activity"/>
     {log.next && <Button onClick={log.loadMore} disabled={log.loading}>Show older</Button>}
@@ -133,7 +166,7 @@ function Account({ notify }) {
       await signOut();
     } catch (error) { notify(error.message); }
   };
-  return <Card id="account" number="06" title="Account" subtitle="Access ends at once. Project data and the sign-in record are removed shortly after.">
+  return <Card id="account" number="07" title="Account" subtitle="Access ends at once. Project data and the sign-in record are removed shortly after.">
     <div className="credential-bottom"><span><Shield size={14}/> Deleting cannot be undone</span><button type="button" onClick={remove}>Delete my account</button></div>
   </Card>;
 }
@@ -144,12 +177,13 @@ function Body({ project, env }) {
   return <>
     <PageHeading eyebrow="PROJECT / CONFIGURATION" title="Settings" subtitle={`${project.name} · credentials are only shown once, when created.`} actions={<><Button variant={env === 'test' ? 'blue' : 'secondary'} onClick={() => setEnvironment('test')}>Test</Button><Button variant={env === 'live' ? 'blue' : 'secondary'} onClick={() => setEnvironment('live')}>Live</Button></>}/>
     <div className="settings-layout">
-      <aside className="settings-anchor"><a className="active" href="#general">General</a><a href="#credentials">API credentials</a><a href="#notifications">Recipients</a><a href="#rules">Alert rules</a><a href="#activity">Activity</a><a href="#account">Account</a></aside>
+      <aside className="settings-anchor"><a className="active" href="#general">General</a><a href="#credentials">API credentials</a><a href="#notifications">Recipients</a><a href="#rules">Alert rules</a><a href="#steps">Expected steps</a><a href="#activity">Activity</a><a href="#account">Account</a></aside>
       <div className="settings-main-column">
         <General project={project} notify={notify}/>
         <Keys project={project} env={env} notify={notify}/>
         <Recipients project={project} env={env} notify={notify}/>
         <Rules project={project} env={env} notify={notify}/>
+        <StepRules project={project} env={env} notify={notify}/>
         <Activity/>
         <Account notify={notify}/>
       </div>

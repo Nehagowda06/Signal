@@ -5,6 +5,7 @@ Rules it must satisfy: I4 dedupe by constraint · I5 trust · I6 order-independe
 ## Entities
 - **delivery** = one handler run. Row key `(environment_id, delivery_id)` (delivery_id = SDK UUID). One table, also holds rejections (`signature=invalid`, no event link).
 - **event** = provider event. Row key `(environment_id, provider, event_id, trust)`; trust=`verified` only. Created/linked ONLY from a delivery whose `signature=valid`. Invalid sig → no event row, no merge, event_id from that record ignored (forged id can't touch a real event).
+- **config_reports** (P2.5) = per `(environment_id, name)` environment-variable NAME present/missing, latest by server time; not tied to a delivery (docs/edge-and-env.md).
 - **sdk_health** = per `(environment_id, sdk_instance)` counters (dropped, retried, last_error_code). Not tied to a delivery.
 - Server-set: `first_received_at`, `last_received_at` (UTC, `now()` in the commit tx). Client `started_at`/`duration_ms` = untrusted: bound-checked (start within [-24h,+5m] of server time else null+flag), display only, never ordering/detection (I13).
 
@@ -53,7 +54,7 @@ Unknown fields stripped + counted. `(provider,event_type)` ≤200/project → `_
 4. Incomplete deadline per provider = config table, filled from provider docs in P1.5 (never guessed).
 
 ## As built (deltas from the draft above)
-- **Providers** (allowlist): `stripe | resend | github | custom:<slug>`. Every record kind except `sdk_health` upserts the delivery row (carries provider), so calls can never orphan.
+- **Providers** (allowlist): `stripe | resend | github | custom:<slug>`. Every record kind except `sdk_health` and `config` upserts the delivery row (carries provider), so calls can never orphan.
 - **Event row is derived**: recomputed from `deliveries WHERE signature='valid'` under a per-event advisory lock, in sorted key order; none left → row deleted. So `verified`+`reject` on one delivery ⇒ `invalid` wins and no event, in any order. Old AND new event keys of a touched delivery are refreshed (event_id conflict resolution stays order-free).
 - **Finish tie-break** = smaller `finish_canon` (sha256 of canonical JSON of the finish payload; error.message scrubbed first). `delivery_calls`: union by seq, smaller `canon` wins, `conflict` flag per call.
 - **Conflict flag** = any two records disagree on provider/event_id/event_type/livemode/object_*/outcome. Order-free (stored value is always one of the set).

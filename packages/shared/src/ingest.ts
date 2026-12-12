@@ -4,6 +4,9 @@ import { z } from 'zod';
 // old SDK copies live forever in pasted code. Every string is pattern-bound: nothing free-form except error.message.
 export const PROVIDER_RE = /^(stripe|resend|github|custom:[a-z0-9][a-z0-9_-]{0,39})$/;
 export const INGEST_LIMITS = { maxBatch: 25, maxSteps: 20, maxCalls: 50, maxErrorMessage: 500, maxMs: 3_600_000 } as const;
+/** Environment-variable NAMES a function checks (P2.5): per report, and distinct names kept per environment. Values never travel. */
+export const CONFIG_LIMITS = { maxNamesPerReport: 50, maxNamesPerEnvironment: 200, nameMax: 100 } as const;
+export const CONFIG_NAME_RE = new RegExp(`^[A-Za-z_][A-Za-z0-9_]{0,${CONFIG_LIMITS.nameMax - 1}}$`);
 
 const id = z.string().regex(/^[A-Za-z0-9_\-:.]{1,100}$/);
 const slug = (max: number) => z.string().regex(new RegExp(`^[a-z0-9_.:\\-]{1,${max}}$`));
@@ -66,7 +69,16 @@ export const sdkHealthRecord = z.object({
   dropped: count, retried: count, last_error_code: slug(64).optional(),
 });
 
-export const ingestRecord = z.discriminatedUnion('kind', [startRecord, verifiedRecord, rejectRecord, finishRecord, callRecord, sdkHealthRecord]);
+// P2.5: which of the environment variables the function needs were not set when it started. NAMES only (I3): a name that is
+// not in `checked` cannot be "missing", so the server never accepts a claim about a name the report did not list.
+const configName = z.string().regex(CONFIG_NAME_RE);
+export const configRecord = z.object({
+  kind: z.literal('config'), sdk_instance: uuid,
+  checked: z.array(configName).min(1).max(CONFIG_LIMITS.maxNamesPerReport),
+  missing: z.array(configName).max(CONFIG_LIMITS.maxNamesPerReport),
+}).refine((r) => r.missing.every((n) => r.checked.includes(n)));
+
+export const ingestRecord = z.discriminatedUnion('kind', [startRecord, verifiedRecord, rejectRecord, finishRecord, callRecord, sdkHealthRecord, configRecord]);
 export type IngestRecord = z.infer<typeof ingestRecord>;
 export type StartRecord = z.infer<typeof startRecord>;
 export type VerifiedRecord = z.infer<typeof verifiedRecord>;
@@ -74,6 +86,7 @@ export type RejectRecord = z.infer<typeof rejectRecord>;
 export type FinishRecord = z.infer<typeof finishRecord>;
 export type CallRecord = z.infer<typeof callRecord>;
 export type SdkHealthRecord = z.infer<typeof sdkHealthRecord>;
+export type ConfigRecord = z.infer<typeof configRecord>;
 
 /** Envelope only; records are validated one by one so a bad record does not sink the batch. */
 export const ingestEnvelope = z.object({ records: z.array(z.unknown()).min(1).max(INGEST_LIMITS.maxBatch) });

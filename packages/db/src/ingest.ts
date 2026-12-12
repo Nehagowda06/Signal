@@ -1,4 +1,4 @@
-import { PermanentError, scrubText, INGEST_LIMITS, type CallRecord, type FinishRecord, type IngestRecord, type SdkHealthRecord, type StartRecord, type VerifiedRecord, type RejectRecord } from '@signal/shared';
+import { PermanentError, scrubText, CONFIG_LIMITS, INGEST_LIMITS, type CallRecord, type ConfigRecord, type FinishRecord, type IngestRecord, type SdkHealthRecord, type StartRecord, type VerifiedRecord, type RejectRecord } from '@signal/shared';
 import type { Pool } from './pool';
 import { canonHash } from './canon';
 import { clientOf, withIngestTx, type IngestTx } from './tx';
@@ -18,14 +18,16 @@ export interface ApplyContext {
 export interface ApplyResult {
   newDeliveries: number;
   eventTypeOverflow: number;
+  /** Environment-variable names of config reports that did not fit under the per-environment cap (I14: counted, not silent). */
+  configOverflow: number;
 }
 
 const OTHER_EVENT_TYPE = '__other';
 const DAY_MS = 86_400_000;
 const FUTURE_SKEW_MS = 5 * 60_000;
 
-type DeliveryRecord = Exclude<IngestRecord, SdkHealthRecord>;
-const isDelivery = (r: IngestRecord): r is DeliveryRecord => r.kind !== 'sdk_health';
+type DeliveryRecord = Exclude<IngestRecord, SdkHealthRecord | ConfigRecord>;
+const isDelivery = (r: IngestRecord): r is DeliveryRecord => r.kind !== 'sdk_health' && r.kind !== 'config';
 
 interface Patch {
   provider: string;
@@ -178,6 +180,16 @@ ON CONFLICT (environment_id, sdk_instance) DO UPDATE SET
   last_error_code = LEAST(sdk_health.last_error_code, EXCLUDED.last_error_code),
   updated_at = GREATEST(sdk_health.updated_at, EXCLUDED.updated_at)`;
 
+// Latest report wins by SERVER receive time (I13); `missing_since` marks the start of the current missing stretch (keys the incident link).
+const UPSERT_CONFIG = `
+INSERT INTO config_reports (project_id, environment_id, name, present, reported_at, missing_since, sdk_instance)
+SELECT $1, $2, t.name, t.present, $3::timestamptz, CASE WHEN t.present THEN NULL ELSE $3::timestamptz END, t.instance
+FROM unnest($4::text[], $5::boolean[], $6::uuid[]) AS t(name, present, instance)
+ON CONFLICT (environment_id, name) DO UPDATE SET
+  present = EXCLUDED.present, reported_at = EXCLUDED.reported_at, sdk_instance = EXCLUDED.sdk_instance,
+  missing_since = CASE WHEN EXCLUDED.present THEN NULL WHEN config_reports.present THEN EXCLUDED.reported_at ELSE config_reports.missing_since END
+WHERE config_reports.reported_at <= EXCLUDED.reported_at`;
+
 // Event row is DERIVED from valid deliveries (I5/I6): recomputed under a per-event lock, so it depends only on the
 // final delivery set, never on arrival order. No valid delivery left → row removed.
 const REFRESH_EVENT = `
@@ -300,6 +312,34 @@ export async function applyBatch(tx: IngestTx, records: readonly IngestRecord[],
     await c.query(UPSERT_HEALTH, [tx.projectId, tx.environmentId, r.sdk_instance, r.dropped, r.retried, r.last_error_code ?? null, nowIso]);
   }
 
+  // 4b. config reports (P2.5): names only. Same batch, later record wins per name. Cap per environment under a lock (sorted names →
+  // consistent row order); names over the cap are dropped and counted. The state job is deduped while pending and reads CURRENT rows,
+  // so a replayed or reordered batch cannot make it decide differently.
+  let configOverflow = 0;
+  const configRecords = records.filter((r): r is ConfigRecord => r.kind === 'config');
+  if (configRecords.length > 0) {
+    const latest = new Map<string, { present: boolean; instance: string }>();
+    for (const r of configRecords) for (const n of r.checked) latest.set(n, { present: !r.missing.includes(n), instance: r.sdk_instance });
+    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 5))', [`config:${tx.environmentId}`]);
+    const names = [...latest.keys()].sort();
+    const known = new Set((await c.query<{ name: string }>('SELECT name FROM config_reports WHERE environment_id = $1 AND name = ANY($2::text[])', [tx.environmentId, names])).rows.map((x) => x.name));
+    const total = await c.query<{ n: string }>('SELECT count(*) AS n FROM config_reports WHERE environment_id = $1', [tx.environmentId]);
+    let room = CONFIG_LIMITS.maxNamesPerEnvironment - Number(total.rows[0]?.n ?? 0);
+    const kept = names.filter((n) => known.has(n) || room-- > 0);
+    configOverflow = names.length - kept.length;
+    if (kept.length > 0) {
+      await c.query(UPSERT_CONFIG, [
+        tx.projectId, tx.environmentId, nowIso, kept, kept.map((n) => latest.get(n)?.present === true), kept.map((n) => latest.get(n)?.instance ?? ''),
+      ]);
+      await c.query(
+        `INSERT INTO jobs (project_id, queue, payload, dedupe_key, run_after, created_at)
+         VALUES ($1, 'config', jsonb_build_object('environment_id', $2::text), 'config:' || $2::text, $3::timestamptz, $3::timestamptz)
+         ON CONFLICT (queue, dedupe_key) WHERE status = 'pending' DO NOTHING`,
+        [tx.projectId, tx.environmentId, nowIso],
+      );
+    }
+  }
+
   // 5. outbox: one pending detect job per touched delivery (dedupe by partial unique index, same tx).
   if (ids.length > 0) {
     await c.query(
@@ -325,7 +365,7 @@ export async function applyBatch(tx: IngestTx, records: readonly IngestRecord[],
     );
     if (u.rowCount === 0) throw new PermanentError('quota_exceeded');
   }
-  return { newDeliveries, eventTypeOverflow };
+  return { newDeliveries, eventTypeOverflow, configOverflow };
 }
 
 /** Visible quota hit (I14): own tiny tx after the rejected batch rolled back. Failure here must not mask the 429. */

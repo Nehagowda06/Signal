@@ -21,6 +21,13 @@ try {
   await m.webhook({ provider: 'github' }, () => { throw boom; })();
 } catch (e) { caught = e; }
 out.identityOk = caught === boom;
+// P2.5: edge() with a platform Request/Response, and requireEnv (names only: the set variable's value must never leave).
+const served = await m.edge({ provider: 'stripe' }, (req, ctx) => {
+  ctx.verify(() => ({ id: 'evt_rt_edge', type: 'invoice.paid', livemode: false, data: { object: { object: 'invoice', id: 'in_2' } } }));
+  return new globalThis.Response('ok', { status: 200 });
+})(new globalThis.Request('http://localhost/fn', { method: 'POST', body: 'raw' }));
+out.edge = served.status;
+out.missing = await m.requireEnv(['SET_VAR', 'MISSING_VAR'], (n) => (n === 'SET_VAR' ? 'zzz-env-value' : undefined));
 out.testEvent = (await m.sendTestEvent()).ok;
 out.stats = m.stats();
 console.log(`RESULT ${JSON.stringify(out)}`);

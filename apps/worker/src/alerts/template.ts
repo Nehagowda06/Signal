@@ -50,6 +50,7 @@ const LABEL: Record<IncidentKind, string> = {
   outbound_slow: 'Outbound call is slow',
   monitor_down: 'API monitor reports your API as down',
   payment_not_applied: 'Webhook finished but a required step did not run',
+  env_var_missing: 'A setting your function needs is not set',
 };
 
 export const kindLabel = (kind: IncidentKind): string => LABEL[kind];

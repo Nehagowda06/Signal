@@ -41,12 +41,12 @@ describe('runtime matrix (real runtimes run the BUILT single-file bundle)', () =
       const r = await run(rt.bin as string, rt.args(`${root}test/runtime-smoke.mjs`, pathToFileURL(`${dist}signal-sdk.mjs`).href, stub.url, KEY), { encoding: 'utf8', timeout: 60_000 });
       const line = r.stdout.split('\n').find((l) => l.startsWith('RESULT '));
       const out = JSON.parse(line?.slice(7) ?? '{}') as Record<string, unknown>;
-      expect(out).toMatchObject({ enabled: true, identityOk: true, testEvent: true, result: { status: 200, id: 'evt_rt', n: 7, upstream: 200 }, ping: { ok: true, environment: 'test' } });
+      expect(out).toMatchObject({ enabled: true, identityOk: true, testEvent: true, result: { status: 200, id: 'evt_rt', n: 7, upstream: 200 }, ping: { ok: true, environment: 'test' }, edge: 200, missing: ['MISSING_VAR'] });
       expect(out.warn).toBeUndefined();
       expect(stub.invalid).toEqual([]);
       const recs = stub.records.filter((x) => x.kind !== 'sdk_health');
-      expect(kinds(recs).sort()).toEqual(['call', 'finish', 'finish', 'finish', 'start', 'start', 'start', 'verified']);
-      expect(JSON.stringify(stub.records)).not.toMatch(/CANARY|secret/);
+      expect(kinds(recs).sort()).toEqual(['call', 'config', 'finish', 'finish', 'finish', 'finish', 'start', 'start', 'start', 'start', 'verified', 'verified']);
+      expect(JSON.stringify(stub.records)).not.toMatch(/CANARY|secret|zzz-env-value/);
       const runtime = ofKind(stub.records, 'start')[0]?.sdk?.runtime;
       expect(runtime).toMatch(/^(node|deno|bun)$/);
     });

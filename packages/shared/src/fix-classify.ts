@@ -120,7 +120,7 @@ export function classifyMonitorCheck(i: { result: string | null; error: string |
   }
 }
 
-const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' | 'signature_invalid' | 'payment_not_applied'>, FixCode>> = {
+const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' | 'signature_invalid' | 'payment_not_applied' | 'email_status_not_applied'>, FixCode>> = {
   env_var_missing: 'ENV_VAR_MISSING',
   unverified: 'SIG_UNVERIFIED',
   double_processed: 'DUP_DOUBLE_PROCESSED',
@@ -140,7 +140,7 @@ export function classifyIncident(i: { kind: IncidentKind; evidence: Readonly<Rec
     return { code: (typeof reason === 'string' ? REJECT_CODES.get(reason) : undefined) ?? 'SIG_INVALID', via: 'kind', patternId: null };
   }
   // A failed ctx.db step is the more specific cause (RLS, zero rows); otherwise the generic missing-step guidance.
-  if (i.kind === 'payment_not_applied') return dbStepClassification(i.evidence) ?? { code: 'PROC_STEP_MISSING', via: 'kind', patternId: null };
+  if (i.kind === 'payment_not_applied' || i.kind === 'email_status_not_applied') return dbStepClassification(i.evidence) ?? { code: 'PROC_STEP_MISSING', via: 'kind', patternId: null };
   if (i.kind === 'monitor_down') {
     const str = (v: EvidenceValue | undefined): string | null => (typeof v === 'string' ? scrubText(v, 40) : null);
     return { code: classifyMonitorCheck({ result: str(i.evidence['last_result']), error: str(i.evidence['last_error']) }), via: 'kind', patternId: null };

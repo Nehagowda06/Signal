@@ -816,7 +816,7 @@ export interface components {
         };
         AlertRule: {
             /** @enum {string} */
-            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing";
+            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
             enabled: boolean;
             default: boolean;
             overridden: boolean;
@@ -996,7 +996,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
-                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing";
+                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
                 /** @enum {string} */
                 status: "open" | "acknowledged" | "resolved";
                 /** @enum {string} */
@@ -1009,7 +1009,7 @@ export interface components {
             /** @enum {string} */
             env: "test" | "live";
             /** @enum {string} */
-            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing";
+            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
             subjectKey: string;
             /** @enum {string} */
             severity: "low" | "medium" | "high";
@@ -1042,7 +1042,7 @@ export interface components {
             /** @enum {string} */
             env: "test" | "live";
             /** @enum {string} */
-            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing";
+            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
             subjectKey: string;
             /** @enum {string} */
             severity: "low" | "medium" | "high";
@@ -3599,7 +3599,7 @@ export interface operations {
             path: {
                 projectId: string;
                 env: "test" | "live";
-                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing";
+                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
             };
             cookie?: never;
         };
@@ -4202,7 +4202,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
                 status?: "open" | "acknowledged" | "resolved" | "active";
-                kind?: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing";
+                kind?: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
             };
             header?: never;
             path: {

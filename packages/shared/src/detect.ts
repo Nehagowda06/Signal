@@ -6,6 +6,8 @@ export const INCIDENT_KINDS = [
   'payment_not_applied',
   // P2.5: the customer's function reported an environment variable it needs as not set (names only, never values).
   'env_var_missing',
+  // P2.7: Resend reported the email event (delivered / bounced), but the app step `email_status_update` did not run or failed.
+  'email_status_not_applied',
 ] as const;
 export type IncidentKind = (typeof INCIDENT_KINDS)[number];
 
@@ -23,6 +25,7 @@ export const SEVERITY_BY_KIND: Readonly<Record<IncidentKind, Severity>> = {
   failed: 'high', signature_invalid: 'medium', unverified: 'high', double_processed: 'high', incomplete: 'high',
   slow: 'low', env_mismatch: 'high', outbound_no_timeout: 'low', outbound_timeout: 'medium', outbound_http_error: 'medium',
   outbound_slow: 'low', monitor_down: 'high', payment_not_applied: 'high', env_var_missing: 'high',
+  email_status_not_applied: 'high',
 };
 
 export type EvidenceValue = string | number | boolean | null;

@@ -3782,7 +3782,8 @@
                 "outbound_slow",
                 "monitor_down",
                 "payment_not_applied",
-                "env_var_missing"
+                "env_var_missing",
+                "email_status_not_applied"
               ]
             },
             "required": true
@@ -4797,7 +4798,8 @@
                 "outbound_slow",
                 "monitor_down",
                 "payment_not_applied",
-                "env_var_missing"
+                "env_var_missing",
+                "email_status_not_applied"
               ]
             }
           }
@@ -7478,7 +7480,8 @@
               "outbound_slow",
               "monitor_down",
               "payment_not_applied",
-              "env_var_missing"
+              "env_var_missing",
+              "email_status_not_applied"
             ]
           },
           "enabled": {
@@ -8561,7 +8564,8 @@
                     "outbound_slow",
                     "monitor_down",
                     "payment_not_applied",
-                    "env_var_missing"
+                    "env_var_missing",
+                    "email_status_not_applied"
                   ]
                 },
                 "status": {
@@ -8652,7 +8656,8 @@
               "outbound_slow",
               "monitor_down",
               "payment_not_applied",
-              "env_var_missing"
+              "env_var_missing",
+              "email_status_not_applied"
             ]
           },
           "subjectKey": {
@@ -8863,7 +8868,8 @@
               "outbound_slow",
               "monitor_down",
               "payment_not_applied",
-              "env_var_missing"
+              "env_var_missing",
+              "email_status_not_applied"
             ]
           },
           "subjectKey": {

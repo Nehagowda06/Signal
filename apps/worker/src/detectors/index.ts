@@ -1,5 +1,5 @@
 import {
-  incompleteDeadlineMs, providerTimeoutMs, scrubText, SEVERITY_BY_KIND,
+  incompleteDeadlineMs, providerTimeoutMs, scrubText, SEVERITY_BY_KIND, stepRuleIncidentKind,
   type DeliveryFacts, type DetectSettings, type EvidenceValue, type Finding, type IncidentKind,
 } from '@signal/shared';
 
@@ -61,7 +61,7 @@ export const stepMissing: Detector = (f) => {
   const missing = rule.steps.filter((n) => !ok.has(n));
   if (rule.anyOf.length > 0 && !rule.anyOf.some((n) => ok.has(n))) missing.push(`one of ${rule.anyOf.join('/')}`);
   return [make(f, {
-    kind: 'payment_not_applied', subjectKey: subjectOf(f.provider, f.eventType), linkKey: `e:${f.provider}:${f.eventId}`,
+    kind: stepRuleIncidentKind(f.provider), subjectKey: subjectOf(f.provider, f.eventType), linkKey: `e:${f.provider}:${f.eventId}`,
     evidence: {
       required_steps: clip(rule.steps.join(', ') || '-'),
       ...(rule.anyOf.length > 0 ? { any_of_steps: clip(rule.anyOf.join(', ')) } : {}),

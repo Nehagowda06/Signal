@@ -6,7 +6,7 @@ Flow: incident opened/resolved (P1.5) → `alert` job (same tx, outbox) → **pl
 Order for `opened`: rule → verified recipients → project daily cap → cooldown (claimed LAST: a suppressed alert never burns it).
 `resolved`: sent only if the open alert was `planned` (you hear "recovered" iff you heard "broke"); rules are not re-checked. Open decision missing (jobs ran out of order) → decided inline first.
 Decisions: `planned | rule_off | no_recipients | cooldown | capped | no_open_alert | not_alertable`. Always stored → never silent (I14).
-- Rules: row per (env, kind) overrides code default (live ON: failed, incomplete, double_processed, signature_invalid, unverified, env_mismatch; everything else + all of test OFF). `monitor_down` joins in P1.7, `payment_not_applied` (high) in P2.4 and `env_var_missing` (high) in P2.5: live ON.
+- Rules: row per (env, kind) overrides code default (live ON: failed, incomplete, double_processed, signature_invalid, unverified, env_mismatch; everything else + all of test OFF). `monitor_down` joins in P1.7, `payment_not_applied` (high) in P2.4 and `env_var_missing` (high) in P2.5 and `email_status_not_applied` (high) in P2.7: live ON.
 - Cooldown: per (env, kind, subject), default 60 min, one atomic upsert (concurrent winners = 1).
 - Caps: per project 50 alert mails/24 h (planner, under a per-project advisory lock) · global 100 sent/24 h (sender; excess is DEFERRED, not dropped). Set the global cap to the provider's daily limit (free Gmail ≈ 500 recipients/day).
 - `isAlertableKind`: only incident vocabulary alerts (I11: `internal_error` never reaches a customer).

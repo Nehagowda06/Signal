@@ -1,4 +1,4 @@
-import { PermanentError, type EnvKind, type StepRuleSource } from '@signal/shared';
+import { PermanentError, stepRuleIncidentKind, type EnvKind, type StepRuleSource } from '@signal/shared';
 import { enqueueAlert } from './detect';
 import { clientOf, type UserTx, type WorkerTx } from './tx';
 import { appendAudit } from './users';
@@ -156,7 +156,7 @@ export async function eventSatisfiesRule(
 }
 
 /**
- * Auto-resolve `payment_not_applied` incidents of this subject that this event is linked to, when EVERY linked event now has a
+ * Auto-resolve the step-rule incidents (`payment_not_applied` / `email_status_not_applied`, by provider) of this subject that this event is linked to, when EVERY linked event now has a
  * processed delivery that satisfies the rule (a partial recovery keeps it open). One conditional UPDATE: only the winner of a race
  * (auto vs manual) enqueues the recovery alert. Safe to repeat.
  */
@@ -168,7 +168,7 @@ export async function resolveSatisfiedStepIncidents(
   const r = await c.query<{ id: string }>(
     `WITH cand AS (
        SELECT i.id FROM incidents i
-       WHERE i.environment_id = $1 AND i.kind = 'payment_not_applied' AND i.subject_key = $2 AND i.status IN ('open', 'acknowledged')
+       WHERE i.environment_id = $1 AND i.kind = $8 AND i.subject_key = $2 AND i.status IN ('open', 'acknowledged')
          AND i.id IN (SELECT l.incident_id FROM incident_links l WHERE l.environment_id = $1 AND l.provider = $3 AND l.event_id = $4)
        ORDER BY i.id FOR UPDATE)
      UPDATE incidents i SET status = 'resolved', resolved_at = $5, resolved_by = 'auto'
@@ -178,7 +178,7 @@ export async function resolveSatisfiedStepIncidents(
          SELECT 1 FROM deliveries d WHERE d.environment_id = l.environment_id AND d.provider = l.provider AND d.event_id = l.event_id
            AND d.signature = 'valid' AND d.outcome = 'processed' AND NOT d.synthetic AND ${STEPS_SATISFY('d', '$6', '$7')}))
      RETURNING i.id`,
-    [o.environmentId, o.subjectKey, o.provider, o.eventId, o.now.toISOString(), [...o.rule.steps], [...o.rule.anyOf]],
+    [o.environmentId, o.subjectKey, o.provider, o.eventId, o.now.toISOString(), [...o.rule.steps], [...o.rule.anyOf], stepRuleIncidentKind(o.provider)],
   );
   const ids = r.rows.map((x) => x.id).sort();
   for (const id of ids) await enqueueAlert(tx, id, 'resolved', o.now);

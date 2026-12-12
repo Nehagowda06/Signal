@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, Circle, Clipboard, Download
 import { Eyebrow } from '../components/UI';
 import BrandLogo from '../components/BrandLogo';
 import { ErrorState, Loading } from '../components/console/States';
+import WebhookDiagnosis from '../components/console/WebhookDiagnosis';
 import { BUILDERS } from '../components/console/FixPrompt';
 import { supportedWorkflows } from '../config/marketingIntegrations';
 import { useProjects } from '../context/AppContext';
@@ -148,6 +149,7 @@ function SetupFlow({ project }) {
           </div>}
           {!received && polls >= MAX_POLLS && <button className="button button-secondary" onClick={() => setPolls(0)}>Check again</button>}
           <div className="setup-troubleshoot"><b>Nothing arrived?</b><p>Check that the key belongs to this environment, SIGNAL_INGEST_URL is set, the app was redeployed, and the SDK runs on the server. Never paste the key into browser code.</p></div>
+          <WebhookDiagnosis projectId={project.id} env={environment}/>
           <div className="setup-panel-actions"><span>{received ? 'Connected.' : 'Setup stays pending until an event arrives.'}</span><button className="button button-blue" onClick={() => setStep(3)}>See readiness <ArrowRight size={14}/></button></div>
         </>}
         {step === 3 && <>

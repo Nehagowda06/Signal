@@ -24,6 +24,7 @@ Marketing pages, auth layout, shell and design tokens are unchanged. Signed-in v
 | Recipients, alert rules, test alert, own activity log | Settings |
 | Monitor edit + history | API checks |
 | Builder picker, SDK file download, snippet, AI-builder prompt, live verification | Setup |
+| "Webhooks not arriving?" diagnosis card (ranked explanations, endpoint check) | Setup, Verify step |
 
 ## Left as before (not wired, no data behind them)
 

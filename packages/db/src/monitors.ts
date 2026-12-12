@@ -1,5 +1,5 @@
 import {
-  PermanentError, type Assertion, type EnvKind, type MonitorState, type CheckClass, type StatusRange,
+  PermanentError, type Assertion, type EnvKind, type MonitorKind, type MonitorState, type CheckClass, type StatusRange,
 } from '@signal/shared';
 import { clientOf, type UserTx } from './tx';
 import { page, stamp, type PageWindow, type Paged } from './dashboard';
@@ -66,7 +66,7 @@ export async function listMonitors(tx: UserTx, projectId: string, env: EnvKind, 
   const w = window ?? { limit: 200 };
   const r = await clientOf(tx).query<Row & { cur_at: string; cur_id: string }>(
     `SELECT ${COLS}, ${stamp('m.created_at')} AS cur_at, m.id::text AS cur_id ${FROM}
-     WHERE m.project_id = $1 AND e.kind = $2 AND ($3::timestamptz IS NULL OR (m.created_at, m.id) > ($3::timestamptz, $4::uuid))
+     WHERE m.project_id = $1 AND e.kind = $2 AND m.kind = 'http' AND ($3::timestamptz IS NULL OR (m.created_at, m.id) > ($3::timestamptz, $4::uuid))
      ORDER BY m.created_at, m.id LIMIT $5`,
     [projectId, env, w.after?.at ?? null, w.after?.id ?? null, w.limit + 1],
   );
@@ -86,6 +86,8 @@ export interface CreateMonitorInput {
   projectId: string;
   env: EnvKind;
   config: MonitorConfig;
+  /** 'endpoint_probe' (P2.6): bounded by its own unique index (one per environment), outside the monitor quota. Default 'http'. */
+  kind?: MonitorKind;
   maxMonitors: number;
   now: Date;
   requestId?: string | undefined;
@@ -101,15 +103,18 @@ export async function createMonitor(tx: UserTx, i: CreateMonitorInput): Promise<
   const envId = e.rows[0]?.id;
   if (envId === undefined) throw new PermanentError('not_found');
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 7))', [lockKey(i.projectId)]);
-  const n = await c.query<{ n: string }>('SELECT count(*) AS n FROM monitors WHERE project_id = $1', [i.projectId]);
-  if (Number(n.rows[0]?.n) >= i.maxMonitors) throw new PermanentError('limit_reached');
+  const kind = i.kind ?? 'http';
+  if (kind === 'http') {
+    const n = await c.query<{ n: string }>("SELECT count(*) AS n FROM monitors WHERE project_id = $1 AND kind = 'http'", [i.projectId]);
+    if (Number(n.rows[0]?.n) >= i.maxMonitors) throw new PermanentError('limit_reached');
+  }
   const k = i.config;
   const ins = await c.query<{ id: string }>(
     `INSERT INTO monitors (project_id, environment_id, name, url, host, interval_s, timeout_ms, expected_status, latency_threshold_ms, assertions,
-       fail_threshold, recover_threshold, enabled, next_run_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10::jsonb, $11, $12, $13, $14) RETURNING id`,
+       fail_threshold, recover_threshold, enabled, next_run_at, kind)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10::jsonb, $11, $12, $13, $14, $15) RETURNING id`,
     [i.projectId, envId, k.name, k.url, k.host, k.intervalSeconds, k.timeoutMs, JSON.stringify(k.expectedStatus), k.latencyThresholdMs,
-      JSON.stringify(k.assertions), k.failThreshold, k.recoverThreshold, k.enabled, i.now.toISOString()],
+      JSON.stringify(k.assertions), k.failThreshold, k.recoverThreshold, k.enabled, i.now.toISOString(), kind],
   );
   const id = ins.rows[0]?.id;
   if (id === undefined) throw new Error('monitor insert returned no row');

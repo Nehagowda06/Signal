@@ -159,6 +159,17 @@ describe('responses match the documented schemas', () => {
     expect((await hit('get', ruleColl, 200, as({ params: inEnv }))).items).toHaveLength(1);
     await hit('delete', '/v1/projects/{projectId}/step-rules/{ruleId}', 204, as({ params: { projectId, ruleId: rule.id as string } }));
 
+    // diagnosis + endpoint check (P2.6)
+    const diagnosis = '/v1/projects/{projectId}/environments/{env}/diagnosis';
+    const diag = await hit('get', diagnosis, 200, as({ params: inEnv }));
+    expect(typeof diag.scenario).toBe('string'); // which scenario depends on what earlier steps ingested; the shape is the point here
+    await hit('put', `${diagnosis}/probe`, 400, as({ params: inEnv, payload: { url: 'http://127.0.0.1/x' } }));
+    await hit('put', `${diagnosis}/probe`, 200, as({ params: inEnv, payload: { url: 'https://abc.example.com/functions/v1/hook' } }));
+    await hit('get', diagnosis, 200, as({ params: inEnv }));
+    await hit('post', `${diagnosis}/probe/run`, 202, as({ params: inEnv }));
+    await hit('delete', `${diagnosis}/probe`, 204, as({ params: inEnv }));
+    await hit('delete', `${diagnosis}/probe`, 404, as({ params: inEnv }));
+
     // alerts: dashboard side
     const recipients = '/v1/projects/{projectId}/alert-recipients';
     const testAlert = '/v1/projects/{projectId}/environments/{env}/alerts/test';

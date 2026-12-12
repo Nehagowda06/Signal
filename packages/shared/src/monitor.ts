@@ -17,6 +17,10 @@ export const CHECK_ERROR_CODES = [
 ] as const;
 export type CheckErrorCode = (typeof CHECK_ERROR_CODES)[number];
 
+/** `endpoint_probe` (P2.6) = one GET at the declared webhook URL for the diagnosis. Never alerts, never a monitor_down incident. */
+export const MONITOR_KINDS = ['http', 'endpoint_probe'] as const;
+export type MonitorKind = (typeof MONITOR_KINDS)[number];
+
 export const MONITOR_STATES = ['unknown', 'up', 'down'] as const;
 export type MonitorState = (typeof MONITOR_STATES)[number];
 

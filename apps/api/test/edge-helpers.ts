@@ -5,7 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { createTestIngest } from './test-ingest';
+import { createTestIngest, type TestIngest } from './test-ingest';
 
 const root = resolve(import.meta.dirname, '../../..');
 
@@ -40,6 +40,8 @@ export interface EdgeProof {
   registryPort: number;
   key: string;
   tarballHits: () => number;
+  /** Admin query on the ingest database (throwaway). */
+  q: TestIngest['q'];
   deliveries: () => Promise<DeliveryRow[]>;
   close: () => Promise<void>;
 }
@@ -55,6 +57,7 @@ export async function setupEdgeProof(): Promise<EdgeProof> {
   cpSync(join(root, 'packages/sdk/package.json'), join(sdk, 'package.json'));
   execSync(`node scripts/build.mjs "${sdk}"`, { cwd: join(root, 'packages/sdk'), stdio: 'pipe' });
   cpSync(join(sdk, 'dist/signal-sdk.min.mjs'), join(fnDir('proof-file'), 'signal-sdk.js'));
+  cpSync(join(sdk, 'dist/signal-sdk.min.mjs'), join(fnDir('stripe-webhook'), 'signal-sdk.mjs')); // the file the Setup page hands out
 
   const registry = await startRegistry(sdk, work);
 
@@ -66,6 +69,7 @@ export async function setupEdgeProof(): Promise<EdgeProof> {
     registryPort: registry.port,
     key: ingest.key,
     tarballHits: registry.hits,
+    q: ingest.q,
     deliveries: async () => ingest.q<DeliveryRow & Record<string, unknown>>(
       'SELECT provider, outcome, signature, sdk_runtime, steps FROM deliveries WHERE project_id = $1 ORDER BY first_received_at', [ingest.projectId]),
     close: async () => {

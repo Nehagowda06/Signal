@@ -16,7 +16,7 @@ const EGRESS_MODULES = [
 
 export default defineConfig(
   { ignores: ['src/lib/api-types.d.ts', 'public/**', '**/dist/**', '**/node_modules/**', '**/coverage/**', 'vite.config.js',
-    'examples/**'] }, // examples are Deno code: type-checked by `deno check` in apps/api/test/edge-example.test.ts
+    'examples/**'] }, // examples are Deno code: type-checked by `deno check` in apps/api/test/edge-example*.test.ts
   js.configs.recommended,
   {
     files: ['src/**/*.{js,jsx}', 'web-test/**/*.{js,jsx}'],
@@ -87,7 +87,7 @@ export default defineConfig(
   },
   {
     // Edge example proofs: read DENO_BIN / SUPABASE_BIN, run a stand-in npm registry, call functions they started (local only).
-    files: ['apps/api/test/edge-example.test.ts', 'apps/api/test/edge-runtime.smoke.test.ts', 'apps/api/test/edge-helpers.ts', 'apps/api/test/stripe-adapter.test.ts', 'apps/api/test/supabase-db.test.ts'],
+    files: ['apps/api/test/edge-example.test.ts', 'apps/api/test/edge-example-stripe.test.ts', 'apps/api/test/edge-runtime.smoke.test.ts', 'apps/api/test/edge-helpers.ts', 'apps/api/test/stripe-adapter.test.ts', 'apps/api/test/supabase-db.test.ts'],
     rules: { 'no-restricted-imports': 'off', 'no-restricted-globals': 'off', 'no-restricted-syntax': 'off' },
   },
   {

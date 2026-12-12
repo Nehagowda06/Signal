@@ -8,6 +8,9 @@ verify_jwt = false
 [functions.proof-file]
 verify_jwt = false
 
+[functions.stripe-webhook]
+verify_jwt = false
+
 # Local only: by default the CLI ends the instance after each response, so background sends (`EdgeRuntime.waitUntil`,
 # which the SDK uses) never finish.
 [edge_runtime]

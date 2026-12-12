@@ -86,6 +86,7 @@ export function installPrompt(workflow, builder) {
     'Keep the existing business logic and error responses. Verify the signature on the raw body with ctx.verify.',
     'Wrap each database write or outbound call in ctx.step or ctx.fetch, and throw when a write returns an error.',
     `Use these exact step names where one fits: ${STEP_NAMES.join(', ')}.`,
+    workflow === 'supabase' ? 'Set verify_jwt = false for the webhook function: Stripe sends no Supabase token, and the signature check replaces it.' : '',
     'Read SIGNAL_API_KEY and SIGNAL_INGEST_URL from server-side environment variables. Never use them in browser code and never log them.',
     BUILDER_NOTE[builder] ?? '',
     '',

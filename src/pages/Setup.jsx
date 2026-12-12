@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Circle, Clipboard, Download, KeyRound, ShieldCheck, Terminal } from 'lucide-react';
 import { Eyebrow } from '../components/UI';
 import BrandLogo from '../components/BrandLogo';
+import BuilderGuide from '../components/console/BuilderGuide';
 import { ErrorState, Loading } from '../components/console/States';
 import WebhookDiagnosis from '../components/console/WebhookDiagnosis';
 import { BUILDERS } from '../components/console/FixPrompt';
@@ -133,6 +134,7 @@ function SetupFlow({ project }) {
           <div className="setup-code-head"><span><Terminal size={13}/> 3. {snippet.file}</span><button onClick={() => copy(snippet.code, 'Snippet')}><Clipboard size={13}/>Copy snippet</button></div>
           <pre className="setup-code-block"><code>{snippet.code}</code></pre>
           <div className="setup-ai-prompt"><b>Or give this to your AI builder</b><p>Includes the pattern above and notes for {BUILDERS.find(item => item.id === builder)?.name}. It contains no key.</p><button type="button" onClick={() => copy(installPrompt(project.workflow, builder), 'Prompt')}>Copy AI-builder prompt <Clipboard size={12}/></button></div>
+          <BuilderGuide workflow={project.workflow} builder={builder} name={BUILDERS.find(item => item.id === builder)?.name}/>
           <div className="setup-panel-actions"><span>Deploy, then check the connection.</span><button className="button button-blue" onClick={() => setStep(2)}>Continue to verify <ArrowRight size={14}/></button></div>
         </>}
         {step === 2 && <>

@@ -28,4 +28,4 @@ When an event gets a processed delivery that satisfies its rule, incidents of th
 ## Limits (not built)
 - Rules apply from when they exist: earlier deliveries are not re-judged.
 - A rule edited while an incident is open: the incident resolves against the rule as it is then.
-- UI for rules (Settings section): next step. Until then the API is the only way to add or disable one.
+- UI: Settings → "Expected steps" (card 05, existing tokens/components, no new page): list with on/off switch and delete, add form (source, event type or `prefix.*`, required steps, at-least-one-of). A switch or add makes the rule a `user` rule. Names are comma/space separated and checked in the browser with the same patterns as the server (a test pins them); the server validates again. Rendered as text only.

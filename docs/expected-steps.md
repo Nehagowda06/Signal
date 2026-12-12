@@ -13,7 +13,7 @@ Per environment, one row per (provider, event type): `steps` = all must be ok, `
 - **user:** `POST /v1/projects/{id}/environments/{env}/step-rules` creates or replaces a rule (becomes `user`). To keep one off, send `enabled=false`; `DELETE` restores the default (a starter name seen again adds an `auto` rule).
 - Starter names (user-approved 2026-12-11; pasted into customer code, do not rename): `apply_payment` ← checkout.session.completed, invoice.paid · `sync_subscription` ← customer.subscription.created/updated · `revoke_access` ← customer.subscription.deleted · `apply_refund` ← charge.refunded · `flag_payment_failed` ← invoice.payment_failed. `payment_intent.succeeded`: no default (many apps legitimately do nothing).
 
-## Detection (kind `payment_not_applied`, high, evidence)
+## Detection (kind `payment_not_applied`, high, evidence; provider `resend` → `email_status_not_applied`, see docs/resend.md)
 Fires for a processed delivery of a TRUSTED event (valid signature) when its steps do not satisfy the rule AND no other processed valid delivery of the same event does (so arrival order does not matter). Not for unverified, failed, duplicate (`skipped_duplicate`) or synthetic deliveries. One link per event (`e:provider:event_id`): a retry that fails the same way is a replay. Subject `provider:event_type` → one incident for many events. Evidence = required / missing / reported steps (+ failed step and its code); step names are scrubbed again before display.
 
 ## Recovery

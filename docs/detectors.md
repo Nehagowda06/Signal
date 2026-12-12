@@ -13,6 +13,7 @@ Code: detectors `apps/worker/src/detectors/`, job queue `packages/db/src/jobs.ts
 | slow | client duration ≥ ratio × DOCUMENTED provider timeout | low | evidence / medium (client-reported) | provider | delivery |
 | env_mismatch | payload livemode ≠ key env (flag from ingest) | high | evidence / high | provider | delivery |
 | payment_not_applied (P2.4) | processed delivery of a trusted event whose steps do not satisfy the enabled expected-step rule, and no other delivery of that event does | high | evidence / high | `provider:event_type` | event |
+| email_status_not_applied (P2.7) | same as payment_not_applied, for provider `resend` (rule step `email_status_update`) | high | evidence / high | `resend:event_type` | event |
 | env_var_missing (P2.5) | latest `config` report shows the name as not set (state job, queue `config`) | high | evidence / high | the variable name | none (name + stretch start) |
 | outbound_no_timeout / _timeout / _http_error / _slow | ctx.fetch summary: no timeout set / outcome timeout / http_error / ok but ≥ OUTBOUND_SLOW_MS | low / medium / medium / low | evidence / high | host | delivery+host |
 

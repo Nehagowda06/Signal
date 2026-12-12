@@ -5,7 +5,7 @@ import type {
   WebhookContext, WebhookOptions,
 } from './types';
 import {
-  ENV_NAMES_MAX, ENV_NAME_RE, ENV_PREFIX, KEY_RE, LIMITS, PROVIDER_RE, VERSION, clampMs, contentClass, detectRuntime, errorInfo, g, hostOf, isBrowser, isThenable, judgeDbResult, safeId, safeType, slug,
+  ENV_NAMES_MAX, ENV_NAME_RE, ENV_PREFIX, KEY_RE, LIMITS, PROVIDER_RE, VERSION, clampMs, contentClass, detectRuntime, errorInfo, g, hostOf, isBrowser, isThenable, judgeDbResult, safeId, safeSeconds, safeType, slug,
 } from './util';
 
 const DEPLOY_ENVS = new Set(['production', 'preview', 'development', 'unknown']);
@@ -610,7 +610,6 @@ function statusOf(result: unknown): number | undefined {
   }
 }
 
-const safeSeconds = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 4_102_444_800 ? v : undefined);
 const safeVersion = (v: unknown): string | undefined => (typeof v === 'string' && /^[A-Za-z0-9._-]{1,40}$/.test(v) ? v : undefined);
 
 /** Stripe-shaped event (id, type, livemode, created, api_version, data.object.{object,id}). Nothing else is read. Another shape → no identity (use `event` / ctx.meta). */

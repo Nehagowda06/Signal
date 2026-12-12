@@ -19,11 +19,21 @@ const STARTER: ReadonlyMap<string, readonly string[]> = new Map([
   ['stripe:customer.subscription.updated', ['sync_subscription']],
   ['stripe:customer.subscription.deleted', ['revoke_access']],
   ['stripe:charge.refunded', ['apply_refund']],
+  // P2.7: Resend reports an email delivered / bounced; the app should record it. (complained, delivery_delayed: no default.)
+  ['resend:email.delivered', ['email_status_update']],
+  ['resend:email.bounced', ['email_status_update']],
 ]);
 // A Map keyed by provider:type, never an object: event types come from customer data (`constructor` must not hit a prototype).
 export const starterStepsFor = (provider: string, eventType: string): readonly string[] => STARTER.get(`${provider}:${eventType}`) ?? [];
 export const STARTER_STEP_RULES: readonly { provider: string; eventType: string; steps: readonly string[] }[] =
   [...STARTER].map(([k, steps]) => ({ provider: k.slice(0, k.indexOf(':')), eventType: k.slice(k.indexOf(':') + 1), steps }));
+
+/**
+ * Incident kind a missed rule opens. The rule table has no kind column: the provider decides. Resend rules are about email status
+ * (own kind, own alert subject); everything else is a payment-style "event arrived, app did not apply it".
+ */
+export const stepRuleIncidentKind = (provider: string): 'payment_not_applied' | 'email_status_not_applied' =>
+  provider === 'resend' ? 'email_status_not_applied' : 'payment_not_applied';
 
 export const STEP_RULE_EVENT_TYPE_RE = /^[A-Za-z0-9_:.-]{1,98}(?:\.\*)?$/;
 export const STEP_RULE_STEP_RE = /^[a-z0-9_.:-]{1,64}$/;

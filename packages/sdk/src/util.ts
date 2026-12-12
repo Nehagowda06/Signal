@@ -71,6 +71,7 @@ const ID_RE = /^[A-Za-z0-9_\-:.]{1,100}$/;
 export function safeId(v: unknown, max = 100): string | undefined {
   return typeof v === 'string' && v.length <= max && ID_RE.test(v) ? v : undefined;
 }
+export const safeSeconds = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 4_102_444_800 ? v : undefined);
 const TYPE_RE = /^[a-z0-9_.:-]{1,100}$/;
 export const safeType = (v: unknown, max = 100): string | undefined => (typeof v === 'string' && v.length <= max && TYPE_RE.test(v) ? v : undefined);
 

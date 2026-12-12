@@ -60,7 +60,7 @@ export async function processDelivery(
       { provider: facts.provider, eventId: facts.eventId, deliveryId: facts.deliveryId, extraIncidentIds: record.incidentIds },
       o.ctx.now,
     );
-    // The event now satisfies its rule: recover the payment_not_applied incidents it was linked to (only when ALL their events did).
+    // The event now satisfies its rule: recover the step-rule incidents (payment / email status) it was linked to (only when ALL their events did).
     if (rule !== null && facts.ruleEventSatisfied === true && facts.eventId !== null) {
       resolved.push(...await resolveSatisfiedStepIncidents(tx, {
         environmentId: o.environmentId, provider: facts.provider, eventId: facts.eventId, subjectKey: subjectOf(facts.provider, facts.eventType), rule, now: o.ctx.now,

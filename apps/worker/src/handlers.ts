@@ -1,4 +1,4 @@
-import { payloadId, processMonitorJob, refreshReadiness, withWorkerTx, type ClaimedJob, type Pool } from '@signal/db';
+import { payloadId, processConfigJob, processMonitorJob, refreshReadiness, withWorkerTx, type ClaimedJob, type Pool } from '@signal/db';
 import type { AlertSettings, Clock, Logger } from '@signal/shared';
 import { planAlertJob } from './alerts/plan';
 import type { DetectContext } from './detectors';
@@ -21,6 +21,15 @@ export function readinessHandler(pool: Pool, o: { clock: Clock; windowMs: number
   return async (job: ClaimedJob) => {
     const environmentId = payloadId(job.payload, 'environment_id');
     await withWorkerTx(pool, job.projectId, (tx) => refreshReadiness(tx, { projectId: job.projectId, environmentId, now: o.clock.now(), windowMs: o.windowMs }));
+  };
+}
+
+/** `config` queue: payload {environment_id}. Makes the missing-variable incidents match the latest reports (open on missing, resolve on set). */
+export function configHandler(pool: Pool, o: { clock: Clock; logger: Logger }): JobHandler {
+  return async (job: ClaimedJob) => {
+    const environmentId = payloadId(job.payload, 'environment_id');
+    const r = await processConfigJob(pool, { projectId: job.projectId, environmentId, now: o.clock.now() });
+    o.logger.info({ jobId: job.id, result: r }, 'config reports synced');
   };
 }
 

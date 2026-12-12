@@ -3363,7 +3363,8 @@
                 "outbound_http_error",
                 "outbound_slow",
                 "monitor_down",
-                "payment_not_applied"
+                "payment_not_applied",
+                "env_var_missing"
               ]
             },
             "required": true
@@ -4377,7 +4378,8 @@
                 "outbound_http_error",
                 "outbound_slow",
                 "monitor_down",
-                "payment_not_applied"
+                "payment_not_applied",
+                "env_var_missing"
               ]
             }
           }
@@ -5358,6 +5360,43 @@
                             "sdk_instance",
                             "dropped",
                             "retried"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "config"
+                            },
+                            "sdk_instance": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "checked": {
+                              "minItems": 1,
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+                              }
+                            },
+                            "missing": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+                              }
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "sdk_instance",
+                            "checked",
+                            "missing"
                           ]
                         }
                       ],
@@ -6801,7 +6840,8 @@
               "outbound_http_error",
               "outbound_slow",
               "monitor_down",
-              "payment_not_applied"
+              "payment_not_applied",
+              "env_var_missing"
             ]
           },
           "enabled": {
@@ -7322,6 +7362,7 @@
                         "PROC_STEP_MISSING",
                         "PROC_INCOMPLETE",
                         "PROC_SLOW",
+                        "ENV_VAR_MISSING",
                         "DUP_DOUBLE_PROCESSED",
                         "ENV_MODE_MISMATCH",
                         "NET_NO_TIMEOUT",
@@ -7882,7 +7923,8 @@
                     "outbound_http_error",
                     "outbound_slow",
                     "monitor_down",
-                    "payment_not_applied"
+                    "payment_not_applied",
+                    "env_var_missing"
                   ]
                 },
                 "status": {
@@ -7972,7 +8014,8 @@
               "outbound_http_error",
               "outbound_slow",
               "monitor_down",
-              "payment_not_applied"
+              "payment_not_applied",
+              "env_var_missing"
             ]
           },
           "subjectKey": {
@@ -8092,6 +8135,7 @@
                   "PROC_STEP_MISSING",
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
+                  "ENV_VAR_MISSING",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",
@@ -8181,7 +8225,8 @@
               "outbound_http_error",
               "outbound_slow",
               "monitor_down",
-              "payment_not_applied"
+              "payment_not_applied",
+              "env_var_missing"
             ]
           },
           "subjectKey": {
@@ -8301,6 +8346,7 @@
                   "PROC_STEP_MISSING",
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
+                  "ENV_VAR_MISSING",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",
@@ -8362,6 +8408,7 @@
                   "PROC_STEP_MISSING",
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
+                  "ENV_VAR_MISSING",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",

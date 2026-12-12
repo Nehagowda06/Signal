@@ -38,7 +38,8 @@ Deferred: P1.0 `migrator` role → deployment · P1.8 `SIG_MODE_MISMATCH` → Ph
 | P2.2 Stripe adapter | partial: event fields (id, type, livemode, created, api_version, object type + id) read from the verified event only, stored order-independently; planted customer data never leaves; real Stripe 23.3.0 signing + verification in tests; 8 event types; object ID limit 64 → 100. Open: fixtures are written from docs, not real events (replace when you send real ones); Stripe timeout stays unset (docs give no number) |
 | P2.3 Supabase result helper | done: `ctx.db(name, result, {expectRows})` returns the result untouched; `error` → failed step with only the PG/PostgREST code; fewer rows than `expectRows` → failed step; no row info (a write without `.select()`/count) is never judged, one warning. Fix codes PROC_DB_ERROR, PROC_DB_ZERO_ROWS (hints: RLS, wrong filter, missing row, admin key server-side only; builder notes checked against Supabase docs). Limit: on its own the incident exists only when the handler FAILS after the step; the handler that swallows the error and answers 2xx is covered by P2.4 |
 | P2.4 Expected-step rules | done: server side (docs/expected-steps.md): table `expected_step_rules` (worker_core may only read + add), kind `payment_not_applied` (high, live alert ON), rules off until a user sets one or a starter step name is first seen (auto), five starter names, family `prefix.*` + any_of, order-independent, one incident per subject across events, auto-resolve only when every linked event recovered, fix code PROC_STEP_MISSING (db steps route to PROC_DB_*), dashboard API (list / create-or-replace / delete, 50 per environment, rate limited, audited). Settings section "Expected steps" (list, switch, delete, add; no new page). Not browser-checked against a running stack: build, lint and 16 new web tests pass, nothing clicked |
-| P2.5 wrapper + env check · P2.6 diagnosis · P2.7 Resend · P2.8 quickstarts · P2.9 readiness | not |
+| P2.5 Edge wrapper + env check | done: SDK `edge()` (Request-first `webhook()`, Response untouched, rethrow original) and `requireEnv()` (names only); ingest record `config` + table `config_reports` + queue `config`; incident `env_var_missing` per variable (high, live alert ON, auto-resolve when set, new stretch = new incident); fix code ENV_VAR_MISSING; SDK 9.5 KB min+gzip; Deno + Node runtime smoke extended. docs/edge-and-env.md. **Not built:** dashboard view of checked names; Bun / Node 20 / Node 24 runs (not installed here) |
+| P2.6 diagnosis · P2.7 Resend · P2.8 quickstarts · P2.9 readiness | not |
 
 Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested against a local stand-in registry (publishing not decided).
 
@@ -47,7 +48,7 @@ All Phase 01 work merged into `main` (PR #5, f931ae0, 2026-12-11).
 Redundant old locals: `p1/win-portability-fixes`, `p1/openapi-monitors`, `p1/monitor-run-now`, `p1/api-contract`.
 
 ## Migrations
-Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `1765361000000_alert_delivery_read`, `1765361100000_env_pings`, `1765361200000_retention_health` (creates role `worker_retention`; needs CREATEROLE), `1765361300000_readiness`, `1765361400000_event_provider_meta` (nullable columns, P2.2), `1765361500000_expected_step_rules` (new table + kind CHECKs widened, P2.4; the worker role is granted on it). `/readyz` fails on Supabase until applied.
+Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `1765361000000_alert_delivery_read`, `1765361100000_env_pings`, `1765361200000_retention_health` (creates role `worker_retention`; needs CREATEROLE), `1765361300000_readiness`, `1765361400000_event_provider_meta` (nullable columns, P2.2), `1765361500000_expected_step_rules` (new table + kind CHECKs widened, P2.4; the worker role is granted on it), `1765361600000_config_reports` (new table + kind CHECKs widened, P2.5). `/readyz` fails on Supabase until applied.
 
 ## Tests (full local run 2026-12-11, Windows 11 + Testcontainers, top of the stack)
 - 1217 pass, 5 skipped, 0 fail: shared 444, sdk 69 (+4 runtime-matrix: runtimes not installed here), db 182, api 251 (+1 opt-in live), worker 254, web 17. Lint, typecheck, build clean. Both new migrations down + up checked once by temp test.
@@ -64,6 +65,9 @@ Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `176536
 - P2.4: 1367 pass, 7 skipped, 0 fail (full run with Deno); `pnpm smoke:tenant` 66, `pnpm smoke:ingest` 3, `pnpm demo` pass. Lint, typecheck, build clean; `pnpm audit --prod` none. Migration down + up checked once by hand with rows of the new kind present (not a permanent test).
 - Existing tests edited (listed, additive): openapi-contract test exercises the three new operations. No other test touched.
 - Earlier flaky `/readyz 503 when DB gone` and worker boot smoke passed in this run (not reproduced); the test-database creation time still grows with every migration.
+
+- P2.5: 1458 pass, 7 skipped, 0 fail (full run with Deno; Node current + Deno + edge-like runtimes ran, Node 20/24 + Bun not installed); `pnpm smoke:tenant` 66, `pnpm smoke:ingest` 3, `pnpm demo` pass. Lint, typecheck, build clean; `pnpm audit --prod` none. Migration down + up checked once by hand with rows present (not a permanent test). `pnpm smoke:edge` (Supabase CLI + Docker images) not run for P2.5.
+- Existing tests edited (listed, additive): SDK runtime matrix smoke script + test now also run `edge()` and `requireEnv()` (expected record kinds list gains config/start/verified/finish; canary value added to the leak check). No other test touched.
 
 ## Needs the user
 1. Apply the five migrations to Supabase.

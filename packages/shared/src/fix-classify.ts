@@ -121,6 +121,7 @@ export function classifyMonitorCheck(i: { result: string | null; error: string |
 }
 
 const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' | 'signature_invalid' | 'payment_not_applied'>, FixCode>> = {
+  env_var_missing: 'ENV_VAR_MISSING',
   unverified: 'SIG_UNVERIFIED',
   double_processed: 'DUP_DOUBLE_PROCESSED',
   incomplete: 'PROC_INCOMPLETE',

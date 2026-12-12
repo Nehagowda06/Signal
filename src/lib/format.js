@@ -43,4 +43,5 @@ export const RULE_TEXT = {
   outbound_slow: 'An outbound call was slow.',
   monitor_down: 'An API monitor is failing.',
   payment_not_applied: 'A handler finished but did not report a step that your rule requires.',
+  env_var_missing: 'Your function reported that a setting (environment variable) it needs has no value.',
 };

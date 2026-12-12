@@ -114,3 +114,31 @@ describe('SDK end-to-end against the real ingest API + Postgres', () => {
     expect(m.stats()).toMatchObject({ dropped: 0, rejected: 0 });
   });
 });
+
+describe('P2.5 against the real API + Postgres', () => {
+  it('requireEnv reports names only: the missing name is stored as not present, set names as present, no value anywhere', async () => {
+    const t = await tenant();
+    const CANARY = 'canary-env-value-0002';
+    const m = createMonitor({ apiKey: t.secret, ingestUrl: url, delivery: 'await' });
+    expect(await m.requireEnv(['SET_ONE', 'MISSING_ONE'], (n) => (n === 'SET_ONE' ? CANARY : undefined))).toEqual(['MISSING_ONE']);
+    const rows = await q<{ name: string; present: boolean }>('SELECT name, present FROM config_reports WHERE project_id = $1 ORDER BY name', [t.projectId]);
+    expect(rows).toEqual([{ name: 'MISSING_ONE', present: false }, { name: 'SET_ONE', present: true }]);
+    expect(JSON.stringify(await q('SELECT * FROM config_reports', []))).not.toContain(CANARY);
+    expect(await q("SELECT 1 FROM jobs WHERE project_id = $1 AND queue = 'config' AND status = 'pending'", [t.projectId])).toHaveLength(1);
+  });
+
+  it('edge(): a Response >= 400 and a throw are stored as failed deliveries; the Response and the original error come back unchanged', async () => {
+    const t = await tenant();
+    const m = createMonitor({ apiKey: t.secret, ingestUrl: url, delivery: 'await' });
+    const refused = new Response('no', { status: 500 });
+    expect(await m.edge({ provider: 'stripe' }, (_req, ctx) => { ctx.verify(() => event('evt_edge_1')); return refused; })(new Request('http://localhost/fn', { method: 'POST', body: 'x' }))).toBe(refused);
+    const boom = new Error('edge exploded');
+    await expect(m.edge({ provider: 'stripe' }, (_req, ctx) => { ctx.verify(() => event('evt_edge_2')); throw boom; })(new Request('http://localhost/fn'))).rejects.toBe(boom);
+    await m.flush();
+    const rows = await q<{ event_id: string; outcome: string; http_status_returned: number | null }>('SELECT event_id, outcome, http_status_returned FROM deliveries WHERE project_id = $1 ORDER BY event_id', [t.projectId]);
+    expect(rows).toEqual([
+      { event_id: 'evt_edge_1', outcome: 'failed', http_status_returned: 500 },
+      { event_id: 'evt_edge_2', outcome: 'failed', http_status_returned: null },
+    ]);
+  });
+});

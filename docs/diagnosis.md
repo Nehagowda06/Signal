@@ -34,4 +34,5 @@ Window = 7 days. "Ever received" counts at most 1000 rows and only what retentio
 ## Limits
 - One probe per environment. No headers, no body, no secrets.
 - Probe result rows stay in `monitor_checks` (retention applies as for monitors).
-- Dashboard view (Setup page card) is the next step; nothing in the UI calls these routes yet.
+## UI
+Setup page, step 3 (Verify), below "Nothing arrived?": card "Webhooks not arriving?" with a "Find out why" button (nothing is requested until it is pressed). Shows the summary, what Signal saw (Evidence), ranked explanations each marked Hypothesis with its next action, the endpoint check (add, change, check again, remove, refresh) and what Signal cannot tell. The probe URL is shown as text. Pre-check of the URL in the browser (`src/lib/diagnosisForm.js`); the server validates again. Not clicked in a running app (no local sign-in stack).

@@ -8,7 +8,7 @@ import { beatCore, every, runMaintenance } from './maintenance';
 import { CircuitBreaker } from './alerts/breaker';
 import { mailHandler } from './alerts/send';
 import { createEmailSender } from './alerts/sender';
-import { alertHandler, detectHandler, monitorHandler, readinessHandler } from './handlers';
+import { alertHandler, configHandler, detectHandler, monitorHandler, readinessHandler } from './handlers';
 import { createRunner, type QueueSpec } from './runner';
 import { sweepIncomplete } from './sweeper';
 
@@ -28,6 +28,7 @@ const detectCtx = () => ({ now: systemClock.now(), ...config.detect });
 const queues: Record<string, QueueSpec> = {
   detect: { handler: detectHandler(pool, detectCtx, config.readiness.debounceMs), concurrency: config.detectConcurrency },
   readiness: { handler: readinessHandler(pool, { clock: systemClock, windowMs: config.readiness.windowMs }), concurrency: 1 },
+  config: { handler: configHandler(pool, { clock: systemClock, logger }), concurrency: 1 },
   alert: { handler: alertHandler(pool, { clock: systemClock, settings: config.alerts, logger }), concurrency: config.alertConcurrency },
   monitor: { handler: monitorHandler(pool, { clock: systemClock, logger }), concurrency: config.monitorConcurrency },
 };

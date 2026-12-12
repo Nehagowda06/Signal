@@ -9,6 +9,7 @@ export const FIX_CATALOG_VERSION = 1;
 export const FIX_CODES = [
   'SIG_INVALID', 'SIG_MISSING_HEADER', 'SIG_BODY_NOT_RAW', 'SIG_TIMESTAMP_TOLERANCE', 'SIG_UNVERIFIED',
   'PROC_UNHANDLED', 'PROC_STEP_FAILED', 'PROC_DB_ERROR', 'PROC_DB_ZERO_ROWS', 'PROC_STEP_MISSING', 'PROC_INCOMPLETE', 'PROC_SLOW',
+  'ENV_VAR_MISSING',
   'DUP_DOUBLE_PROCESSED',
   'ENV_MODE_MISMATCH',
   'NET_NO_TIMEOUT', 'NET_TIMEOUT', 'NET_HTTP_ERROR', 'NET_SLOW',
@@ -225,6 +226,23 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
       ...WEBHOOK_FIELDS, ['required_steps', 'Required steps'], ['any_of_steps', 'Needs one of'], ['missing_steps', 'Missing or failed'],
       ['reported_steps', 'Reported steps'], ['failed_step', 'Failed step'], ['step_code', 'Step result'],
     ],
+  },
+  ENV_VAR_MISSING: {
+    title: 'A setting your function needs is not set',
+    observed: 'Your function checked its environment when it started and reported that the variable below had no value. Only the name was sent; Signal never sees the value.',
+    causes: [
+      'The secret was never added for this project or this environment (a preview or test copy often has different secrets than production).',
+      'The name in the code differs from the name that was saved, for example a typo or a different upper/lower case.',
+      'The value was saved to a different project, or only to a local file that is not deployed.',
+      'The variable is set, but empty.',
+    ],
+    steps: [
+      'Set the secret for the project that serves this function, using exactly the name shown. In Supabase: Edge Functions → Secrets in the dashboard, or the command "supabase secrets set" followed by NAME=value (with your own value) from a terminal.',
+      'Names starting with SUPABASE_ are provided by the platform and cannot be set by you; if one of those is missing, check that the function runs in the project you expect.',
+      'Check the spelling and case against the name in the code.',
+      'Call the function again (or wait for its next start) and check that this incident clears.',
+    ],
+    fields: [['name', 'Variable name'], ['reported_at', 'Reported at']],
   },
   PROC_INCOMPLETE: {
     title: 'Webhook handler started but never finished',

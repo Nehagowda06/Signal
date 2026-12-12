@@ -5,6 +5,9 @@ export const VERSION = '0.1.0';
 export const ENV_PREFIX = 'SIGNAL';
 export const KEY_RE = /^sig_(?:test|live)_[A-Za-z0-9_-]{43}$/;
 export const PROVIDER_RE = /^(?:stripe|resend|github|custom:[a-z0-9][a-z0-9_-]{0,39})$/;
+/** Environment-variable names `requireEnv` accepts (a copy of the server's pattern: a test pins both). */
+export const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,99}$/;
+export const ENV_NAMES_MAX = 50;
 export const LIMITS = { maxSteps: 20, maxCalls: 50, maxErrorMessage: 500, maxMs: 3_600_000, maxBatch: 25, maxBodyBytes: 60_000 } as const;
 
 interface Globals {

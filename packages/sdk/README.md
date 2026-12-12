@@ -31,6 +31,8 @@ export const POST = monitor.webhook({ provider: 'stripe' }, async (ctx, req: Req
 | `ctx.skippedDuplicate()` | Your dedupe worked (good, not an incident). |
 | `ctx.meta({…})` | Add identity the verifier result lacked; only used after a successful `verify`. |
 | `ctx.fetch(label, url, init?, {timeoutMs?})` | `fetch` + report of **host only** (never path/query), status, ms, `timeout_set`. Timeouts are opt-in: the SDK never changes yours. |
+| `monitor.edge({provider}, (request, ctx, ...rest) => Response)` | `webhook()` for `Deno.serve` / `serve`: returns `(request) => Promise<Response>`. Your Response comes back as the same object (status ≥ 400 = failed); a throw is recorded and rethrown unchanged. Never reads the body. |
+| `monitor.requireEnv(names, getter?)` | Call once at start: `const missing = await monitor.requireEnv(['STRIPE_SECRET_KEY'], (n) => Deno.env.get(n))`. Reports which names have no value (names only, never values) and returns them. Opens an `env_var_missing` incident; clears when a later start finds it set. |
 | `monitor.ping()` / `sendTestEvent()` / `flush()` / `close()` | Check key+URL; send one synthetic delivery; send now (bounded); flush then stop. |
 
 Outcome: handler throws → `failed`; returns a status ≥ 400 → `failed`; `skippedDuplicate()` → `skipped_duplicate`; else `processed`.

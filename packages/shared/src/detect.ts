@@ -4,6 +4,8 @@ export const INCIDENT_KINDS = [
   'outbound_no_timeout', 'outbound_timeout', 'outbound_http_error', 'outbound_slow', 'monitor_down',
   // P2.4: a processed delivery did not report a step the environment's rule requires.
   'payment_not_applied',
+  // P2.5: the customer's function reported an environment variable it needs as not set (names only, never values).
+  'env_var_missing',
 ] as const;
 export type IncidentKind = (typeof INCIDENT_KINDS)[number];
 
@@ -20,7 +22,7 @@ export const AUTO_RESOLVE_KINDS: readonly IncidentKind[] = ['failed', 'incomplet
 export const SEVERITY_BY_KIND: Readonly<Record<IncidentKind, Severity>> = {
   failed: 'high', signature_invalid: 'medium', unverified: 'high', double_processed: 'high', incomplete: 'high',
   slow: 'low', env_mismatch: 'high', outbound_no_timeout: 'low', outbound_timeout: 'medium', outbound_http_error: 'medium',
-  outbound_slow: 'low', monitor_down: 'high', payment_not_applied: 'high',
+  outbound_slow: 'low', monitor_down: 'high', payment_not_applied: 'high', env_var_missing: 'high',
 };
 
 export type EvidenceValue = string | number | boolean | null;

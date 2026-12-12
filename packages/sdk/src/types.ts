@@ -104,6 +104,9 @@ export interface WebhookContext {
   fetch(label: string, input: string | URL | Request, init?: RequestInit, options?: FetchOptions): Promise<Response>;
 }
 
+/** Reads one environment variable: `(n) => Deno.env.get(n)` / `(n) => process.env[n]`. May throw (e.g. a runtime without permission): that name is then not judged. */
+export type EnvGetter = (name: string) => string | undefined;
+
 export interface FlushResult {
   /** Records still buffered or in flight when flush returned. */
   pending: number;
@@ -137,6 +140,19 @@ export interface Monitor {
   readonly enabled: boolean;
   /** Wrap a webhook handler. The wrapped function returns your handler's result and throws your handler's ORIGINAL error. */
   webhook<A extends unknown[], R>(options: WebhookOptions, handler: (ctx: WebhookContext, ...args: A) => R | Promise<R>): (...args: A) => Promise<R>;
+  /**
+   * Same as `webhook()` for a server handler that takes the platform's `Request` first (Deno.serve / serve): returns `(request) => Promise<Response>`.
+   * `handler(request, ctx)` gets the same `ctx` as in `webhook()`. The Response you return is passed back untouched (the same object) and its
+   * status is recorded (≥ 400 = failed); an uncaught throw is recorded as a failed delivery and your ORIGINAL error is rethrown, so the platform
+   * still answers 500. The request body is never read or cloned. Never throws on its own.
+   */
+  edge<A extends unknown[], R>(options: WebhookOptions, handler: (request: Request, ctx: WebhookContext, ...rest: A) => R | Promise<R>): (request: Request, ...rest: A) => Promise<R>;
+  /**
+   * Checks that these environment variables have a value (not undefined, not empty) and reports which do not: NAMES only, never values.
+   * Call it once when your function starts: `const missing = await monitor.requireEnv(['STRIPE_SECRET_KEY'], (n) => Deno.env.get(n))`.
+   * Without `getter` it uses the `getEnv` option. A name the getter throws on is not judged. Returns the missing names; never throws.
+   */
+  requireEnv(names: readonly string[], getter?: EnvGetter): Promise<string[]>;
   /** Proves the key + URL work and which environment the key feeds. Never throws. */
   ping(): Promise<PingResult>;
   /** Sends one synthetic delivery (ignored by detectors) and waits for the server to accept it. Never throws. */

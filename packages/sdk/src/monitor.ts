@@ -1,11 +1,11 @@
 import { rejectReasonFor } from '@signal/shared/sig-patterns';
 import { Transport } from './transport';
 import type {
-  DbOptions, EventMeta, FetchOptions, FlushResult, Internals, Monitor, MonitorOptions, MonitorStats, PingResult, TestEventResult, VerifyOptions,
+  DbOptions, EnvGetter, EventMeta, FetchOptions, FlushResult, Internals, Monitor, MonitorOptions, MonitorStats, PingResult, TestEventResult, VerifyOptions,
   WebhookContext, WebhookOptions,
 } from './types';
 import {
-  ENV_PREFIX, KEY_RE, LIMITS, PROVIDER_RE, VERSION, clampMs, contentClass, detectRuntime, errorInfo, g, hostOf, isBrowser, isThenable, judgeDbResult, safeId, safeType, slug,
+  ENV_NAMES_MAX, ENV_NAME_RE, ENV_PREFIX, KEY_RE, LIMITS, PROVIDER_RE, VERSION, clampMs, contentClass, detectRuntime, errorInfo, g, hostOf, isBrowser, isThenable, judgeDbResult, safeId, safeType, slug,
 } from './util';
 
 const DEPLOY_ENVS = new Set(['production', 'preview', 'development', 'unknown']);
@@ -65,11 +65,43 @@ function passthrough<A extends unknown[], R>(handler: Handler<A, R>): (...args: 
   return async (...args) => handler(NOOP_CTX, ...args);
 }
 
+/** Reads each valid, distinct name once. The value is only tested for "has content" and dropped: it never reaches a record, a log or a return value. */
+function checkEnv(names: readonly string[], read: EnvGetter | undefined, warn: (cls: string, message: string) => void): { checked: string[]; missing: string[] } {
+  const checked: string[] = [];
+  const missing: string[] = [];
+  if (read === undefined) {
+    warn('config', 'requireEnv(): no getter given and no getEnv option; nothing was checked');
+    return { checked, missing };
+  }
+  const seen = new Set<string>();
+  let invalid = 0;
+  for (const name of Array.isArray(names) ? names : []) {
+    if (typeof name !== 'string' || !ENV_NAME_RE.test(name)) { invalid++; continue; }
+    if (seen.has(name)) continue;
+    if (seen.size >= ENV_NAMES_MAX) { invalid++; continue; }
+    seen.add(name);
+    let value: unknown;
+    try {
+      value = read(name);
+    } catch {
+      warn('config', 'requireEnv(): the getter threw for a name; that name was not judged');
+      continue;
+    }
+    checked.push(name);
+    if (typeof value !== 'string' || value === '') missing.push(name);
+  }
+  if (invalid > 0) warn('config', `requireEnv(): ${invalid} name(s) ignored (letters, digits and _ only, at most ${ENV_NAMES_MAX} names)`);
+  return { checked, missing };
+}
+
 const EMPTY_STATS: MonitorStats = { enabled: false, buffered: 0, sent: 0, dropped: 0, retried: 0, rejected: 0, lastErrorCode: undefined };
 function disabledMonitor(): Monitor {
   return {
     enabled: false,
     webhook: (_o, handler) => passthrough(handler),
+    edge: (_o, handler) => async (request, ...rest) => handler(request, NOOP_CTX, ...rest),
+    // Not sending, but still answering locally: a missing variable is worth knowing about even when reporting is off.
+    requireEnv: (names, getter) => Promise.resolve(checkEnv(names, getter, (_c, message) => { warnRaw(undefined, message); }).missing),
     ping: () => Promise.resolve({ ok: false, error: 'disabled' }),
     sendTestEvent: () => Promise.resolve({ ok: false, deliveryId: '' }),
     flush: () => Promise.resolve({ pending: 0, dropped: 0 }),
@@ -200,6 +232,25 @@ function build(options: MonitorOptions): Monitor {
       if (run) await guardAsync(() => run.finish({ threw: false, result }));
       return result;
     };
+  }
+
+  function edge<A extends unknown[], R>(opts: WebhookOptions, handler: (request: Request, ctx: WebhookContext, ...rest: A) => R | Promise<R>): (request: Request, ...rest: A) => Promise<R> {
+    const wrapped = webhook(opts, (ctx: WebhookContext, request: Request, ...rest: A) => handler(request, ctx, ...rest));
+    return (request, ...rest) => wrapped(request, ...rest);
+  }
+
+  async function requireEnv(names: readonly string[], getter?: EnvGetter): Promise<string[]> {
+    try {
+      const { checked, missing } = checkEnv(names, getter ?? options.getEnv, warn);
+      if (checked.length > 0 && !closed) {
+        transport.enqueue({ kind: 'config', sdk_instance: instance, checked, missing });
+        await deliver();
+      }
+      return missing;
+    } catch (err) {
+      fault(err);
+      return [];
+    }
   }
 
   async function guardAsync(fn: () => Promise<void>): Promise<void> {
@@ -515,6 +566,8 @@ function build(options: MonitorOptions): Monitor {
   return {
     enabled: true,
     webhook,
+    edge,
+    requireEnv,
     ping,
     sendTestEvent,
     flush,

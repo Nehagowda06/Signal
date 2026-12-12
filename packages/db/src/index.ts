@@ -20,3 +20,4 @@ export * from './maintenance';
 export * from './health';
 export * from './readiness';
 export { withRecipientTx, type RecipientTx } from './tx';
+export * from './config-reports';

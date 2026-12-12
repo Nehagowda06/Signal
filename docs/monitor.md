@@ -44,3 +44,6 @@ Test seams: `allowPrivate` (config `ALLOW_PRIVATE_TARGETS`, **refused when APP_E
 
 ## Not in this milestone
 Egress firewall (private + metadata denied at network layer), non-root, no cloud role = deploy-phase controls. gzip decoding (compressed body + assertions → `bad_json`). Dashboard read of checks, check-history retention = P1.9/P1.10. Fix text for `monitor_down`: P1.8 guide (`MON_*` codes, docs/fix-guidance.md).
+
+## Endpoint check (P2.6)
+A monitor of kind `endpoint_probe` is a one-GET check used only by the webhook diagnosis. It is not listed here, not counted in the quota or the overview, and never opens an incident. See `docs/diagnosis.md`.

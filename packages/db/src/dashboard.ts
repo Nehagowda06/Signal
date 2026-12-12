@@ -385,9 +385,9 @@ export async function getOverview(tx: UserTx, i: { projectId: string; env: EnvKi
   const bySeverity: Record<Severity, number> = { low: 0, medium: 0, high: 0 };
   for (const r of inc.rows) bySeverity[r.severity] = r.n;
 
-  const states = await c.query<{ state: MonitorState; n: number }>('SELECT state, count(*)::int AS n FROM monitors WHERE environment_id = $1 GROUP BY state', [envId]);
+  const states = await c.query<{ state: MonitorState; n: number }>(`SELECT state, count(*)::int AS n FROM monitors WHERE environment_id = $1 AND kind = 'http' GROUP BY state`, [envId]);
   const down = await c.query<{ id: string; name: string; last_checked_at: Date | null; last_error_code: string | null }>(
-    `SELECT id, name, last_checked_at, last_error_code FROM monitors WHERE environment_id = $1 AND state = 'down' ORDER BY last_checked_at DESC NULLS LAST, id LIMIT $2`,
+    `SELECT id, name, last_checked_at, last_error_code FROM monitors WHERE environment_id = $1 AND kind = 'http' AND state = 'down' ORDER BY last_checked_at DESC NULLS LAST, id LIMIT $2`,
     [envId, DOWN_LIST_MAX],
   );
   const byState: Partial<Record<MonitorState, number>> = {};

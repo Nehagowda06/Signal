@@ -9,6 +9,7 @@ import type { VerifiedUser } from './auth/verifier';
 import { alertLinkRoutes, emailWebhookRoutes } from './routes/alert-links';
 import { alertRoutes } from './routes/alerts';
 import { dashboardRoutes } from './routes/dashboard';
+import { diagnosisRoutes } from './routes/diagnosis';
 import { monitorRoutes } from './routes/monitors';
 import { stepRuleRoutes } from './routes/step-rules';
 import { ingestRoutes } from './routes/ingest';
@@ -143,6 +144,7 @@ export function buildApp(deps: AppDeps): App {
     alertRoutes(scope, { config, pool, clock });
     monitorRoutes(scope, { config, pool, clock });
     stepRuleRoutes(scope, { config, pool, clock });
+    diagnosisRoutes(scope, { config, pool, clock });
     dashboardRoutes(scope, { config, pool, clock });
     done();
   });

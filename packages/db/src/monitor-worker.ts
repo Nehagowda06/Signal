@@ -168,7 +168,7 @@ export async function loadMonitorFacts(tx: WorkerTx, monitorId: string): Promise
     last_class: CheckClass | null; last_status: number | null; last_ms: number | null; last_error_code: string | null; fail_streak: number;
   }>(
     `SELECT id, environment_id, name, host, state, state_seq, state_changed_at, last_class, last_status, last_ms, last_error_code, fail_streak
-     FROM monitors WHERE id = $1 AND project_id = $2`,
+     FROM monitors WHERE id = $1 AND project_id = $2 AND kind = 'http'`, // a probe (P2.6) never opens an incident
     [monitorId, tx.projectId],
   );
   const x = r.rows[0];

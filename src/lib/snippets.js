@@ -1,6 +1,12 @@
 // Static install content. No key or secret is ever interpolated: the app reads them from its own environment.
 
-const STEP = `  await ctx.step('update_subscription', async () => {
+// Step names Signal knows: it warns when a webhook of the matching event finished without them (expected-step rules).
+// Pasted into customer code: never rename. Kept in step with STARTER in packages/shared (web test pins the parity).
+export const STEP_NAMES = ['apply_payment', 'sync_subscription', 'revoke_access', 'apply_refund', 'flag_payment_failed', 'email_status_update'];
+
+const STEP = `  // Name each step after what it does. Signal knows: apply_payment, sync_subscription, revoke_access, apply_refund,
+  // flag_payment_failed, email_status_update.
+  await ctx.step('sync_subscription', async () => {
     const { error } = await db.from('subscriptions').upsert({ /* your fields */ });
     if (error) throw error; // a silent database error becomes a reported failure
   });`;
@@ -79,6 +85,7 @@ export function installPrompt(workflow, builder) {
     'Add reliability monitoring to my webhook handler using the file signal-sdk.mjs that I added to the project.',
     'Keep the existing business logic and error responses. Verify the signature on the raw body with ctx.verify.',
     'Wrap each database write or outbound call in ctx.step or ctx.fetch, and throw when a write returns an error.',
+    `Use these exact step names where one fits: ${STEP_NAMES.join(', ')}.`,
     'Read SIGNAL_API_KEY and SIGNAL_INGEST_URL from server-side environment variables. Never use them in browser code and never log them.',
     BUILDER_NOTE[builder] ?? '',
     '',

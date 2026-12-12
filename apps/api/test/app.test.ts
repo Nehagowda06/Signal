@@ -45,7 +45,7 @@ describe('health', () => {
     await dead.drop();
     const res = await app.inject('/readyz');
     expect(res.statusCode).toBe(503);
-  });
+  }, 180_000); // creating + migrating a database waits on the cluster-wide migration lock (grows with suites and migrations)
 });
 
 describe('request id', () => {

@@ -2,6 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { appendFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import Stripe from 'stripe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setupEdgeProof, until, type EdgeProof } from './edge-helpers';
 
@@ -14,6 +15,7 @@ const FORWARDER = 'signal-edge-forwarder';
 const UNUSED = 'studio,gotrue,realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,logflare,vector,supavisor';
 
 const COLD_SAMPLES = 5;
+const STRIPE_WEBHOOK_SECRET = ['whsec', 'test', 'x'.repeat(24)].join('_');
 const MEASURED = ['baseline', 'proof-file', 'proof-npm'];
 
 let proof: EdgeProof;
@@ -53,6 +55,8 @@ describe.skipIf(SUPABASE === undefined)('example Edge Functions in the Supabase 
     // container's network carries it to the API on this machine.
     const envFile = join(proof.project, 'smoke.env');
     writeFileSync(envFile, `SIGNAL_API_KEY=${proof.key}\nSIGNAL_INGEST_URL=http://127.0.0.1:${proof.apiPort}\n`);
+    // P2.8: the Stripe example's own settings (test values, assembled so they never look like real keys).
+    appendFileSync(envFile, `STRIPE_SECRET_KEY=${['sk', 'test', 'unused'].join('_')}\nSTRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}\n`);
     writeColdCopies();
     supabase(['start', '-x', UNUSED]);
     serve = spawn(SUPABASE as string, ['functions', 'serve', '--env-file', envFile], { cwd: proof.project, env: quietEnv, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -96,6 +100,27 @@ describe.skipIf(SUPABASE === undefined)('example Edge Functions in the Supabase 
       if (fn === 'proof-npm') expect(proof.tarballHits()).toBeGreaterThan(0);
     }, 300_000);
   }
+
+  // P2.8: the real runtime loads the pinned npm imports and verifies a Stripe signature. No database here (PostgREST is not
+  // started), so only paths that write nothing: the database path is covered under plain Deno (edge-example-stripe.test.ts).
+  it('stripe-webhook: boots, rejects a forged signature, acknowledges a verified event it does not handle', async () => {
+    const stripe = new Stripe('unused'); // only its webhook helpers
+    const call = async (secret: string): Promise<{ status: number; text: string } | undefined> => {
+      const payload = JSON.stringify({ id: 'evt_edge_1', object: 'event', type: 'payment_intent.succeeded', livemode: false, created: Math.floor(Date.now() / 1000), data: { object: { object: 'payment_intent', id: 'pi_1' } } });
+      const headers = { 'stripe-signature': stripe.webhooks.generateTestHeaderString({ payload, secret }) };
+      const res = await fetch(`${FUNCTIONS}/stripe-webhook`, { method: 'POST', headers, body: payload, signal: AbortSignal.timeout(60_000) }).catch(() => undefined);
+      if (res === undefined || res.status === 502 || res.status === 503) return undefined;
+      return { status: res.status, text: await res.text() };
+    };
+    const before = (await proof.deliveries()).length;
+    expect(await until('stripe-webhook to answer', () => call(STRIPE_WEBHOOK_SECRET), 120_000), output.slice(-3000)).toEqual({ status: 200, text: 'ignored' });
+    expect(await call(['whsec', 'wrong', 'w'.repeat(24)].join('_'))).toEqual({ status: 400, text: 'bad signature' });
+    const rows = await until('both deliveries', async () => {
+      const all = (await proof.deliveries()).slice(before);
+      return all.length >= 2 ? all : undefined;
+    });
+    expect(rows.map((r) => [r.provider, r.signature, r.outcome])).toEqual([['stripe', 'valid', 'processed'], ['stripe', 'invalid', null]]);
+  }, 300_000);
 
   it('cold start: first request to a new worker, with and without the SDK', async () => {
     for (const fn of MEASURED) {

@@ -5,7 +5,8 @@ import { createApi } from '../src/lib/api-client';
 import { RULE_TEXT } from '../src/lib/format';
 import { createRequest } from '../src/lib/http';
 import { bodyOf, EMPTY_MONITOR, formOf, parseStatuses } from '../src/lib/monitorForm';
-import { CHECK_SNIPPET, installPrompt, SNIPPETS } from '../src/lib/snippets';
+import { CHECK_SNIPPET, installPrompt, SNIPPETS, STEP_NAMES } from '../src/lib/snippets';
+import { STARTER_STEP_RULES } from '../packages/shared/src/step-rules';
 
 function fake(response) {
   const calls = [];
@@ -75,6 +76,28 @@ describe('install snippets use only what the SDK really has', () => {
     expect(names(all, 'ctx')).toEqual(expect.arrayContaining(['verify', 'step']));
     expect(all).toContain('createMonitor({ getEnv');
     expect(`${all}${installPrompt('supabase', 'lovable')}`).not.toMatch(/sig_(test|live)_/);
+  });
+});
+
+describe('step names in pasted code switch rules on', () => {
+  const starters = [...new Set(STARTER_STEP_RULES.flatMap(rule => rule.steps))].sort();
+
+  it('the listed names are exactly the ones Signal knows', () => {
+    expect([...STEP_NAMES].sort()).toEqual(starters);
+  });
+  it('every snippet and prompt uses only those names', () => {
+    for (const [workflow, snippet] of Object.entries(SNIPPETS)) {
+      const used = [...snippet.code.matchAll(/ctx\.step\('([^']+)'/g)].map(match => match[1]);
+      expect(used.length, workflow).toBeGreaterThan(0);
+      for (const name of used) expect(starters, workflow).toContain(name);
+      for (const name of starters) expect(installPrompt(workflow, 'lovable'), workflow).toContain(name);
+    }
+  });
+  it('the Stripe example function uses only those names', async () => {
+    const source = (await import('../examples/supabase-stripe/supabase/functions/stripe-webhook/index.ts?raw')).default;
+    const used = [...source.matchAll(/step: '([^']+)'/g)].map(match => match[1]);
+    expect(used.length).toBe(7);
+    for (const name of used) expect(starters).toContain(name);
   });
 });
 

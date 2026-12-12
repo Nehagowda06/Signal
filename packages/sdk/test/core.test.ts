@@ -21,7 +21,9 @@ const reset = (): void => {
 describe('webhook wrapper', () => {
   it('happy path: verify → step → fetch → returns handler result; records are contract-valid with zero stripped fields', async () => {
     reset();
-    const m = monitorFor(stub, { release: 'v1.2.3', deployEnv: 'production' });
+    // earlyStartMs far out: this checks the one-batch path. On a busy machine the handler can pass the 250 ms default, and the
+    // SDK then (correctly) sends `start` on its own, so there are two requests.
+    const m = monitorFor(stub, { release: 'v1.2.3', deployEnv: 'production', timeouts: { earlyStartMs: 10_000 } });
     const handler = m.webhook({ provider: 'stripe' }, async (ctx, req: { body: string }) => {
       const ev = ctx.verify(() => stripeEvent());
       await ctx.step('update_subscription', () => [1, 2, 3]);

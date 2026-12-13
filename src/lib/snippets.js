@@ -19,6 +19,31 @@ const SUPABASE_STEP = `  // Name each step after what it does. Signal knows: app
     await db.from('subscriptions').upsert({ /* your fields */ }).select(), { expectRows: 1 });
   if (error) throw error; // fail loudly, so the provider sends the event again`;
 
+// Second function for Supabase apps that also record what Resend says happened to their mail (P2.7).
+export const RESEND_SNIPPET = {
+  file: 'supabase/functions/resend-webhook/index.ts (put signal-sdk.mjs next to it)',
+  code: `import { createMonitor, resendEvent } from './signal-sdk.mjs';
+import { Resend } from 'npm:resend';
+
+const resend = new Resend(Deno.env.get('RESEND_API_KEY')!);
+const monitor = createMonitor({ getEnv: (name) => Deno.env.get(name) });
+
+Deno.serve(monitor.webhook({ provider: 'resend' }, async (ctx, req: Request) => {
+  const payload = await req.text(); // raw body first, then verify
+  const id = req.headers.get('svix-id') ?? '';
+  const headers = { id, timestamp: req.headers.get('svix-timestamp') ?? '', signature: req.headers.get('svix-signature') ?? '' };
+  const event = ctx.verify(() => resend.webhooks.verify({ payload, headers, webhookSecret: Deno.env.get('RESEND_WEBHOOK_SECRET')! }),
+    { event: (e) => resendEvent(id, e) });
+  if (event.type === 'email.delivered' || event.type === 'email.bounced') {
+    // Keep this step name, .select() and expectRows: Signal then warns when the status was not recorded.
+    const { error } = ctx.db('email_status_update',
+      await db.from('emails').update({ status: event.type }).eq('resend_id', event.data.email_id).select(), { expectRows: 1 });
+    if (error) throw error; // fail loudly, so Resend sends the event again
+  }
+  return new Response('ok');
+}));`,
+};
+
 export const SNIPPETS = {
   supabase: {
     file: 'supabase/functions/stripe-webhook/index.ts (put signal-sdk.mjs next to it)',

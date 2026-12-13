@@ -5,7 +5,8 @@ import { createApi } from '../src/lib/api-client';
 import { monitorLabel, RULE_TEXT } from '../src/lib/format';
 import { createRequest } from '../src/lib/http';
 import { bodyOf, EMPTY_MONITOR, formOf, parseStatuses } from '../src/lib/monitorForm';
-import { CHECK_SNIPPET, installPrompt, SNIPPETS, STEP_NAMES } from '../src/lib/snippets';
+import { CHECK_SNIPPET, installPrompt, RESEND_SNIPPET, SNIPPETS, STEP_NAMES } from '../src/lib/snippets';
+import { resendEvent } from '../packages/sdk/src/index';
 import { STARTER_STEP_RULES } from '../packages/shared/src/step-rules';
 
 function fake(response) {
@@ -98,6 +99,24 @@ describe('step names in pasted code switch rules on', () => {
     const used = [...source.matchAll(/step: '([^']+)'/g)].map(match => match[1]);
     expect(used.length).toBe(7);
     for (const name of used) expect(starters).toContain(name);
+  });
+});
+
+describe('Resend install snippet', () => {
+  it('uses only what the SDK really has, and the step name Signal knows', async () => {
+    let context;
+    const monitor = createMonitor({
+      apiKey: `sig_test_${'a'.repeat(43)}`, ingestUrl: 'http://localhost:9', delivery: 'background', onWarn: () => {},
+      internals: { fetch: async () => new Response('{}', { status: 202 }) },
+    });
+    await monitor.webhook({ provider: 'resend' }, async ctx => { context = ctx; })();
+    await monitor.close();
+    const used = [...RESEND_SNIPPET.code.matchAll(/\bctx\.(\w+)/g)].map(match => match[1]);
+    expect([...new Set(used)].sort()).toEqual(['db', 'verify']);
+    for (const name of used) expect(context).toHaveProperty(name);
+    expect(typeof resendEvent).toBe('function');
+    expect(STEP_NAMES).toContain(RESEND_SNIPPET.code.match(/ctx\.db\('([^']+)'/)[1]);
+    expect(RESEND_SNIPPET.code).not.toMatch(/sig_(test|live)_|whsec_|re_[A-Za-z0-9]{8}/);
   });
 });
 

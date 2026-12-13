@@ -12,7 +12,7 @@ import { useProjects } from '../context/AppContext';
 import { api } from '../lib/api';
 import { config } from '../lib/config';
 import { formatTime } from '../lib/format';
-import { CHECK_SNIPPET, installPrompt, SNIPPETS } from '../lib/snippets';
+import { CHECK_SNIPPET, installPrompt, RESEND_SNIPPET, SNIPPETS } from '../lib/snippets';
 import { useLoad } from '../lib/useLoad';
 import { useToast } from '../lib/useToast';
 
@@ -133,6 +133,10 @@ function SetupFlow({ project }) {
           </div><button className="button button-secondary" disabled={busy} onClick={createKey}>Generate {environment} key</button></div>
           <div className="setup-code-head"><span><Terminal size={13}/> 3. {snippet.file}</span><button onClick={() => copy(snippet.code, 'Snippet')}><Clipboard size={13}/>Copy snippet</button></div>
           <pre className="setup-code-block"><code>{snippet.code}</code></pre>
+          {project.workflow === 'supabase' && <>
+            <div className="setup-code-head"><span><Terminal size={13}/> Also using Resend? {RESEND_SNIPPET.file}</span><button onClick={() => copy(RESEND_SNIPPET.code, 'Resend snippet')}><Clipboard size={13}/>Copy snippet</button></div>
+            <pre className="setup-code-block"><code>{RESEND_SNIPPET.code}</code></pre>
+          </>}
           <div className="setup-ai-prompt"><b>Or give this to your AI builder</b><p>Includes the pattern above and notes for {BUILDERS.find(item => item.id === builder)?.name}. It contains no key.</p><button type="button" onClick={() => copy(installPrompt(project.workflow, builder), 'Prompt')}>Copy AI-builder prompt <Clipboard size={12}/></button></div>
           <BuilderGuide workflow={project.workflow} builder={builder} name={BUILDERS.find(item => item.id === builder)?.name}/>
           <div className="setup-panel-actions"><span>Deploy, then check the connection.</span><button className="button button-blue" onClick={() => setStep(2)}>Continue to verify <ArrowRight size={14}/></button></div>

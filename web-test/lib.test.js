@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { createMonitor } from '../packages/sdk/src/index';
 import { INCIDENT_KINDS } from '../packages/shared/src/detect';
 import { createApi } from '../src/lib/api-client';
-import { RULE_TEXT } from '../src/lib/format';
+import { monitorLabel, RULE_TEXT } from '../src/lib/format';
 import { createRequest } from '../src/lib/http';
 import { bodyOf, EMPTY_MONITOR, formOf, parseStatuses } from '../src/lib/monitorForm';
-import { CHECK_SNIPPET, installPrompt, SNIPPETS, STEP_NAMES } from '../src/lib/snippets';
+import { CHECK_SNIPPET, installPrompt, RESEND_SNIPPET, SNIPPETS, STEP_NAMES } from '../src/lib/snippets';
+import { resendEvent } from '../packages/sdk/src/index';
 import { STARTER_STEP_RULES } from '../packages/shared/src/step-rules';
 
 function fake(response) {
@@ -101,8 +102,39 @@ describe('step names in pasted code switch rules on', () => {
   });
 });
 
+describe('Resend install snippet', () => {
+  it('uses only what the SDK really has, and the step name Signal knows', async () => {
+    let context;
+    const monitor = createMonitor({
+      apiKey: `sig_test_${'a'.repeat(43)}`, ingestUrl: 'http://localhost:9', delivery: 'background', onWarn: () => {},
+      internals: { fetch: async () => new Response('{}', { status: 202 }) },
+    });
+    await monitor.webhook({ provider: 'resend' }, async ctx => { context = ctx; })();
+    await monitor.close();
+    const used = [...RESEND_SNIPPET.code.matchAll(/\bctx\.(\w+)/g)].map(match => match[1]);
+    expect([...new Set(used)].sort()).toEqual(['db', 'verify']);
+    for (const name of used) expect(context).toHaveProperty(name);
+    expect(typeof resendEvent).toBe('function');
+    expect(STEP_NAMES).toContain(RESEND_SNIPPET.code.match(/ctx\.db\('([^']+)'/)[1]);
+    expect(RESEND_SNIPPET.code).not.toMatch(/sig_(test|live)_|whsec_|re_[A-Za-z0-9]{8}/);
+  });
+});
+
 describe('alert rules', () => {
   it('every kind the backend can send has a description, and no other', () => {
     expect(Object.keys(RULE_TEXT).sort()).toEqual([...INCIDENT_KINDS].sort());
+  });
+});
+
+describe('monitor status wording', () => {
+  const monitor = { enabled: true, state: 'unknown', lastCheckedAt: null };
+  it('says Not checked only before the first run, and Pending until enough runs agree', () => {
+    expect(monitorLabel(monitor)).toBe('Not checked');
+    expect(monitorLabel({ ...monitor, lastCheckedAt: '2026-12-13T12:00:00.000Z' })).toBe('Pending');
+  });
+  it('keeps Paused, Operational and Degraded', () => {
+    expect(monitorLabel({ ...monitor, enabled: false })).toBe('Paused');
+    expect(monitorLabel({ ...monitor, state: 'up' })).toBe('Operational');
+    expect(monitorLabel({ ...monitor, state: 'down' })).toBe('Degraded');
   });
 });

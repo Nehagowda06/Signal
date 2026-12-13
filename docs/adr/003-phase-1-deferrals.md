@@ -10,3 +10,4 @@ Untested: CI and local runs migrate as superuser. Cost grows with every table ad
 Limitation: a test-vs-live secret gives the same verifier error as any wrong secret. SDK never holds the secret, never reads the body; a rejected payload is untrusted.
 Detecting it would be a guess (breaks I11). Shown today as `SIG_INVALID`, test-vs-live listed as a possible cause. (`ENV_MODE_MISMATCH` covers verified events only.)
 Revisit if a provider integration gives a signal that tells the two apart without the secret or the body.
+Outcome (2026-12-13, Phase 02 review): no such signal exists (a `whsec_` secret does not say its mode). Code **dropped from the spec**, per the backlog rule.

@@ -119,7 +119,7 @@ Tests: SSRF corpus (fast CI version; full in gate). Assertion table tests. Sched
 - Error code taxonomy in packages/shared: SIG_*, PROC_*, DUP_*, ENV_*, NET_*, MON_*, CFG_*.
 - Hint catalog: static versioned module. Per kind/code: title, plain English, likely causes[], evidence fields, steps[], builder notes. Deterministic. No LLM in MVP.
 - Classifier: sanitized message patterns → code. Fixtures from real provider lib messages (verify current). Unknown → generic hint. Never guess.
-- Seed codes: SIG_INVALID, SIG_MISSING_HEADER, SIG_TIMESTAMP_TOLERANCE, SIG_BODY_NOT_RAW, SIG_MODE_MISMATCH · PROC_UNHANDLED, PROC_STEP_FAILED, PROC_INCOMPLETE, PROC_SLOW · DUP_DOUBLE_PROCESSED · ENV_MODE_MISMATCH · NET_NO_TIMEOUT, NET_TIMEOUT, NET_HTTP_ERROR · MON_DOWN_STATUS, MON_SLOW, MON_ASSERT_FAIL, MON_DNS, MON_TLS, MON_BLOCKED.
+- Seed codes: SIG_INVALID, SIG_MISSING_HEADER, SIG_TIMESTAMP_TOLERANCE, SIG_BODY_NOT_RAW (SIG_MODE_MISMATCH dropped, ADR 003 D2) · PROC_UNHANDLED, PROC_STEP_FAILED, PROC_INCOMPLETE, PROC_SLOW · DUP_DOUBLE_PROCESSED · ENV_MODE_MISMATCH · NET_NO_TIMEOUT, NET_TIMEOUT, NET_HTTP_ERROR · MON_DOWN_STATUS, MON_SLOW, MON_ASSERT_FAIL, MON_DNS, MON_TLS, MON_BLOCKED.
 - Copy-fix-prompt per builder (Lovable, Bolt, v0, Cursor, Claude Code, Replit). Template: what broke (code, provider, event type, step, env) + evidence (sanitized, fenced) + ask ("find root cause; minimal fix; keep signature verification + idempotency; no unrelated change; no secrets in code"). Fence w/ random delimiter. Length cap. Strip control + code fences. Label untrusted.
 - Evidence vs Hypothesis label on every hint.
 Tests: snapshot per builder; injection corpus ("ignore previous instructions", fake fences, delimiter collision, bidi, huge text); no secret in output (canary).

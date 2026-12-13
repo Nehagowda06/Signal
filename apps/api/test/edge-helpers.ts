@@ -59,6 +59,7 @@ export async function setupEdgeProof(): Promise<EdgeProof> {
   execSync(`node scripts/build.mjs "${sdk}"`, { cwd: join(root, 'packages/sdk'), stdio: 'pipe' });
   cpSync(join(sdk, 'dist/signal-sdk.min.mjs'), join(fnDir('proof-file'), 'signal-sdk.js'));
   cpSync(join(sdk, 'dist/signal-sdk.min.mjs'), join(fnDir('stripe-webhook'), 'signal-sdk.mjs')); // the file the Setup page hands out
+  cpSync(join(sdk, 'dist/signal-sdk.min.mjs'), join(fnDir('resend-webhook'), 'signal-sdk.mjs'));
 
   const registry = await startRegistry(sdk, work);
 

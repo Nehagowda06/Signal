@@ -124,6 +124,7 @@ describe('responses match the documented schemas', () => {
     await hit('get', '/v1/projects/{projectId}/environments/{env}/setup', 200, as({ params: inEnv }));
     await hit('post', '/v1/projects/{projectId}/environments/{env}/readiness', 200, as({ params: inEnv }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/readiness', 200, as({ params: inEnv }));
+    await hit('get', '/v1/projects/{projectId}/environments/{env}/function-settings', 200, as({ params: inEnv }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/deliveries', 200, as({ params: inEnv }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/deliveries', 400, as({ params: inEnv, query: 'nope=1' }));
     await hit('get', '/v1/projects/{projectId}/environments/{env}/deliveries/{deliveryId}', 200, as({ params: { ...inEnv, deliveryId } }));

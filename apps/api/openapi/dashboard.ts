@@ -77,6 +77,10 @@ const readinessSchema = z.strictObject({
   })),
 }).meta({ id: 'Readiness', description: '`unknown` is not `pass`. `observed` is evidence; `causes` are hypotheses.' });
 
+const functionSettings = z.strictObject({
+  items: z.array(z.strictObject({ name: z.string(), present: z.boolean(), reportedAt: time, missingSince: time.nullable() })),
+}).meta({ id: 'FunctionSettings', description: 'Environment variable names a function reported. Names only, never values. Missing first.' });
+
 const page = (item: z.ZodType) => z.strictObject({ items: z.array(item), nextCursor: nstr });
 const byDelivery = z.object({ projectId: uuid, env: envKind, deliveryId: uuid });
 const byIncident = z.object({ projectId: uuid, incidentId: uuid });
@@ -95,6 +99,9 @@ export const dashboardPaths: ZodOpenApiPathsObject = {
   '/v1/projects/{projectId}/environments/{env}/readiness': {
     get: { operationId: 'getReadiness', security: session, requestParams: { path: inEnv }, responses: { '200': json(readinessSchema, 'Last stored results'), ...resourceErrors() } },
     post: { operationId: 'runReadiness', security: session, requestParams: { path: inEnv }, responses: { '200': json(readinessSchema, 'Results computed now'), ...resourceErrors() } },
+  },
+  '/v1/projects/{projectId}/environments/{env}/function-settings': {
+    get: { operationId: 'listFunctionSettings', security: session, requestParams: { path: inEnv }, responses: { '200': json(functionSettings, 'Latest report per name'), ...resourceErrors() } },
   },
   '/v1/projects/{projectId}/environments/{env}/deliveries': {
     get: {

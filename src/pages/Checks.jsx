@@ -21,7 +21,11 @@ function MonitorForm({ monitor, onSubmit, onClose }) {
     event.preventDefault();
     setBusy(true); setError('');
     try { await onSubmit(bodyOf(form, many)); }
-    catch (cause) { setError(cause.message); setBusy(false); }
+    catch (cause) {
+      // The API gives one answer for every refused address, so the form says what a usable one looks like.
+      setError(cause.code === 'invalid_request' ? 'Signal cannot use this. The address must be public http or https (not localhost or a private network). Check the other fields too.' : cause.message);
+      setBusy(false);
+    }
   };
   return <Modal title={monitor ? 'Edit API monitor' : 'Add an API monitor'} subtitle="A public URL that Signal requests on a schedule." onClose={onClose}>
     <form className="modal-form" onSubmit={submit}>

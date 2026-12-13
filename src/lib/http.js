@@ -13,6 +13,8 @@ export class ApiError extends Error {
 
 export function createRequest({ baseUrl, getToken, onUnauthorized, fetchImpl = (url, init) => fetch(url, init) }) {
   return async function request(method, path, { query, body } = {}) {
+    // With no address the request would go to the dashboard's own host and come back as a web page.
+    if (!baseUrl) throw new ApiError(0, 'not_available', 'Project data is not available yet. Please try again later.');
     const token = await getToken();
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query ?? {})) {

@@ -21,6 +21,14 @@
 6. In Stripe (test mode), add the function URL as a webhook endpoint, then `stripe trigger customer.subscription.created`.
 7. Dashboard → Events: a verified, processed delivery.
 
+## Resend (`supabase/functions/resend-webhook/`)
+Records what Resend says happened to each mail. Same shape as the Stripe one: raw body verified first (`resend.webhooks.verify`), `verify_jwt = false`, status and "event done" marker in ONE transaction, the `svix-id` header as the event's identity, non-2xx on failure so Resend retries.
+- Copy the function, `migrations/*resend*.sql`, the `[functions.resend-webhook]` block and `signal-sdk.mjs` next to `index.ts`.
+- `supabase secrets set RESEND_API_KEY=… RESEND_WEBHOOK_SECRET=… SIGNAL_API_KEY=… SIGNAL_INGEST_URL=…`, then `supabase functions deploy resend-webhook`.
+- In Resend → Webhooks, add the function URL and choose `email.delivered`, `email.bounced`, `email.complained`, `email.delivery_delayed`.
+- Keep the step name `email_status_update`: Signal then opens an incident when an event answers OK without recording it.
+- **Not tried:** hosted Supabase and real Resend events.
+
 ## Runtime proof functions
 `proof-npm` and `proof-file` (P2.1) check **no signature**: do not copy them as webhook handlers. `proof-npm` imports `npm:@signal-sdk/monitor@0.1.0`, **not published yet** (works only against the test registry).
 

@@ -33,6 +33,8 @@ export function AuthProvider({ children }) {
     ready,
     busy,
     signIn: credentials => run(() => auth.signIn(credentials)),
+    enabledProviders: () => auth.enabledProviders(),
+    signInWithProvider: provider => run(() => auth.signInWithProvider(provider)),
     signUp: credentials => run(() => auth.signUp(credentials)),
     resendSignupCode: email => run(() => auth.resendSignupCode(email)),
     sendResetCode: email => run(() => auth.sendResetCode(email)),

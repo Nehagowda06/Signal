@@ -97,4 +97,4 @@ Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `176536
 - SDK runtimes: Vercel Edge/Node and Supabase Edge verified only via harness (web-standard vm, Deno + `EdgeRuntime.waitUntil` stub), not on the real platforms.
 
 ## Frontend
-Dashboard views read the real API (no mock data). Marketing, auth screens, tokens, shell: unchanged. Workflow-specific provider checks = Phase 2+.
+Dashboard views read the real API (no mock data). Marketing, tokens, shell: unchanged. Auth: sign-up confirmation and password reset use emailed 6-digit codes (user request 2026-12-13; `docs/auth-email-codes.md`): three screens added in the existing card style. Flows run against a local Supabase Auth v2.199.0 with a fake mailbox, in code and in the browser. **Not done:** real Gmail delivery, hosted project settings and templates (by hand, see the doc). Workflow-specific provider checks = Phase 2+.

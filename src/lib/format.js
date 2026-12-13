@@ -26,7 +26,8 @@ export const label = value => String(value ?? '').replaceAll('_', ' ').replace(/
 const OUTCOMES = { processed: 'Processed', failed: 'Failed', skipped_duplicate: 'Duplicate', rejected: 'Invalid' };
 export const outcomeLabel = delivery => (delivery.signature === 'invalid' ? 'Invalid' : OUTCOMES[delivery.outcome] ?? 'Pending');
 
-export const monitorLabel = monitor => (!monitor.enabled ? 'Paused' : monitor.state === 'up' ? 'Operational' : monitor.state === 'down' ? 'Degraded' : 'Not checked');
+/** A monitor changes state only after several runs agree. Until then a checked one is pending, not unchecked. */
+export const monitorLabel = monitor => (!monitor.enabled ? 'Paused' : monitor.state === 'up' ? 'Operational' : monitor.state === 'down' ? 'Degraded' : monitor.lastCheckedAt ? 'Pending' : 'Not checked');
 
 /** One line per incident kind, shown next to its email switch. Keys must match the backend's list (tested). */
 export const RULE_TEXT = {

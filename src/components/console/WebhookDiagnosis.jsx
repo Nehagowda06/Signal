@@ -48,7 +48,7 @@ function Answer({ projectId, env }) {
         </span>
       </div>)}
     </>}
-    {d.notes.map((note, index) => <small key={index}>{note}</small>)}
+    {d.notes.length > 0 && <div className="setup-check-row"><span>{d.notes.map((note, index) => <small key={index}>{note}</small>)}</span></div>}
     <div className="setup-check-row"><span><b>Endpoint check</b>
       <small>{d.probe.configured ? `${d.probe.url} · ${probeLine(d.probe)}` : 'Not set up. It sends one GET to your webhook URL and tells a missing, protected, crashing or unreachable address apart from a provider that sends nothing.'}</small>
       <label className="setup-field"><span>{d.probe.configured ? 'Change the webhook URL' : 'Webhook URL'}</span>
@@ -61,7 +61,7 @@ function Answer({ projectId, env }) {
       </span>
       {message && <small role="status">{message}</small>}
     </span></div>
-    {d.cannotKnow.map((line, index) => <small key={index}>Cannot tell: {line}</small>)}
+    <div className="setup-check-row"><span>{d.cannotKnow.map((line, index) => <small key={index}>Cannot tell: {line}</small>)}</span></div>
   </div>;
 }
 

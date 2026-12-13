@@ -16,6 +16,7 @@ import SettingsPage from './pages/Settings';
 import Projects from './pages/Projects';
 import NewProject from './pages/NewProject';
 import Setup from './pages/Setup';
+import Troubleshooting from './pages/Troubleshooting';
 
 export default function App() {
   return <AuthProvider><ProjectProvider><Routes>
@@ -38,6 +39,7 @@ export default function App() {
       <Route path="events" element={<Events/>}/>
       <Route path="checks" element={<Checks/>}/>
       <Route path="incidents" element={<Incidents/>}/>
+      <Route path="troubleshooting" element={<Troubleshooting/>}/>
       <Route path="integrations" element={<Integrations/>}/>
       <Route path="settings" element={<SettingsPage/>}/>
     </Route>

@@ -23,6 +23,7 @@ Marketing pages, auth layout, shell and design tokens are unchanged. Signed-in v
 | Test/Live switch that changes the data shown | top bar, setup, settings |
 | Recipients, alert rules, test alert, own activity log | Settings |
 | Emailed-code screens: confirm email, forgot password, code → new password (requested 2026-12-13; existing auth card styles, no new CSS) | `/auth/*` |
+| Troubleshooting page (approved 2026-12-12) with its sidebar entry; existing settings layout. One selector added so single-column check rows stack (also fixes the diagnosis card) | `/app/troubleshooting` |
 | Monitor edit + history | API checks |
 | Builder picker, SDK file download, snippet, AI-builder prompt, live verification | Setup |
 | "Webhooks not arriving?" diagnosis card (ranked explanations, endpoint check) | Setup, Verify step |

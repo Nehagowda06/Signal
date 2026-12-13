@@ -10,11 +10,22 @@ export const config = {
 
 /** A secret key in a browser bundle would hand every visitor the whole project: refuse to use it. */
 const secretKey = config.supabaseKey.startsWith('sb_secret_');
-const problem = secretKey
-  ? 'VITE_SUPABASE_PUBLISHABLE_KEY holds a secret key. Use the publishable key and rotate the secret one.'
-  : config.apiBaseUrl && config.supabaseUrl && config.supabaseKey
-    ? ''
-    : 'Set VITE_API_BASE_URL, VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then rebuild.';
+/** The project's API address is an origin. A dashboard page address is an easy thing to copy instead. */
+function isProjectAddress(value) {
+  try {
+    const url = new URL(value);
+    return url.pathname === '/' && url.hostname !== 'supabase.com';
+  } catch { return false; }
+}
+
+// Sign-in needs only the two Supabase values. Without VITE_API_BASE_URL project data says it is unavailable.
+function signInProblem() {
+  if (secretKey) return 'VITE_SUPABASE_PUBLISHABLE_KEY holds a secret key. Use the publishable key and rotate the secret one.';
+  if (!config.supabaseUrl || !config.supabaseKey) return 'Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then rebuild.';
+  if (!isProjectAddress(config.supabaseUrl)) return 'VITE_SUPABASE_URL must be the project API address (https://<project-ref>.supabase.co), not a dashboard page.';
+  return '';
+}
+const problem = signInProblem();
 
 // Visitors get a plain line; whoever runs the site finds the setting names in the browser console.
 if (problem && typeof document !== 'undefined') console.warn(problem);

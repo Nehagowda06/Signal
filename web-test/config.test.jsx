@@ -22,3 +22,26 @@ describe('what a visitor reads when the site is not set up', () => {
     expect((await loadWith(full)).configError).toBe('');
   });
 });
+
+describe('which values sign-in needs', () => {
+  it('works without the API address', async () => {
+    expect((await loadWith({ ...full, VITE_API_BASE_URL: '' })).configError).toBe('');
+  });
+
+  it('refuses a dashboard page address in place of the project address', async () => {
+    for (const address of ['https://supabase.com/dashboard/project/abc', 'https://supabase.com', 'abc.supabase.co']) {
+      expect((await loadWith({ ...full, VITE_SUPABASE_URL: address })).configError).not.toBe('');
+    }
+    expect((await loadWith({ ...full, VITE_SUPABASE_URL: 'https://abc.supabase.co/' })).configError).toBe('');
+  });
+});
+
+describe('API calls with no API address', () => {
+  it('say so, and send nothing', async () => {
+    const { createRequest } = await import('../src/lib/http.js');
+    const fetchImpl = vi.fn();
+    const request = createRequest({ baseUrl: '', getToken: async () => 'tok', fetchImpl });
+    await expect(request('GET', '/v1/projects')).rejects.toMatchObject({ code: 'not_available' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});

@@ -4,9 +4,14 @@ import { evaluateReadiness, READINESS_CHECK_IDS, READINESS_CHECKS, readinessView
 const NONE: ReadinessFacts = {
   lastPingAt: null, lastEventAt: null, recentEvents: 0, validSignatures: 0, invalidSignatures: 0, uncheckedSignatures: 0, livemodeReported: 0,
   envMismatches: 0, calls: 0, callsWithoutTimeout: 0, finished: 0, unfinishedSettled: 0, openIncomplete: 0,
+  probe: null, lastVerifiedAt: null, blockedWrites: 0, confirmedWrites: 0, settingsChecked: 0, settingsMissing: 0, repeatsSkipped: 0, openDoubleProcessed: 0,
 };
 const T = '2026-06-01T12:00:00.000Z';
-const GOOD: ReadinessFacts = { ...NONE, lastPingAt: T, lastEventAt: T, recentEvents: 3, validSignatures: 3, livemodeReported: 3, calls: 2, finished: 3 };
+const GOOD: ReadinessFacts = {
+  ...NONE, lastPingAt: T, lastEventAt: T, recentEvents: 3, validSignatures: 3, livemodeReported: 3, calls: 2, finished: 3,
+  lastVerifiedAt: T, confirmedWrites: 2, settingsChecked: 3, repeatsSkipped: 1,
+};
+const probe = (status: number, checkedAt = T) => ({ checkedAt, class: 'pass' as const, status, errorCode: null });
 const statuses = (f: ReadinessFacts): Record<string, ReadinessStatus> => Object.fromEntries(evaluateReadiness(f).map((r) => [r.id, r.status]));
 
 describe('readiness checks (P1.11)', () => {
@@ -17,6 +22,7 @@ describe('readiness checks (P1.11)', () => {
   it('no data → nothing passes; only "nothing ever arrived" is a fail', () => {
     expect(statuses(NONE)).toEqual({
       receiving_data: 'fail', signature_verified: 'unknown', mode_consistent: 'unknown', outbound_timeouts: 'unknown', outcomes_reported: 'unknown', no_incomplete: 'unknown',
+      gateway_open: 'unknown', writes_allowed: 'unknown', settings_present: 'unknown', applied_once: 'unknown',
     });
   });
 
@@ -29,6 +35,17 @@ describe('readiness checks (P1.11)', () => {
     ['outbound_timeouts', { ...GOOD, callsWithoutTimeout: 1 }, 'fail'],
     ['outcomes_reported', { unfinishedSettled: 2 }, 'fail'],
     ['no_incomplete', { ...GOOD, openIncomplete: 1 }, 'fail'],
+    ['gateway_open', { probe: probe(401) }, 'fail'],
+    ['gateway_open', { probe: probe(400) }, 'pass'],
+    ['gateway_open', { probe: probe(404) }, 'unknown'], // not about the login check
+    ['gateway_open', { probe: { checkedAt: T, class: 'internal_error' as const, status: null, errorCode: null } }, 'unknown'], // our fault
+    ['gateway_open', { ...GOOD, probe: probe(401, '2026-06-01T11:00:00.000Z') }, 'pass'], // a verified webhook arrived after the check
+    ['gateway_open', { ...GOOD, probe: probe(401, '2026-06-01T13:00:00.000Z') }, 'fail'],
+    ['writes_allowed', { ...GOOD, blockedWrites: 1 }, 'fail'],
+    ['writes_allowed', { ...GOOD, confirmedWrites: 0 }, 'unknown'],
+    ['settings_present', { ...GOOD, settingsMissing: 1 }, 'fail'],
+    ['applied_once', { ...GOOD, openDoubleProcessed: 1 }, 'fail'],
+    ['applied_once', { ...GOOD, repeatsSkipped: 0 }, 'unknown'], // never saw a repeat: no claim
   ] as const)('%s with %o → %s', (id, patch, expected) => {
     expect(statuses({ ...NONE, ...patch })[id]).toBe(expected);
   });

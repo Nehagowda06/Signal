@@ -2,10 +2,13 @@
 // unknown. unknown is never shown or counted as pass: no data means no claim. Every check says what it cannot know.
 // Synthetic test events are excluded from the facts.
 import type { Severity } from './detect';
+import { classifyProbe, type ProbeFacts } from './diagnosis';
 import { HINTS, type FixCode } from './fix-catalog';
 
 export const READINESS_CHECK_IDS = [
   'receiving_data', 'signature_verified', 'mode_consistent', 'outbound_timeouts', 'outcomes_reported', 'no_incomplete',
+  // Workflow A (P2.9).
+  'gateway_open', 'writes_allowed', 'settings_present', 'applied_once',
 ] as const;
 export type ReadinessCheckId = (typeof READINESS_CHECK_IDS)[number];
 export const READINESS_STATUSES = ['pass', 'fail', 'unknown'] as const;
@@ -29,6 +32,17 @@ export interface ReadinessFacts {
   finished: number;
   unfinishedSettled: number;
   openIncomplete: number;
+  /** The endpoint check of this environment, or null when none is set up. */
+  probe: ProbeFacts | null;
+  lastVerifiedAt: string | null;
+  /** Open incidents whose failed step is a blocked write or one that changed no rows. */
+  blockedWrites: number;
+  /** Successful handler steps in the window that reported at least one changed row. */
+  confirmedWrites: number;
+  settingsChecked: number;
+  settingsMissing: number;
+  repeatsSkipped: number;
+  openDoubleProcessed: number;
 }
 
 export type ReadinessEvidence = Record<string, string | number>;
@@ -94,6 +108,37 @@ export const READINESS_CHECKS: readonly ReadinessCheck[] = [
     cannotKnow: 'Runs younger than the provider deadline, and runs whose start never reached Signal.',
     whenUnknown: 'Receive at least one webhook and let it finish.',
     evaluate: (f) => verdict(f.openIncomplete > 0, f.finished > 0, { open_incomplete: f.openIncomplete, finished: f.finished }),
+  },
+  {
+    id: 'gateway_open', title: 'The platform lets provider requests reach your code', severity: 'high', code: 'CFG_GATEWAY_BLOCKED',
+    cannotKnow: 'Whether a 401 or 403 came from the platform or from your own code: the check sends a plain GET.',
+    whenUnknown: 'Add your webhook URL as an endpoint check, or receive one webhook whose signature verifies.',
+    evaluate: (f) => {
+      const probe = classifyProbe(f.probe);
+      // A verified webhook that arrived after the check is newer proof than the check itself.
+      const provenSince = probe === 'gateway_auth' && f.lastVerifiedAt !== null && f.lastVerifiedAt > (f.probe?.checkedAt ?? '');
+      return verdict(probe === 'gateway_auth' && !provenSince, probe === 'reachable' || f.validSignatures > 0,
+        { verified: f.validSignatures, ...(f.probe?.status === null || f.probe?.status === undefined ? {} : { probe_status: f.probe.status }) });
+    },
+  },
+  {
+    id: 'writes_allowed', title: 'Database writes from your webhook work', severity: 'high', code: 'CFG_WRITES_BLOCKED',
+    cannotKnow: 'Writes that are not reported with ctx.db(), and writes that return no row count (for example a database function).',
+    whenUnknown: 'Report a write with ctx.db() and ask for the changed rows (.select()), then receive a webhook.',
+    evaluate: (f) => verdict(f.blockedWrites > 0, f.confirmedWrites > 0, { blocked: f.blockedWrites, confirmed: f.confirmedWrites }),
+  },
+  {
+    id: 'settings_present', title: 'Required settings are present', severity: 'high', code: 'CFG_ENV_MISSING',
+    cannotKnow: 'Settings your code does not list in requireEnv(), and whether a value is correct.',
+    whenUnknown: 'List the names your function needs with monitor.requireEnv() and deploy.',
+    evaluate: (f) => verdict(f.settingsMissing > 0, f.settingsChecked > 0, { checked: f.settingsChecked, missing: f.settingsMissing }),
+  },
+  {
+    id: 'applied_once', title: 'Repeated events are applied once', severity: 'medium', code: 'CFG_NOT_IDEMPOTENT',
+    cannotKnow: 'How your handler treats a repeat that has not arrived yet.',
+    whenUnknown: 'Send the same test event twice from your provider and check the second run is reported as skipped.',
+    // No double processing alone proves nothing: it takes a repeat that was skipped.
+    evaluate: (f) => verdict(f.openDoubleProcessed > 0, f.repeatsSkipped > 0, { repeats_skipped: f.repeatsSkipped, open_incidents: f.openDoubleProcessed }),
   },
 ];
 

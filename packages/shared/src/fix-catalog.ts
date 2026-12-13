@@ -16,6 +16,7 @@ export const FIX_CODES = [
   'MON_DOWN_STATUS', 'MON_SLOW', 'MON_ASSERT_FAIL', 'MON_DNS', 'MON_TLS', 'MON_UNREACHABLE', 'MON_RESPONSE', 'MON_BLOCKED', 'MON_INTERNAL', 'MON_FAILED',
   // Readiness checks (P1.11).
   'CFG_NOT_RECEIVING', 'CFG_SIGNATURE_UNVERIFIED', 'CFG_MODE_MIXED', 'CFG_NO_TIMEOUT', 'CFG_OUTCOME_MISSING', 'CFG_INCOMPLETE',
+  'CFG_GATEWAY_BLOCKED', 'CFG_WRITES_BLOCKED', 'CFG_ENV_MISSING', 'CFG_NOT_IDEMPOTENT',
 ] as const;
 export type FixCode = (typeof FIX_CODES)[number];
 
@@ -515,5 +516,33 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     causes: ['A crash or timeout in the handler, or the report was lost.'],
     steps: ['Open the incident and follow its steps.', 'Resolve it once the cause is fixed.'],
     fields: [['open_incomplete', 'Open incidents'], ['finished', 'Finished runs']],
+  },
+  CFG_GATEWAY_BLOCKED: {
+    title: 'Requests may be refused before your code runs',
+    observed: 'The last endpoint check of your webhook URL was answered with 401 or 403.',
+    causes: ['A Supabase Edge Function asks for a login token by default, and providers do not send one.', 'Your own code answers 401 or 403 to a plain GET.'],
+    steps: ['Set verify_jwt = false for this function in supabase/config.toml (or deploy with --no-verify-jwt) and keep your own signature check.', 'Press Check again, or send a test event from the provider.'],
+    fields: [['probe_status', 'Endpoint check status'], ['verified', 'Verified webhooks']],
+  },
+  CFG_WRITES_BLOCKED: {
+    title: 'A database write is blocked or changes nothing',
+    observed: 'At least one open incident says a database write was refused or changed no rows.',
+    causes: ['The write uses the public key, so row-level security blocks it or hides the row.', 'The filter matches no row.'],
+    steps: ['Use the admin key (service role or secret key) for webhook writes, on the server only.', 'Open the incident, fix the cause and resolve it.'],
+    fields: [['blocked', 'Open incidents'], ['confirmed', 'Writes that changed rows']],
+  },
+  CFG_ENV_MISSING: {
+    title: 'A required setting is not set',
+    observed: 'Your function reported that at least one setting it lists has no value.',
+    causes: ['The secret was never added to the deployed project, or its name differs from the one the code reads.'],
+    steps: ['Set the missing secret for this project, then call the function again.', 'The incident for it shows the name.'],
+    fields: [['missing', 'Missing'], ['checked', 'Settings checked']],
+  },
+  CFG_NOT_IDEMPOTENT: {
+    title: 'The same event was applied more than once',
+    observed: 'At least one open incident says one event finished processing more than once.',
+    causes: ['The handler does not remember which events it already applied.'],
+    steps: ['Save the event id and make the change in one transaction, and skip ids already saved.', 'Open the incident, correct what was applied twice and resolve it.'],
+    fields: [['open_incidents', 'Open incidents'], ['repeats_skipped', 'Repeats skipped']],
   },
 };

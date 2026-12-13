@@ -6,6 +6,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "demo": "vitest run p2-exit --silent=false",
     "dev": "tsx watch src/main.ts"
   },
   "dependencies": {

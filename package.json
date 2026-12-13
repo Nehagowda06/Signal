@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "demo": "pnpm --filter @signal/worker demo",
+    "demo:p2": "pnpm --filter @signal/api demo",
     "test:edge": "pnpm --filter @signal/api exec vitest run edge-example",
     "smoke:edge": "pnpm --filter @signal/api exec vitest run edge-runtime --silent=false",
     "smoke:tenant": "pnpm --filter @signal/db exec vitest run tenancy && pnpm --filter @signal/api exec vitest run projects dashboard",

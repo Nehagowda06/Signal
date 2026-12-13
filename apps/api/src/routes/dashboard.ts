@@ -2,6 +2,7 @@ import {
   acknowledgeProjectIncident, DELIVERY_OUTCOME_FILTERS, getDelivery, getOverview, getProjectIncident, getSetupStatus, listDeliveries, listIncidentLinks,
   listIncidents, listReadiness, resolveProjectIncident, runReadiness, withUserTx,
   type DeliveryDetail, type DeliverySummary, type IncidentView, type Pool,
+  listConfigReports,
 } from '@signal/db';
 import {
   BUILDER_LABEL, BUILDERS, buildFixPrompt, ENV_KINDS, FIX_CATALOG_VERSION, fixGuide, INCIDENT_KINDS, PermanentError, PROVIDER_RE, readinessView, scrubText,
@@ -167,6 +168,13 @@ export function dashboardRoutes(scope: FastifyInstance, deps: { config: Config; 
     noStore(reply);
     return readinessOf(await withUserTx(pool, authOf(req).userId, (tx) =>
       runReadiness(tx, { projectId: projectOf(req).id, env, now: clock.now(), windowMs: config.readinessWindowMs })));
+  });
+
+  // P2.5: the setting NAMES the customer's function last reported (never values). A bounded list, so not paged.
+  scope.get(`${base}/environments/:env/function-settings`, auth, async (req, reply) => {
+    const env = pathEnv(req.params);
+    noStore(reply);
+    return { items: await withUserTx(pool, authOf(req).userId, (tx) => listConfigReports(tx, { projectId: projectOf(req).id, env })) };
   });
 
   scope.get(`${base}/environments/:env/deliveries`, auth, async (req) => {

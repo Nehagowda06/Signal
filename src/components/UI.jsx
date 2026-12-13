@@ -10,7 +10,7 @@ export function BrandMark({ light = false }) {
 
 export function StatusBadge({ value }) {
   const v = String(value || '').toLowerCase();
-  const kind = ['processed', 'operational', 'resolved', 'valid', 'connected'].includes(v) ? 'success' : ['failed', 'critical', 'degraded', 'invalid'].includes(v) ? 'danger' : ['duplicate', 'warning', 'monitoring', 'queued', 'pending'].includes(v) ? 'warning' : 'neutral';
+  const kind = ['processed', 'operational', 'resolved', 'valid', 'connected', 'set'].includes(v) ? 'success' : ['failed', 'critical', 'degraded', 'invalid', 'missing'].includes(v) ? 'danger' : ['duplicate', 'warning', 'monitoring', 'queued', 'pending'].includes(v) ? 'warning' : 'neutral';
   return <span className={`status-badge ${kind}`}><i />{value}</span>;
 }
 

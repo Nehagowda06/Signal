@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withIngestTx, withUserTx, withWorkerTx, type Pool } from '../src';
+import { listConfigReports, withIngestTx, withUserTx, withWorkerTx, type Pool } from '../src';
 import { clientOf } from '../src/tx';
 import { createTestDatabase, createTestTenant, type TestDatabase } from '../src/testing';
 
@@ -101,10 +101,16 @@ describe('roles', () => {
     }
   });
 
-  it('the dashboard user context sees none of it (no dashboard access yet)', async () => {
+  it('the dashboard user reads their own names only, and writes nothing', async () => {
     const a = await createTestTenant(api);
+    const b = await createTestTenant(api);
     await insert(a, 'A_KEY');
-    expect((await withUserTx(api, a.userId, (tx) => clientOf(tx).query('SELECT name FROM config_reports'))).rows).toEqual([]);
+    await insert(b, 'B_ONLY');
+    expect((await withUserTx(api, a.userId, (tx) => clientOf(tx).query('SELECT name FROM config_reports'))).rows).toEqual([{ name: 'A_KEY' }]);
+    expect((await withUserTx(api, a.userId, (tx) => listConfigReports(tx, { projectId: b.projectId, env: 'test' })).catch((e: unknown) => (e as { code: string }).code))).toBe('not_found');
+    expect(await code(withUserTx(api, a.userId, (tx) => clientOf(tx).query('DELETE FROM config_reports')))).toBe('42501');
+    const changed = await withUserTx(api, a.userId, (tx) => clientOf(tx).query('UPDATE config_reports SET present = false, missing_since = now()'));
+    expect(changed.rowCount).toBe(0);
   });
 
   it('deleting the environment removes its rows (cascade)', async () => {

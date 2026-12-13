@@ -63,3 +63,4 @@
 
 /* Integration-readiness states: credentials are never represented by fake sample values. */
 .api-key-empty{display:flex;align-items:flex-start;gap:10px;padding:13px 12px;background:#f7f8fa;border:1px dashed #d9dce3;border-radius:4px;color:#6e7480}.api-key-empty>svg{flex:0 0 auto;color:#7183a2}.api-key-empty>span{display:flex;flex-direction:column;gap:4px}.api-key-empty b{font-size:10px;color:#444b57}.api-key-empty small{font-size:9px;line-height:1.55;color:#858b96}.setup-one-time-key{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px;background:#f4f7ff;border:1px solid #dce5fa;border-radius:4px;min-width:0}.setup-one-time-key code{font:10px var(--mono);overflow-wrap:anywhere;flex:1}.setup-one-time-key button{border:1px solid #d4dced;background:#fff;border-radius:3px;padding:5px 8px;font-size:9px;color:#31569b;white-space:nowrap}
+.console-content>.setup-warning{margin-bottom:14px}

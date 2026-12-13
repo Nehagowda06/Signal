@@ -147,9 +147,19 @@ function StepRules({ project, env, notify }) {
   </Card>;
 }
 
+function FunctionSettings({ project, env }) {
+  const names = useLoad(() => api.listFunctionSettings({ projectId: project.id, env }), [project.id, env]);
+  const items = names.data?.items ?? [];
+  return <Card id="function-settings" number="06" title="Function settings" subtitle={`For ${env}. The environment variables your function checked with requireEnv(). Signal gets the names only, never a value.`}>
+    <div className="notification-options">{items.map(item => <Row key={item.name} title={item.name} detail={item.present ? `Reported ${formatTime(item.reportedAt)}` : `Missing since ${formatTime(item.missingSince)}`}><StatusBadge value={item.present ? 'Set' : 'Missing'}/></Row>)}</div>
+    <State state={names} what="your function settings"/>
+    {!names.loading && !names.error && items.length === 0 && <Empty title="No names reported yet">Add monitor.requireEnv() with the names your function needs, then deploy it.</Empty>}
+  </Card>;
+}
+
 function Activity() {
   const log = usePages(cursor => api.listMyAuditLog({ query: { limit: 10, cursor } }), []);
-  return <Card id="activity" number="06" title="Your activity" subtitle="Security-relevant actions on your account.">
+  return <Card id="activity" number="07" title="Your activity" subtitle="Security-relevant actions on your account.">
     <div className="notification-options">{log.items.map(entry => <Row key={entry.id} title={label(entry.action.replaceAll('.', ' '))} detail={formatTime(entry.createdAt)}/>)}</div>
     <State state={log} what="activity"/>
     {log.next && <Button onClick={log.loadMore} disabled={log.loading}>Show older</Button>}
@@ -166,7 +176,7 @@ function Account({ notify }) {
       await signOut();
     } catch (error) { notify(error.message); }
   };
-  return <Card id="account" number="07" title="Account" subtitle="Access ends at once. Project data and the sign-in record are removed shortly after.">
+  return <Card id="account" number="08" title="Account" subtitle="Access ends at once. Project data and the sign-in record are removed shortly after.">
     <div className="credential-bottom"><span><Shield size={14}/> Deleting cannot be undone</span><button type="button" onClick={remove}>Delete my account</button></div>
   </Card>;
 }
@@ -177,13 +187,14 @@ function Body({ project, env }) {
   return <>
     <PageHeading eyebrow="PROJECT / CONFIGURATION" title="Settings" subtitle={`${project.name} · credentials are only shown once, when created.`} actions={<><Button variant={env === 'test' ? 'blue' : 'secondary'} onClick={() => setEnvironment('test')}>Test</Button><Button variant={env === 'live' ? 'blue' : 'secondary'} onClick={() => setEnvironment('live')}>Live</Button></>}/>
     <div className="settings-layout">
-      <aside className="settings-anchor"><a className="active" href="#general">General</a><a href="#credentials">API credentials</a><a href="#notifications">Recipients</a><a href="#rules">Alert rules</a><a href="#steps">Expected steps</a><a href="#activity">Activity</a><a href="#account">Account</a></aside>
+      <aside className="settings-anchor"><a className="active" href="#general">General</a><a href="#credentials">API credentials</a><a href="#notifications">Recipients</a><a href="#rules">Alert rules</a><a href="#steps">Expected steps</a><a href="#function-settings">Function settings</a><a href="#activity">Activity</a><a href="#account">Account</a></aside>
       <div className="settings-main-column">
         <General project={project} notify={notify}/>
         <Keys project={project} env={env} notify={notify}/>
         <Recipients project={project} env={env} notify={notify}/>
         <Rules project={project} env={env} notify={notify}/>
         <StepRules project={project} env={env} notify={notify}/>
+        <FunctionSettings project={project} env={env}/>
         <Activity/>
         <Account notify={notify}/>
       </div>

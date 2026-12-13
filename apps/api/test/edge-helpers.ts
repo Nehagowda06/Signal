@@ -44,6 +44,7 @@ export interface EdgeProof {
   q: TestIngest['q'];
   deliveries: () => Promise<DeliveryRow[]>;
   close: () => Promise<void>;
+  ingest: TestIngest;
 }
 
 export async function setupEdgeProof(): Promise<EdgeProof> {
@@ -68,6 +69,7 @@ export async function setupEdgeProof(): Promise<EdgeProof> {
     apiPort: Number(new URL(ingest.apiUrl).port),
     registryPort: registry.port,
     key: ingest.key,
+    ingest,
     tarballHits: registry.hits,
     q: ingest.q,
     deliveries: async () => ingest.q<DeliveryRow & Record<string, unknown>>(

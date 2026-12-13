@@ -7925,7 +7925,11 @@
                     "mode_consistent",
                     "outbound_timeouts",
                     "outcomes_reported",
-                    "no_incomplete"
+                    "no_incomplete",
+                    "gateway_open",
+                    "writes_allowed",
+                    "settings_present",
+                    "applied_once"
                   ]
                 },
                 "title": {
@@ -8024,7 +8028,11 @@
                         "CFG_MODE_MIXED",
                         "CFG_NO_TIMEOUT",
                         "CFG_OUTCOME_MISSING",
-                        "CFG_INCOMPLETE"
+                        "CFG_INCOMPLETE",
+                        "CFG_GATEWAY_BLOCKED",
+                        "CFG_WRITES_BLOCKED",
+                        "CFG_ENV_MISSING",
+                        "CFG_NOT_IDEMPOTENT"
                       ]
                     },
                     {
@@ -8799,7 +8807,11 @@
                   "CFG_MODE_MIXED",
                   "CFG_NO_TIMEOUT",
                   "CFG_OUTCOME_MISSING",
-                  "CFG_INCOMPLETE"
+                  "CFG_INCOMPLETE",
+                  "CFG_GATEWAY_BLOCKED",
+                  "CFG_WRITES_BLOCKED",
+                  "CFG_ENV_MISSING",
+                  "CFG_NOT_IDEMPOTENT"
                 ]
               },
               "title": {
@@ -9011,7 +9023,11 @@
                   "CFG_MODE_MIXED",
                   "CFG_NO_TIMEOUT",
                   "CFG_OUTCOME_MISSING",
-                  "CFG_INCOMPLETE"
+                  "CFG_INCOMPLETE",
+                  "CFG_GATEWAY_BLOCKED",
+                  "CFG_WRITES_BLOCKED",
+                  "CFG_ENV_MISSING",
+                  "CFG_NOT_IDEMPOTENT"
                 ]
               },
               "title": {
@@ -9073,7 +9089,11 @@
                   "CFG_MODE_MIXED",
                   "CFG_NO_TIMEOUT",
                   "CFG_OUTCOME_MISSING",
-                  "CFG_INCOMPLETE"
+                  "CFG_INCOMPLETE",
+                  "CFG_GATEWAY_BLOCKED",
+                  "CFG_WRITES_BLOCKED",
+                  "CFG_ENV_MISSING",
+                  "CFG_NOT_IDEMPOTENT"
                 ]
               },
               "via": {

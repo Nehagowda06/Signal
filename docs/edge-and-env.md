@@ -8,6 +8,7 @@ Decided 2026-12-12 (user): a Request-first form of `webhook()`, same engine and 
 - An uncaught throw or rejection is recorded as a failed delivery and the ORIGINAL value is rethrown (the platform still answers 500).
 - The request body is never read or cloned. Killed mid-run: the early `start` (after `earlyStartMs`) is already sent; no `finish` → the sweeper opens `incomplete` (existing P1.5 path).
 - Monitor off (no key) or invalid provider: the handler runs, nothing is sent.
+- `GET` / `HEAD` / `OPTIONS` (first argument is a request with that method): the handler runs, nothing is sent (2026-12-13; our own endpoint probe is a GET and must not raise `signature_invalid`, I11). A provider that delivers by GET would not be monitored.
 
 ## monitor.requireEnv(names, getter?) → missing names
 Call once when the function starts. `getter` = `(n) => Deno.env.get(n)` (or the `getEnv` option). Missing = undefined or empty. Reports NAMES only: the value is tested and dropped inside the SDK. A name whose getter throws (no permission) is not judged. At most 50 valid names per call (`[A-Za-z_][A-Za-z0-9_]{0,99}`). Never throws; with ingest down it still returns the missing names.

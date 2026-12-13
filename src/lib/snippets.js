@@ -11,6 +11,14 @@ const STEP = `  // Name each step after what it does. Signal knows: apply_paymen
     if (error) throw error; // a silent database error becomes a reported failure
   });`;
 
+// Supabase reports a write that row-level security hid as a success with no rows. ctx.db + expectRows turns that into a failure.
+const SUPABASE_STEP = `  // Name each step after what it does. Signal knows: apply_payment, sync_subscription, revoke_access, apply_refund,
+  // flag_payment_failed, email_status_update.
+  // Keep .select() and expectRows: a write that changes NO row (row-level security, wrong filter) is then reported.
+  const { error } = ctx.db('sync_subscription',
+    await db.from('subscriptions').upsert({ /* your fields */ }).select(), { expectRows: 1 });
+  if (error) throw error; // fail loudly, so the provider sends the event again`;
+
 export const SNIPPETS = {
   supabase: {
     file: 'supabase/functions/stripe-webhook/index.ts (put signal-sdk.mjs next to it)',
@@ -24,7 +32,7 @@ Deno.serve(monitor.webhook({ provider: 'stripe' }, async (ctx, req: Request) => 
   const body = await req.text(); // raw body first, then verify
   const event = await ctx.verify(() => stripe.webhooks.constructEventAsync(
     body, req.headers.get('stripe-signature')!, Deno.env.get('STRIPE_WEBHOOK_SECRET')!));
-${STEP}
+${SUPABASE_STEP}
   return new Response('ok');
 }));`,
   },
@@ -86,6 +94,7 @@ export function installPrompt(workflow, builder) {
     'Keep the existing business logic and error responses. Verify the signature on the raw body with ctx.verify.',
     'Wrap each database write or outbound call in ctx.step or ctx.fetch, and throw when a write returns an error.',
     `Use these exact step names where one fits: ${STEP_NAMES.join(', ')}.`,
+    workflow === 'supabase' ? 'Report each Supabase write with ctx.db(stepName, await ...select(), { expectRows: 1 }) instead of ctx.step, so a write that changes no row is noticed.' : '',
     workflow === 'supabase' ? 'Set verify_jwt = false for the webhook function: Stripe sends no Supabase token, and the signature check replaces it.' : '',
     'Read SIGNAL_API_KEY and SIGNAL_INGEST_URL from server-side environment variables. Never use them in browser code and never log them.',
     BUILDER_NOTE[builder] ?? '',

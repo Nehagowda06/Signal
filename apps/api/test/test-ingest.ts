@@ -1,6 +1,6 @@
 // A real ingest API on 127.0.0.1 with one project and a test key, on a throwaway database. For SDK end-to-end tests.
 import { randomUUID } from 'node:crypto';
-import { createTestDatabase } from '@signal/db/testing';
+import { createTestDatabase, type TestDatabase } from '@signal/db/testing';
 import { createLogger, parseConfig } from '@signal/shared';
 import { FakeClock } from '@signal/shared/testing';
 import { buildApp } from '../src/app';
@@ -13,6 +13,9 @@ export interface TestIngest {
   projectId: string;
   q: <R extends Record<string, unknown> = Record<string, unknown>>(sql: string, params: unknown[]) => Promise<R[]>;
   close: () => Promise<void>;
+  db: TestDatabase;
+  /** A dashboard request as the project's owner. */
+  dashboard: <T>(method: 'GET' | 'POST', path: string) => Promise<T>;
 }
 
 export async function createTestIngest(): Promise<TestIngest> {
@@ -31,7 +34,12 @@ export async function createTestIngest(): Promise<TestIngest> {
   const k = await app.inject({ method: 'POST', url: `/v1/projects/${projectId}/environments/test/keys`, headers, payload: { label: 'sdk' } });
   const apiUrl = await app.listen({ host: '127.0.0.1', port: 0 });
   return {
-    apiUrl, projectId,
+    apiUrl, projectId, db,
+    dashboard: async <T>(method: 'GET' | 'POST', path: string) => {
+      const r = await app.inject({ method, url: `/v1/projects/${projectId}${path}`, headers });
+      if (r.statusCode !== 200) throw new Error(`${method} ${path} → ${r.statusCode} ${r.body}`);
+      return r.json<T>();
+    },
     key: k.json<{ secret: string }>().secret,
     q: async <R extends Record<string, unknown>>(sql: string, params: unknown[]) => (await db.admin.query<R>(sql, params)).rows,
     close: async () => {

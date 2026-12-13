@@ -133,7 +133,7 @@ describe('P2.5 against the real API + Postgres', () => {
     const refused = new Response('no', { status: 500 });
     expect(await m.edge({ provider: 'stripe' }, (_req, ctx) => { ctx.verify(() => event('evt_edge_1')); return refused; })(new Request('http://localhost/fn', { method: 'POST', body: 'x' }))).toBe(refused);
     const boom = new Error('edge exploded');
-    await expect(m.edge({ provider: 'stripe' }, (_req, ctx) => { ctx.verify(() => event('evt_edge_2')); throw boom; })(new Request('http://localhost/fn'))).rejects.toBe(boom);
+    await expect(m.edge({ provider: 'stripe' }, (_req, ctx) => { ctx.verify(() => event('evt_edge_2')); throw boom; })(new Request('http://localhost/fn', { method: 'POST', body: 'x' }))).rejects.toBe(boom);
     await m.flush();
     const rows = await q<{ event_id: string; outcome: string; http_status_returned: number | null }>('SELECT event_id, outcome, http_status_returned FROM deliveries WHERE project_id = $1 ORDER BY event_id', [t.projectId]);
     expect(rows).toEqual([

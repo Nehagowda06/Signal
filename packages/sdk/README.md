@@ -35,6 +35,8 @@ export const POST = monitor.webhook({ provider: 'stripe' }, async (ctx, req: Req
 | `monitor.requireEnv(names, getter?)` | Call once at start: `const missing = await monitor.requireEnv(['STRIPE_SECRET_KEY'], (n) => Deno.env.get(n))`. Reports which names have no value (names only, never values) and returns them. Opens an `env_var_missing` incident; clears when a later start finds it set. |
 | `monitor.ping()` / `sendTestEvent()` / `flush()` / `close()` | Check key+URL; send one synthetic delivery; send now (bounded); flush then stop. |
 
+A `GET`, `HEAD` or `OPTIONS` request runs your handler but is not reported: providers deliver with `POST`, and an uptime or address check must not count as a bad signature.
+
 Outcome: handler throws → `failed`; returns a status ≥ 400 → `failed`; `skippedDuplicate()` → `skipped_duplicate`; else `processed`.
 A delivery whose signature was rejected stays `rejected` (no finish record), so forged requests never look like handler failures.
 

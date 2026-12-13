@@ -87,7 +87,7 @@ describe('step names in pasted code switch rules on', () => {
   });
   it('every snippet and prompt uses only those names', () => {
     for (const [workflow, snippet] of Object.entries(SNIPPETS)) {
-      const used = [...snippet.code.matchAll(/ctx\.step\('([^']+)'/g)].map(match => match[1]);
+      const used = [...snippet.code.matchAll(/ctx\.(?:step|db)\('([^']+)'/g)].map(match => match[1]);
       expect(used.length, workflow).toBeGreaterThan(0);
       for (const name of used) expect(starters, workflow).toContain(name);
       for (const name of starters) expect(installPrompt(workflow, 'lovable'), workflow).toContain(name);

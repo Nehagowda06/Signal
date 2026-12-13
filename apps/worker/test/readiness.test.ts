@@ -4,6 +4,7 @@ import { createLogger } from '@signal/shared';
 import { FakeClock } from '@signal/shared/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { detectHandler, readinessHandler } from '../src/handlers';
+import { processDelivery } from '../src/process';
 import { createRunner } from '../src/runner';
 import { at, detectCtx, ingest, NOW, rec, uuid, type Env } from './helpers';
 
@@ -55,7 +56,8 @@ describe('readiness after relevant events', () => {
     }
     expect(await status(t.userId, t.projectId)).toEqual({
       receiving_data: 'pass', signature_verified: 'pass', mode_consistent: 'pass',
-      outbound_timeouts: 'unknown', outcomes_reported: 'pass', no_incomplete: 'pass',
+      outbound_timeouts: 'unknown', outcomes_reported: 'pass', no_incomplete: 'pass', gateway_open: 'pass',
+      writes_allowed: 'unknown', settings_present: 'unknown', applied_once: 'unknown',
     });
   });
 
@@ -69,5 +71,17 @@ describe('readiness after relevant events', () => {
     expect(await status(other.userId, t.projectId).catch((e: unknown) => (e as { code: string }).code)).toBe('not_found');
     expect((await run(at(WINDOW + 60_000))).find((r) => r.checkId === 'signature_verified')?.status).toBe('unknown');
     expect(await status(t.userId, t.projectId)).toMatchObject({ signature_verified: 'unknown' });
+  });
+
+  it('a database write that changed no row is found in the stored incident and fails the write check', async () => {
+    const t = await createTestTenant(env.api, 'live');
+    const d = uuid();
+    await ingest(env, t, [
+      rec.start(d), rec.verified(d, 'evt_rls', { livemode: true }),
+      rec.finish(d, 'failed', { signature: 'valid', steps: [{ name: 'apply_payment', ok: false, ms: 5, rows: 0, code: 'db_zero_rows' }] }),
+    ], NOW);
+    await processDelivery(env.worker, { projectId: t.projectId, environmentId: t.environmentId, deliveryId: d, ctx: detectCtx() });
+    const checks = await withUserTx(env.api, t.userId, (tx) => runReadiness(tx, { projectId: t.projectId, env: 'live', now: at(1000), windowMs: WINDOW }));
+    expect(checks.find((r) => r.checkId === 'writes_allowed')).toMatchObject({ status: 'fail', evidence: { blocked: 1 } });
   });
 });

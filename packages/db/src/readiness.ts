@@ -1,6 +1,6 @@
 // Readiness storage (P1.11): facts for one environment in one query, results upserted. Callers are the dashboard
 // (user tx, ownership checked first) and the core worker (project tx). Evaluation itself is pure (packages/shared).
-import { evaluateReadiness, OUTCOME_SETTLE_MS, PermanentError, type EnvKind, type ReadinessEvidence, type ReadinessFacts, type ReadinessStatus } from '@signal/shared';
+import { evaluateReadiness, OUTCOME_SETTLE_MS, PermanentError, type CheckClass, type EnvKind, type ReadinessEvidence, type ReadinessFacts, type ReadinessStatus } from '@signal/shared';
 import type { PoolClient } from 'pg';
 import { clientOf, type UserTx, type WorkerTx } from './tx';
 
@@ -9,7 +9,7 @@ const iso = (d: Date | null | undefined): string | null => d?.toISOString() ?? n
 async function facts(c: PoolClient, environmentId: string, now: Date, windowMs: number): Promise<ReadinessFacts> {
   const r = await c.query<Record<string, unknown>>(
     `WITH recent AS (
-       SELECT delivery_id, signature, outcome, livemode, env_mismatch, first_received_at
+       SELECT delivery_id, signature, outcome, livemode, env_mismatch, first_received_at, steps
        FROM deliveries WHERE environment_id = $1 AND NOT synthetic AND first_received_at >= $2
      ), calls AS (
        SELECT c.timeout_set FROM delivery_calls c JOIN recent r USING (delivery_id) WHERE c.environment_id = $1
@@ -27,18 +27,32 @@ async function facts(c: PoolClient, environmentId: string, now: Date, windowMs: 
        (SELECT count(*)::int FROM calls WHERE NOT timeout_set) AS calls_without_timeout,
        count(*) FILTER (WHERE outcome IS NOT NULL)::int AS finished,
        count(*) FILTER (WHERE outcome IS NULL AND signature <> 'invalid' AND first_received_at < $3)::int AS unfinished_settled,
-       (SELECT count(*)::int FROM incidents WHERE environment_id = $1 AND kind = 'incomplete' AND status IN ('open', 'acknowledged')) AS open_incomplete
+       (SELECT count(*)::int FROM incidents WHERE environment_id = $1 AND kind = 'incomplete' AND status IN ('open', 'acknowledged')) AS open_incomplete,
+       (SELECT count(*)::int FROM incidents WHERE environment_id = $1 AND status IN ('open', 'acknowledged')
+          AND (last_evidence->>'step_code' = 'db_zero_rows' OR last_evidence->>'step_code' LIKE 'db_error:42501%')) AS blocked_writes,
+       (SELECT count(*)::int FROM incidents WHERE environment_id = $1 AND kind = 'double_processed' AND status IN ('open', 'acknowledged')) AS open_double_processed,
+       max(first_received_at) FILTER (WHERE signature = 'valid') AS last_verified_at,
+       count(*) FILTER (WHERE outcome = 'skipped_duplicate')::int AS repeats_skipped,
+       (SELECT count(*)::int FROM recent r, jsonb_array_elements(r.steps) s WHERE s->'ok' = 'true'::jsonb AND (s->>'rows')::numeric > 0) AS confirmed_writes,
+       (SELECT count(*)::int FROM config_reports WHERE environment_id = $1) AS settings_checked,
+       (SELECT count(*)::int FROM config_reports WHERE environment_id = $1 AND NOT present) AS settings_missing
      FROM recent`,
     [environmentId, new Date(now.getTime() - windowMs).toISOString(), new Date(now.getTime() - OUTCOME_SETTLE_MS).toISOString()],
   );
   const x = r.rows[0];
   if (!x) throw new Error('readiness query returned no row');
   const n = (k: string): number => Number(x[k]);
+  const probe = (await c.query<{ checked_at: Date | null; last_class: CheckClass | null; last_status: number | null; last_error_code: string | null }>(
+    `SELECT last_checked_at AS checked_at, last_class, last_status, last_error_code FROM monitors WHERE environment_id = $1 AND kind = 'endpoint_probe'`,
+    [environmentId])).rows[0];
   return {
     lastPingAt: iso(x.last_ping_at as Date | null), lastEventAt: iso(x.last_event_at as Date | null), recentEvents: n('recent_events'),
     validSignatures: n('valid_signatures'), invalidSignatures: n('invalid_signatures'), uncheckedSignatures: n('unchecked_signatures'),
     livemodeReported: n('livemode_reported'), envMismatches: n('env_mismatches'), calls: n('calls'), callsWithoutTimeout: n('calls_without_timeout'),
     finished: n('finished'), unfinishedSettled: n('unfinished_settled'), openIncomplete: n('open_incomplete'),
+    probe: probe === undefined ? null : { checkedAt: iso(probe.checked_at), class: probe.last_class, status: probe.last_status, errorCode: probe.last_error_code },
+    lastVerifiedAt: iso(x.last_verified_at as Date | null), blockedWrites: n('blocked_writes'), confirmedWrites: n('confirmed_writes'),
+    settingsChecked: n('settings_checked'), settingsMissing: n('settings_missing'), repeatsSkipped: n('repeats_skipped'), openDoubleProcessed: n('open_double_processed'),
   };
 }
 

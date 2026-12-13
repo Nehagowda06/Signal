@@ -1,6 +1,7 @@
 import {
   PermanentError, type Assertion, type EnvKind, type MonitorKind, type MonitorState, type CheckClass, type StatusRange,
 } from '@signal/shared';
+import { canonicalJson } from './canon';
 import { clientOf, type UserTx } from './tx';
 import { page, stamp, type PageWindow, type Paged } from './dashboard';
 import { appendAudit } from './users';
@@ -148,7 +149,8 @@ export async function updateMonitor(
     assertions: p.assertions ?? old.assertions, failThreshold: p.failThreshold ?? old.failThreshold,
     recoverThreshold: p.recoverThreshold ?? old.recoverThreshold, enabled: p.enabled ?? old.enabled,
   };
-  const judging = JUDGING_FIELDS.some((f) => p[f] !== undefined && JSON.stringify(p[f]) !== JSON.stringify(old[f]));
+  // Compared with sorted keys: jsonb hands object keys back in its own order, which is not a change.
+  const judging = JUDGING_FIELDS.some((f) => p[f] !== undefined && canonicalJson(p[f]) !== canonicalJson(old[f]));
   const reenabled = next.enabled && !old.enabled;
   const reset = judging || reenabled;
   await c.query(

@@ -103,6 +103,17 @@ describe('monitors CRUD (dashboard ctx)', () => {
     expect(await q("SELECT 1 FROM audit_log WHERE project_id = $1 AND action = 'monitor.update'", [t.projectId])).toHaveLength(2);
   });
 
+  it('saving the whole form with unchanged judging values keeps the state (the database reorders JSON keys)', async () => {
+    const t = await tenant();
+    const assertions = [{ path: 'status', op: 'eq' as const, value: 'ok' }];
+    const m = await make(t, { failThreshold: 1, assertions });
+    await recordCheck(mon, await claim(m.id), FAIL, at(1000));
+    const v0 = (await row(m.id)).config_version as number;
+    const same = { name: 'Renamed', url: cfg().url, host: cfg().host, intervalSeconds: 60, expectedStatus: cfg().expectedStatus, latencyThresholdMs: null, assertions };
+    await withUserTx(api, t.userId, (tx) => updateMonitor(tx, { projectId: t.projectId, id: m.id, patch: same, now: at(70_000) }));
+    expect(await row(m.id)).toMatchObject({ name: 'Renamed', state: 'down', config_version: v0 });
+  });
+
   it('delete cascades checks and silently resolves its live incident (no recovery mail)', async () => {
     const t = await tenant();
     const m = await make(t, { failThreshold: 1 });

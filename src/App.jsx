@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider, ProjectProvider } from './context/AppContext';
 import Home from './pages/Home';
 import AuthPage from './pages/AuthPage';
+import { ConfirmEmail, ForgotPassword, ResetPassword } from './pages/AuthCode';
 import MarketingSubpage from './pages/MarketingSubpages';
 import Overview from './pages/Overview';
 import Events from './pages/Events';
@@ -25,6 +26,9 @@ export default function App() {
     <Route path="/docs" element={<MarketingSubpage page="docs"/>}/>
     <Route path="/auth/sign-in" element={<AuthPage mode="sign-in"/>}/>
     <Route path="/auth/sign-up" element={<AuthPage mode="sign-up"/>}/>
+    <Route path="/auth/confirm" element={<ConfirmEmail/>}/>
+    <Route path="/auth/forgot-password" element={<ForgotPassword/>}/>
+    <Route path="/auth/reset-password" element={<ResetPassword/>}/>
     <Route path="/app" element={<ProtectedRoute><Layout/></ProtectedRoute>}>
       <Route index element={<Navigate to="projects" replace/>}/>
       <Route path="projects" element={<Projects/>}/>

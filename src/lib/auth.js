@@ -38,20 +38,63 @@ export async function getToken() {
   return data.session?.access_token ?? null;
 }
 
+const TOO_MANY = 'Too many attempts. Wait a minute and try again.';
+const UNREACHABLE = 'Could not reach the sign-in service. Try again.';
+/** The server refused the request (as opposed to never answering it). */
+const refused = error => error.status >= 400 && error.status < 500;
+
+/** `needsCode`: the password was right but the address is not confirmed yet (only the right password gets that answer). */
 export async function signIn({ email, password }) {
   const { error } = await ready().signInWithPassword({ email, password });
+  if (!error) return { needsCode: false };
+  if (error.code === 'email_not_confirmed') return { needsCode: true };
   // One message for every credential problem: nothing reveals whether an address has an account.
-  if (error) throw new Error(error.status === 429 ? 'Too many attempts. Wait a minute and try again.' : 'Sign-in failed. Check your email and password.');
+  throw new Error(error.status === 429 ? TOO_MANY : 'Sign-in failed. Check your email and password.');
 }
 
-/** Returns true when the address must be confirmed before the first sign-in. */
+/** Returns true when a code was emailed and must be entered before the first sign-in. */
 export async function signUp({ email, password }) {
-  const { data, error } = await ready().signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/auth/sign-in` } });
+  const { data, error } = await ready().signUp({ email, password });
   if (error) {
     if (error.code === 'weak_password') throw new Error('Choose a longer or less common password.');
-    throw new Error(error.status === 429 ? 'Too many attempts. Wait a minute and try again.' : 'Could not create the account. Check the address and try again.');
+    throw new Error(error.status === 429 ? TOO_MANY : 'Could not create the account. Check the address and try again.');
   }
   return !data.session;
+}
+
+/** A request for a code answers alike for a known and an unknown address, throttled (429) or not. */
+function emailRequested(error) {
+  if (error && error.status !== 429) throw new Error('Could not send the email. Try again later.');
+}
+
+export async function resendSignupCode(email) {
+  const { error } = await ready().resend({ type: 'signup', email });
+  emailRequested(error);
+}
+
+export async function sendResetCode(email) {
+  const { error } = await ready().resetPasswordForEmail(email);
+  emailRequested(error);
+}
+
+/** Checks an emailed code. Success signs this tab in. The code is not tied to the tab or device that asked for it. */
+async function verifyCode(email, token, type) {
+  const { error } = await ready().verifyOtp({ email, token, type });
+  if (!error) return;
+  if (error.status === 429) throw new Error(TOO_MANY);
+  throw new Error(refused(error) ? 'That code is wrong or has expired. Check it or send a new one.' : UNREACHABLE);
+}
+
+export const verifySignupCode = ({ email, code }) => verifyCode(email, code, 'email');
+export const verifyResetCode = ({ email, code }) => verifyCode(email, code, 'recovery');
+
+/** Only for the session a reset code just opened. */
+export async function setNewPassword(password) {
+  const { error } = await ready().updateUser({ password });
+  if (!error) return;
+  if (error.code === 'same_password') throw new Error('Choose a password that differs from your current one.');
+  if (error.code === 'weak_password') throw new Error('Choose a longer or less common password.');
+  throw new Error(refused(error) ? 'Could not save the password. Send a new code and try again.' : UNREACHABLE);
 }
 
 export async function signOut() {

@@ -22,6 +22,7 @@ Marketing pages, auth layout, shell and design tokens are unchanged. Signed-in v
 | Quota banner, "alert not delivered" banner | above every signed-in view |
 | Test/Live switch that changes the data shown | top bar, setup, settings |
 | Recipients, alert rules, test alert, own activity log | Settings |
+| Emailed-code screens: confirm email, forgot password, code → new password (requested 2026-12-13; existing auth card styles, no new CSS) | `/auth/*` |
 | Monitor edit + history | API checks |
 | Builder picker, SDK file download, snippet, AI-builder prompt, live verification | Setup |
 | "Webhooks not arriving?" diagnosis card (ranked explanations, endpoint check) | Setup, Verify step |

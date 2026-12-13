@@ -23,6 +23,19 @@ const reset = (): void => {
 const req = (body = 'raw-body'): Request => new Request('http://localhost/fn', { method: 'POST', body });
 
 describe('edge()', () => {
+  it.each(['GET', 'HEAD', 'OPTIONS'])('a %s request is not a webhook: the handler runs, nothing is reported', async (method) => {
+    reset();
+    const m = monitorFor(stub);
+    const response = new Response('bad signature', { status: 400 });
+    const out = await m.edge({ provider: 'stripe' }, (_request, ctx) => {
+      expect(() => ctx.verify(() => { throw new Error('No signatures found matching the expected signature'); })).toThrow();
+      return response;
+    })(new Request('http://localhost/fn', { method }));
+    await m.close();
+    expect(out).toBe(response);
+    expect(stub.records).toEqual([]);
+  });
+
   it('returns the handler\'s Response object untouched, hands over request + ctx + extra args, records the delivery', async () => {
     reset();
     const m = monitorFor(stub);

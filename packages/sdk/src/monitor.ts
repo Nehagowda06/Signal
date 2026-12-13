@@ -221,7 +221,11 @@ function build(options: MonitorOptions): Monitor {
     const provider = (PROVIDER_RE.test(opts.provider) ? opts.provider : undefined) as string | undefined;
     if (provider === undefined) warn('config', 'webhook(): invalid provider (stripe|resend|github|custom:<slug>); this handler is not monitored');
     return async (...args: A): Promise<R> => {
-      const run = provider !== undefined && !closed ? guard(() => beginRun(provider), undefined) : undefined;
+      // Providers deliver with POST. A GET/HEAD/OPTIONS (uptime check, Signal's own address check, CORS preflight) is not a
+      // delivery: recording it would report a bad signature the customer does not have. The handler still runs.
+      const method = guard(() => (args[0] as { method?: unknown } | undefined)?.method, undefined);
+      const delivery = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
+      const run = provider !== undefined && !closed && delivery ? guard(() => beginRun(provider), undefined) : undefined;
       let result: R;
       try {
         result = await handler(run ? run.ctx : NOOP_CTX, ...args);

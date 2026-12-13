@@ -48,8 +48,10 @@ export async function signIn({ email, password }) {
   const { error } = await ready().signInWithPassword({ email, password });
   if (!error) return { needsCode: false };
   if (error.code === 'email_not_confirmed') return { needsCode: true };
+  if (error.status === 429) throw new Error(TOO_MANY);
   // One message for every credential problem: nothing reveals whether an address has an account.
-  throw new Error(error.status === 429 ? TOO_MANY : 'Sign-in failed. Check your email and password.');
+  // A server fault or no answer says so instead: it is not the person's password.
+  throw new Error(refused(error) ? 'Sign-in failed. Check your email and password.' : UNREACHABLE);
 }
 
 /** Returns true when a code was emailed and must be entered before the first sign-in. */
@@ -57,7 +59,9 @@ export async function signUp({ email, password }) {
   const { data, error } = await ready().signUp({ email, password });
   if (error) {
     if (error.code === 'weak_password') throw new Error('Choose a longer or less common password.');
-    throw new Error(error.status === 429 ? TOO_MANY : 'Could not create the account. Check the address and try again.');
+    if (error.status === 429) throw new Error(TOO_MANY);
+    // A 5xx is ours (for example the confirmation email could not be sent): never blame the address for it.
+    throw new Error(refused(error) ? 'Could not create the account. Check the address and try again.' : 'Could not create the account right now. Please try again later.');
   }
   return !data.session;
 }

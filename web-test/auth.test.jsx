@@ -75,6 +75,16 @@ describe('email-code auth calls', () => {
     await expect(check()).rejects.toThrow('Too many attempts');
   });
 
+  it('does not blame the address or the password for a server fault or no answer', async () => {
+    for (const status of [500, 503, 0]) {
+      reply = { error: { status, code: 'unexpected_failure' } };
+      await expect(auth.signUp({ email, password: 'p' })).rejects.toThrow('right now');
+      await expect(auth.signIn({ email, password: 'p' })).rejects.toThrow('Could not reach');
+    }
+    reply = { error: { status: 400, code: 'email_address_invalid' } };
+    await expect(auth.signUp({ email, password: 'p' })).rejects.toThrow('Check the address');
+  });
+
   it('explains a refused new password', async () => {
     reply = { error: { status: 422, code: 'same_password' } };
     await expect(auth.setNewPassword('p')).rejects.toThrow('differs from your current one');

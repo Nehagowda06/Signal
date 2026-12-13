@@ -26,7 +26,7 @@ const pool = createPool({
 });
 
 const fetcher = createSafeFetch({
-  allowedPorts: config.allowedPorts, allowPrivate: config.allowPrivateTargets, resolver: createDnsResolver(config.dnsTimeoutMs),
+  allowedPorts: config.allowedPorts, allowPrivate: config.allowPrivateTargets, resolver: createDnsResolver(config.dnsTimeoutMs, config.dnsServers),
   dnsTimeoutMs: config.dnsTimeoutMs, connectTimeoutMs: config.connectTimeoutMs, tlsTimeoutMs: config.tlsTimeoutMs,
   firstByteTimeoutMs: config.firstByteTimeoutMs, maxRedirects: config.maxRedirects, maxAddresses: config.maxAddresses,
   bodyCapBytes: config.bodyCapBytes, blockedDelayMs: config.blockedDelayMs,

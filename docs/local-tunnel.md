@@ -38,6 +38,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\local-setup.ps1 -ProjectRef v
 It creates `.env.api`, `.env.worker`, `.env.monitor`, `.env.migrate` and `.env.roles.sql`. All are ignored by git. It never overwrites a file and never prints a password. `.env.local` is not touched.
 
 ## 4. Prepare the database (**this changes Supabase**: do it only when you decide to)
+Rehearsed on a local copy with the same structure and permissions as your database, not on your database itself.
+
 **4a. Record four migrations that are already applied.** Migrations 6–9 were applied with a Supabase tool that did not add them to the project's tracking table, so the migrate command would try to create the same tables again and fail. In the Supabase SQL editor, run:
 ```sql
 INSERT INTO public.pgmigrations (name, run_on)
@@ -125,6 +127,7 @@ Press `Ctrl+C` in each window.
 
 ## Know the limits
 - Anyone who has the tunnel address can reach the API. Sign-in and keys are still required, but keep the address private and stop the tunnel when you are not testing.
+- Address checks ask `1.1.1.1` and `8.8.8.8` for names (`MONITOR_DNS_SERVERS` in `.env.monitor`), because Node often finds no working DNS server on Windows. Those two see the host names you check; your router's address (`ipconfig /all`) works too.
 - The monitor fetches addresses from your PC. The app refuses private and home-network addresses; there is no separate firewall until real hosting.
 - The API believes a visitor's address only from the tunnel program on this PC (`TRUSTED_PROXIES=127.0.0.1`), so per-address limits apply to each visitor, not to the tunnel.
 - Quick tunnels have no uptime promise and allow 200 requests at once.

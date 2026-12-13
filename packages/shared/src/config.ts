@@ -48,6 +48,15 @@ const proxyList = z.string().default('').transform((v, ctx) => {
   }
   return list;
 });
+// DNS servers the monitor asks, for machines where Node picks a dead one. Empty = the system's. Answers are checked either way.
+const dnsServerList = z.string().default('').transform((v, ctx) => {
+  const list = v.split(',').map((x) => x.trim()).filter((x) => x.length > 0);
+  if (list.length > 4 || !list.every((e) => z.ipv4().safeParse(e).success || z.ipv6().safeParse(e).success)) {
+    ctx.addIssue({ code: 'custom', message: 'up to four DNS server IP addresses' });
+    return z.NEVER;
+  }
+  return list;
+});
 const emailProvider = z.enum(['smtp', 'resend']).default('smtp');
 const logLevel = z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info');
 
@@ -249,6 +258,7 @@ const monitorWorkerSchema = z.object({
   MONITOR_MAX_CLAIMS: int(1, 10, 3),
   MONITOR_ALLOWED_PORTS: portList,
   MONITOR_DNS_TIMEOUT_MS: int(100, 30_000, 3000),
+  MONITOR_DNS_SERVERS: dnsServerList,
   MONITOR_CONNECT_TIMEOUT_MS: int(100, 30_000, 5000),
   MONITOR_TLS_TIMEOUT_MS: int(100, 30_000, 5000),
   MONITOR_FIRST_BYTE_TIMEOUT_MS: int(100, 30_000, 10_000),
@@ -407,6 +417,7 @@ export interface MonitorWorkerConfig {
   maxClaims: number;
   allowedPorts: readonly number[];
   dnsTimeoutMs: number;
+  dnsServers: readonly string[];
   connectTimeoutMs: number;
   tlsTimeoutMs: number;
   firstByteTimeoutMs: number;
@@ -518,7 +529,7 @@ export function parseMonitorWorkerConfig(env: Env): MonitorWorkerConfig {
     dbAllowedHosts: v.DB_ALLOWED_HOSTS, shutdownTimeoutMs: v.SHUTDOWN_TIMEOUT_MS, allowPrivateTargets: v.ALLOW_PRIVATE_TARGETS,
     pollIntervalMs: v.MONITOR_POLL_INTERVAL_MS, leaseMs: v.MONITOR_LEASE_MS, claimBatch: v.MONITOR_CLAIM_BATCH, concurrency: v.MONITOR_CONCURRENCY,
     perHostConcurrency: v.MONITOR_PER_HOST_CONCURRENCY, hostWaitMs: v.MONITOR_HOST_WAIT_MS, maxClaims: v.MONITOR_MAX_CLAIMS,
-    allowedPorts: v.MONITOR_ALLOWED_PORTS, dnsTimeoutMs: v.MONITOR_DNS_TIMEOUT_MS, connectTimeoutMs: v.MONITOR_CONNECT_TIMEOUT_MS,
+    allowedPorts: v.MONITOR_ALLOWED_PORTS, dnsTimeoutMs: v.MONITOR_DNS_TIMEOUT_MS, dnsServers: v.MONITOR_DNS_SERVERS, connectTimeoutMs: v.MONITOR_CONNECT_TIMEOUT_MS,
     tlsTimeoutMs: v.MONITOR_TLS_TIMEOUT_MS, firstByteTimeoutMs: v.MONITOR_FIRST_BYTE_TIMEOUT_MS, maxRedirects: v.MONITOR_MAX_REDIRECTS,
     maxAddresses: v.MONITOR_MAX_ADDRESSES, bodyCapBytes: v.MONITOR_BODY_CAP_BYTES, blockedDelayMs: v.MONITOR_BLOCK_DELAY_MS,
     abuseUrl: v.MONITOR_ABUSE_URL ?? null, heartbeatIntervalMs: v.HEARTBEAT_INTERVAL_MS,

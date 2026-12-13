@@ -5,9 +5,11 @@ param(
   [Parameter(Mandatory = $true)][ValidatePattern('^[a-z0-9]{20}$')][string]$ProjectRef,
   [Parameter(Mandatory = $true)][ValidatePattern('^[a-z0-9-]+\.pooler\.supabase\.com$')][string]$PoolerHost,
   [Parameter(Mandatory = $true)][string]$CaCert,
-  [string]$OutDir = (Split-Path -Parent $PSScriptRoot)
+  [string]$OutDir = ''
 )
 $ErrorActionPreference = 'Stop'
+# Here, not as a parameter default: Windows PowerShell 5.1 leaves $PSScriptRoot empty there under -File.
+if (-not $OutDir) { $OutDir = Split-Path -Parent $PSScriptRoot }
 
 if (-not (Test-Path -LiteralPath $CaCert -PathType Leaf)) { throw "Certificate file not found: $CaCert" }
 $cert = [uri]::EscapeDataString((Resolve-Path -LiteralPath $CaCert).ProviderPath.Replace('\', '/'))
@@ -71,7 +73,9 @@ foreach ($name in '.env.api', '.env.worker', '.env.monitor', '.env.migrate') {
       $roleSql += "ALTER ROLE worker_monitor PASSWORD '$password';"
       Write-NewFile $name ($common + @(
           "MONITOR_DATABASE_URL=`"$(Get-DatabaseUrl 'worker_monitor' $password)`"", 'DB_POOL_MAX=4',
-          '# Keeps checks away from this PC and your home network. Leave it false.', 'ALLOW_PRIVATE_TARGETS=false'))
+          '# Keeps checks away from this PC and your home network. Leave it false.', 'ALLOW_PRIVATE_TARGETS=false',
+          '# Name servers for checks. Node often finds none on Windows. Cloudflare and Google see the host names you check.',
+          'MONITOR_DNS_SERVERS=1.1.1.1,8.8.8.8'))
     }
     '.env.migrate' {
       Write-NewFile $name ($common + @(

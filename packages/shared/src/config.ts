@@ -35,6 +35,19 @@ const originList = z.string().default('').transform((v, ctx) => {
   }
   return origins;
 });
+// Reverse proxies whose X-Forwarded-For is believed (IP or CIDR). Empty = trust none: the peer address is the client.
+// Anything broader than /8 would let a direct caller forge its address and dodge the per-IP limits.
+const proxyList = z.string().default('').transform((v, ctx) => {
+  const list = v.split(',').map((x) => x.trim()).filter((x) => x.length > 0);
+  const narrow = (e: string): boolean =>
+    z.ipv4().safeParse(e).success || z.ipv6().safeParse(e).success ||
+    ((z.cidrv4().safeParse(e).success || z.cidrv6().safeParse(e).success) && Number(e.split('/')[1]) >= 8);
+  if (list.length > 20 || !list.every(narrow)) {
+    ctx.addIssue({ code: 'custom', message: 'proxy list: IP addresses or CIDR ranges of /8 or narrower' });
+    return z.NEVER;
+  }
+  return list;
+});
 const emailProvider = z.enum(['smtp', 'resend']).default('smtp');
 const logLevel = z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info');
 
@@ -60,6 +73,7 @@ const runtimeSchema = z.object({
   DB_POOL_MAX: int(1, 100, 10),
   DB_CONNECT_TIMEOUT_MS: int(100, 60_000, 5000),
   HTTP_BODY_LIMIT_BYTES: int(1024, 10_485_760, 65_536),
+  TRUSTED_PROXIES: proxyList,
   DASHBOARD_ORIGINS: originList,
   SHUTDOWN_TIMEOUT_MS: int(100, 120_000, 10_000),
   // Supabase Auth: issuer = <SUPABASE_URL>/auth/v1, JWKS = <issuer>/.well-known/jwks.json. No secrets needed.
@@ -264,6 +278,7 @@ export interface Config {
   allowPrivateTargets: boolean;
   bodyLimitBytes: number;
   dashboardOrigins: readonly string[];
+  trustedProxies: readonly string[];
   shutdownTimeoutMs: number;
   authIssuer: string;
   authJwksUrl: string;
@@ -423,7 +438,7 @@ export function parseConfig(env: Env): Config {
   return {
     appEnv: v.APP_ENV, logLevel: v.LOG_LEVEL, databaseUrl: v.DATABASE_URL, host: v.HOST, port: v.PORT,
     dbPoolMax: v.DB_POOL_MAX, dbConnectTimeoutMs: v.DB_CONNECT_TIMEOUT_MS, dbAllowedHosts: v.DB_ALLOWED_HOSTS,
-    allowPrivateTargets: v.ALLOW_PRIVATE_TARGETS, bodyLimitBytes: v.HTTP_BODY_LIMIT_BYTES, dashboardOrigins: v.DASHBOARD_ORIGINS,
+    allowPrivateTargets: v.ALLOW_PRIVATE_TARGETS, bodyLimitBytes: v.HTTP_BODY_LIMIT_BYTES, trustedProxies: v.TRUSTED_PROXIES, dashboardOrigins: v.DASHBOARD_ORIGINS,
     shutdownTimeoutMs: v.SHUTDOWN_TIMEOUT_MS,
     authIssuer: issuer, authJwksUrl: `${issuer}/.well-known/jwks.json`, authAudience: v.AUTH_AUDIENCE,
     authClockSkewSeconds: v.AUTH_CLOCK_SKEW_SECONDS, authJwksTimeoutMs: v.AUTH_JWKS_TIMEOUT_MS,

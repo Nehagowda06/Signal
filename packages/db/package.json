@@ -11,12 +11,14 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "migrate": "tsx src/bin/migrate.ts"
+    "migrate": "tsx src/bin/migrate.ts",
+    "migrate:local": "node --env-file=../../.env.migrate --import tsx src/bin/migrate.ts"
   },
   "dependencies": {
     "@signal/shared": "workspace:*",
     "node-pg-migrate": "9.0.1",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "tsx": "4.23.15"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "12.2.2",

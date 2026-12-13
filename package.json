@@ -22,7 +22,11 @@
     "migrate": "pnpm --filter @signal/db migrate",
     "dev:api": "pnpm --filter @signal/api dev",
     "dev:worker": "pnpm --filter @signal/worker dev",
-    "dev:monitor": "pnpm --filter @signal/worker dev:monitor"
+    "dev:monitor": "pnpm --filter @signal/worker dev:monitor",
+    "local:api": "pnpm --filter @signal/api start:local",
+    "local:worker": "pnpm --filter @signal/worker start:local",
+    "local:monitor": "pnpm --filter @signal/worker start:monitor:local",
+    "local:migrate": "pnpm --filter @signal/db migrate:local"
   },
   "dependencies": {
     "@supabase/auth-js": "2.120.0",

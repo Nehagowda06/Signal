@@ -7,13 +7,16 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "demo": "vitest run p2-exit --silent=false",
-    "dev": "tsx watch src/main.ts"
+    "dev": "tsx watch src/main.ts",
+    "start": "node --import tsx src/main.ts",
+    "start:local": "node --env-file=../../.env.api --import tsx src/main.ts"
   },
   "dependencies": {
     "@signal/db": "workspace:*",
     "@signal/shared": "workspace:*",
     "fastify": "5.12.8",
     "jose": "6.3.1",
+    "tsx": "4.23.15",
     "zod": "4.6.7"
   },
   "devDependencies": {

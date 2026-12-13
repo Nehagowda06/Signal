@@ -124,7 +124,7 @@ export const READINESS_CHECKS: readonly ReadinessCheck[] = [
   {
     id: 'writes_allowed', title: 'Database writes from your webhook work', severity: 'high', code: 'CFG_WRITES_BLOCKED',
     cannotKnow: 'Writes that are not reported with ctx.db(), and writes that return no row count (for example a database function).',
-    whenUnknown: 'Report a write with ctx.db() and ask for the changed rows (.select()), then receive a webhook.',
+    whenUnknown: 'Report a write with ctx.db(name, result, { expectRows: 1 }) after .select(), then receive a webhook.',
     evaluate: (f) => verdict(f.blockedWrites > 0, f.confirmedWrites > 0, { blocked: f.blockedWrites, confirmed: f.confirmedWrites }),
   },
   {

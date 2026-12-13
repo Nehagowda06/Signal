@@ -4,16 +4,26 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell';
 import { useAuth } from '../context/AppContext';
 import { authRules, configError } from '../lib/config';
+import { returnedWithCode, returnedWithError } from '../lib/auth';
+import { useLoad } from '../lib/useLoad';
+
+const PROVIDER_FAILED = 'Sign-in with that account did not finish. Try again or use your email.';
+
+export function ProviderButtons({ providers, busy, onPick }) {
+  return providers.map(([id, name]) => <button key={id} type="button" className="button button-secondary auth-submit" disabled={busy} onClick={() => onPick(id)}>Continue with {name}</button>);
+}
 
 export default function AuthPage({ mode = 'sign-in' }) {
   const isSignUp = mode === 'sign-up';
-  const { user, signIn, signUp, busy } = useAuth();
+  const { user, ready, signIn, signUp, enabledProviders, signInWithProvider, busy } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const destination = location.state?.from?.pathname || '/app/projects';
+  const providers = useLoad(() => enabledProviders(), []).data ?? [];
+  const cameBackEmpty = returnedWithError(location.search, location.hash) || (ready && returnedWithCode(location.search));
 
   if (user) return <Navigate to={destination} replace/>;
 
@@ -30,12 +40,24 @@ export default function AuthPage({ mode = 'sign-in' }) {
     }
   };
 
+  const pick = async provider => {
+    setError('');
+    try {
+      await signInWithProvider(provider);
+    } catch (authError) {
+      setError(authError.message || 'Could not start sign-in. Try again.');
+    }
+  };
+
+  const problem = error || configError || (cameBackEmpty ? PROVIDER_FAILED : '');
+
   return <AuthShell title={isSignUp ? 'Create your workspace access.' : 'Welcome back.'} lead={isSignUp ? 'Start with a project. Connect your stack when you are ready.' : 'Sign in to continue to your projects.'}>
     <form onSubmit={submit}>
       <label>Email address<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com"/></label>
       <label>Password<input type="password" autoComplete={isSignUp ? 'new-password' : 'current-password'} required minLength={isSignUp ? authRules.passwordMin : undefined} value={password} onChange={event => setPassword(event.target.value)} placeholder={isSignUp ? `At least ${authRules.passwordMin} characters` : 'Your password'}/></label>
-      {(error || configError) && <div className="auth-error" role="alert">{error || configError}</div>}
+      {problem && <div className="auth-error" role="alert">{problem}</div>}
       <button className="button button-blue auth-submit" type="submit" disabled={busy || Boolean(configError)}>{busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'} <ArrowRight size={15}/></button>
+      <ProviderButtons providers={providers} busy={busy} onPick={pick}/>
     </form>
     {!isSignUp && <div className="auth-switch"><Link to="/auth/forgot-password">Forgot password?</Link></div>}
     <div className="auth-switch">Have a code, or need a new one? <Link to="/auth/confirm">Confirm your email</Link></div>

@@ -43,6 +43,32 @@ const UNREACHABLE = 'Could not reach the sign-in service. Try again.';
 /** The server refused the request (as opposed to never answering it). */
 const refused = error => error.status >= 400 && error.status < 500;
 
+const OAUTH_PROVIDERS = [['google', 'Google'], ['github', 'GitHub']];
+
+/** The providers switched on in Supabase, as [id, name]. None when it cannot be asked: no button that could only fail. */
+export async function enabledProviders(fetchImpl = (url, init) => fetch(url, init)) {
+  if (!client) return [];
+  try {
+    const response = await fetchImpl(`${config.supabaseUrl}/auth/v1/settings`, { headers: { apikey: config.supabaseKey }, signal: AbortSignal.timeout(5000) });
+    const settings = response.ok ? await response.json() : null;
+    return OAUTH_PROVIDERS.filter(([id]) => settings?.external?.[id] === true);
+  } catch {
+    return []; // unreachable or a broken reply: email sign-in still works
+  }
+}
+
+/** Leaves the page for the provider. It returns to the sign-in page, where the client swaps the one-time code (PKCE). */
+export async function signInWithProvider(provider) {
+  const { error } = await ready().signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/auth/sign-in` } });
+  if (error) throw new Error('Could not start sign-in. Try again.');
+}
+
+/** True when the address shows a return from a provider that reported a problem. Its text is never shown. */
+export const returnedWithError = (search, hash = '') => [search, hash.replace(/^#/, '')].some(part => new URLSearchParams(part).has('error'));
+
+/** True when the address still carries a one-time code: with nobody signed in, the exchange did not work. */
+export const returnedWithCode = search => new URLSearchParams(search).has('code');
+
 /** `needsCode`: the password was right but the address is not confirmed yet (only the right password gets that answer). */
 export async function signIn({ email, password }) {
   const { error } = await ready().signInWithPassword({ email, password });

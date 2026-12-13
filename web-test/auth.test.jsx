@@ -15,6 +15,7 @@ vi.mock('@supabase/auth-js', () => ({
     async resetPasswordForEmail(...input) { calls.push(['reset', ...input]); return { error: reply.error ?? null }; }
     async verifyOtp(input) { calls.push(['verify', input]); return { error: reply.error ?? null }; }
     async updateUser(input) { calls.push(['update', input]); return { error: reply.error ?? null }; }
+    async signInWithOAuth(input) { calls.push(['oauth', input]); return { data: {}, error: reply.error ?? null }; }
   },
 }));
 
@@ -28,7 +29,7 @@ beforeAll(async () => {
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
   vi.stubEnv('VITE_API_BASE_URL', 'http://127.0.0.1:3001');
   vi.stubGlobal('sessionStorage', storage);
-  vi.stubGlobal('window', { sessionStorage: storage });
+  vi.stubGlobal('window', { sessionStorage: storage, location: { origin: 'https://app.example.test' } });
   auth = await import('../src/lib/auth');
   pages = await import('../src/pages/AuthCode');
   AuthPage = (await import('../src/pages/AuthPage')).default;
@@ -129,5 +130,46 @@ describe('email-code screens', () => {
     const html = render(<pages.ForgotPassword/>);
     expect(html).toContain('type="email"');
     expect(html).not.toContain('type="password"');
+  });
+});
+
+describe('sign in with Google or GitHub', () => {
+  const settings = external => async () => ({ ok: true, json: async () => ({ external }) });
+
+  it('offers only what Supabase says is switched on, and nothing when it cannot be asked', async () => {
+    expect(await auth.enabledProviders(settings({ google: true, github: true, facebook: true }))).toEqual([['google', 'Google'], ['github', 'GitHub']]);
+    expect(await auth.enabledProviders(settings({ google: false, github: true }))).toEqual([['github', 'GitHub']]);
+    expect(await auth.enabledProviders(settings({ google: 'true' }))).toEqual([]);
+    expect(await auth.enabledProviders(async () => ({ ok: false }))).toEqual([]);
+    expect(await auth.enabledProviders(async () => { throw new Error('offline'); })).toEqual([]);
+  });
+
+  it('returns to this site\'s own sign-in page, and says plainly when it cannot start', async () => {
+    await auth.signInWithProvider('github');
+    expect(calls.at(-1)).toEqual(['oauth', { provider: 'github', options: { redirectTo: 'https://app.example.test/auth/sign-in' } }]);
+    reply = { error: { status: 400 } };
+    await expect(auth.signInWithProvider('google')).rejects.toThrow('Could not start sign-in');
+  });
+
+  it('notices a failed return, in the query or the fragment', () => {
+    expect(auth.returnedWithError('?error=access_denied')).toBe(true);
+    expect(auth.returnedWithError('', '#error=server_error&error_description=x')).toBe(true);
+    expect(auth.returnedWithError('?code=abc')).toBe(false);
+    expect(auth.returnedWithCode('?code=abc')).toBe(true);
+    expect(auth.returnedWithCode('')).toBe(false);
+  });
+
+  it('never shows the text a provider sent back', () => {
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/auth/sign-in?error=x&error_description=%3Cimg%20src%3Dx%3Ehostile']}><AuthProvider><AuthPage/></AuthProvider></MemoryRouter>);
+    expect(html).toContain('did not finish');
+    expect(html).not.toContain('hostile');
+  });
+
+  it('draws one button for each provider', async () => {
+    const { ProviderButtons } = await import('../src/pages/AuthPage');
+    const html = renderToStaticMarkup(<ProviderButtons providers={[['google', 'Google'], ['github', 'GitHub']]} busy={false} onPick={() => {}}/>);
+    expect(html).toContain('Continue with Google');
+    expect(html).toContain('Continue with GitHub');
+    expect(renderToStaticMarkup(<ProviderButtons providers={[]} busy={false} onPick={() => {}}/>)).toBe('');
   });
 });

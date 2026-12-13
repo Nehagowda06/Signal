@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell';
 import { useAuth } from '../context/AppContext';
-import { configError } from '../lib/config';
+import { authRules, configError } from '../lib/config';
 
 // Emailed one-time codes, never links: a code works in any tab or on any device. The address travels in router state only.
 
@@ -33,8 +33,7 @@ function useAttempt() {
 
 const EmailField = ({ email, setEmail }) => <label>Email address<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com"/></label>;
 
-// Six digits is the setting this product expects; up to ten is accepted so a project set otherwise is not locked out.
-const CodeField = ({ code, setCode }) => <label>6-digit code<input type="text" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6,10}" value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="From your email"/></label>;
+const CodeField = ({ code, setCode }) => <label>{authRules.codeLength}-digit code<input type="text" inputMode="numeric" autoComplete="one-time-code" required pattern={`[0-9]{${authRules.codeLength}}`} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, authRules.codeLength))} placeholder="From your email"/></label>;
 
 const Messages = ({ error, notice }) => <>
   {(error || configError) && <div className="auth-error" role="alert">{error || configError}</div>}
@@ -70,7 +69,7 @@ export function ConfirmEmail() {
     attempt(() => verifySignupCode({ email: email.trim(), code }));
   };
 
-  return <AuthShell title="Confirm your email." lead="Enter the code we emailed you. You can read the email on any device.">
+  return <AuthShell title="Confirm your email." lead={`Enter the code we emailed you. It works for ${authRules.codeMinutes} minutes, and you can read the email on any device.`}>
     <form onSubmit={submit}>
       <EmailField email={email} setEmail={setEmail}/>
       <CodeField code={code} setCode={setCode}/>
@@ -136,14 +135,14 @@ export function ResetPassword() {
   if (codeAccepted) {
     return <AuthShell title="Set a new password." lead="Your code was accepted. Choose the password you will sign in with.">
       <form onSubmit={save}>
-        <label>New password<input type="password" autoComplete="new-password" required minLength={12} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 12 characters"/></label>
+        <label>New password<input type="password" autoComplete="new-password" required minLength={authRules.passwordMin} value={password} onChange={event => setPassword(event.target.value)} placeholder={`At least ${authRules.passwordMin} characters`}/></label>
         <Messages error={error} notice={notice}/>
         <Submit busy={busy}>Save password</Submit>
       </form>
     </AuthShell>;
   }
 
-  return <AuthShell title="Enter your reset code." lead={location.state?.sent ? 'If that address has an account, a code is on its way. You can read the email on any device.' : 'Enter the code from your email. You can read the email on any device.'}>
+  return <AuthShell title="Enter your reset code." lead={`${location.state?.sent ? 'If that address has an account, a code is on its way.' : 'Enter the code from your email.'} It works for ${authRules.codeMinutes} minutes, on any device.`}>
     <form onSubmit={verify}>
       <EmailField email={email} setEmail={setEmail}/>
       <CodeField code={code} setCode={setCode}/>

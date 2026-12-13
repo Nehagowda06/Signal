@@ -15,3 +15,6 @@ export const configError = secretKey
   : config.apiBaseUrl && config.supabaseUrl && config.supabaseKey
     ? ''
     : 'Set VITE_API_BASE_URL, VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then restart.';
+
+// Mirrors the Supabase Auth dashboard (docs/auth-email-codes.md). The server enforces them; change both together.
+export const authRules = Object.freeze({ passwordMin: 8, codeLength: 6, codeMinutes: 15 });

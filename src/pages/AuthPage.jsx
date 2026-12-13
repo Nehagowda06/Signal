@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell';
 import { useAuth } from '../context/AppContext';
-import { configError } from '../lib/config';
+import { authRules, configError } from '../lib/config';
 
 export default function AuthPage({ mode = 'sign-in' }) {
   const isSignUp = mode === 'sign-up';
@@ -33,7 +33,7 @@ export default function AuthPage({ mode = 'sign-in' }) {
   return <AuthShell title={isSignUp ? 'Create your workspace access.' : 'Welcome back.'} lead={isSignUp ? 'Start with a project. Connect your stack when you are ready.' : 'Sign in to continue to your projects.'}>
     <form onSubmit={submit}>
       <label>Email address<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com"/></label>
-      <label>Password<input type="password" autoComplete={isSignUp ? 'new-password' : 'current-password'} required minLength={isSignUp ? 12 : undefined} value={password} onChange={event => setPassword(event.target.value)} placeholder={isSignUp ? 'At least 12 characters' : 'Your password'}/></label>
+      <label>Password<input type="password" autoComplete={isSignUp ? 'new-password' : 'current-password'} required minLength={isSignUp ? authRules.passwordMin : undefined} value={password} onChange={event => setPassword(event.target.value)} placeholder={isSignUp ? `At least ${authRules.passwordMin} characters` : 'Your password'}/></label>
       {(error || configError) && <div className="auth-error" role="alert">{error || configError}</div>}
       <button className="button button-blue auth-submit" type="submit" disabled={busy || Boolean(configError)}>{busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'} <ArrowRight size={15}/></button>
     </form>

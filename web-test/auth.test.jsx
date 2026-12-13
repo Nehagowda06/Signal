@@ -104,6 +104,17 @@ describe('email-code screens', () => {
     }
   });
 
+  it('matches the Supabase settings: 8-character passwords, 6-digit codes, 15 minutes', () => {
+    expect(render(<AuthPage mode="sign-up"/>)).toContain('minLength="8"');
+    expect(render(<AuthPage/>)).not.toContain('minLength=');
+    for (const Screen of [pages.ConfirmEmail, pages.ResetPassword]) {
+      const html = render(<Screen/>);
+      expect(html).toContain('6-digit code');
+      expect(html).toContain('pattern="[0-9]{6}"');
+      expect(html).toContain('15 minutes');
+    }
+  });
+
   it('forgot password asks for the address only', () => {
     const html = render(<pages.ForgotPassword/>);
     expect(html).toContain('type="email"');

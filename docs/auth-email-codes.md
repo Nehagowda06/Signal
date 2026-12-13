@@ -34,4 +34,6 @@ Reset password (subject: `Your Signal password reset code`):
 <p>Enter it on the Signal reset screen. If you did not ask for this, ignore this email.</p>
 ```
 
-3. **Authentication → Sign In / Providers → Email:** "Confirm email" on · Email OTP length `6` · Email OTP expiry `600` to `3600` seconds · minimum password length `12`.
+3. **Authentication → Sign In / Providers → Email:** "Confirm email" on · Email OTP length `6` · Email OTP expiry `900` seconds · minimum password length `8`.
+
+The dashboard shows the same three values from `authRules` in `src/lib/config.js`: change both together.

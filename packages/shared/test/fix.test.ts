@@ -408,3 +408,33 @@ describe('classifier: signature reject reasons and failed steps', () => {
     expect(g.evidence.map((e) => e.key)).toEqual(['provider', 'failed_step', 'step_code', 'error_message']);
   });
 });
+
+describe('hint review for the Supabase workflow (P2.8)', () => {
+  const supabaseBuilders = ['lovable', 'bolt', 'claude_code'] as const;
+
+  it('never advises answering first for work that must not be lost, in the steps or in any builder prompt', () => {
+    expect(HINTS.PROC_SLOW.steps.join(' ')).toMatch(/payment or subscription update, before the response/);
+    for (const b of BUILDERS) expect(HINTS.PROC_SLOW.notes?.[b]).toMatch(/before the response/);
+  });
+
+  it('gives each Supabase builder its own note where the right move depends on the platform', () => {
+    for (const code of ['SIG_INVALID', 'SIG_BODY_NOT_RAW', 'PROC_INCOMPLETE', 'PROC_SLOW', 'DUP_DOUBLE_PROCESSED', 'ENV_VAR_MISSING'] as const) {
+      for (const b of supabaseBuilders) expect(HINTS[code].notes?.[b], `${code} ${b}`).toBeTruthy();
+    }
+  });
+
+  it('keeps every note whole at the end of the longest prompt', () => {
+    for (const code of FIX_CODES) {
+      const h = HINTS[code];
+      const g: FixGuide = {
+        v: FIX_CATALOG_VERSION, code, via: 'kind', generic: false, title: h.title, observed: h.observed, causes: h.causes, steps: h.steps,
+        evidence: h.fields.map(([key, label]) => ({ key, label, value: 'v'.repeat(500) })), notes: h.notes ?? {},
+      };
+      for (const b of BUILDERS) {
+        const note = h.notes?.[b];
+        if (note === undefined) continue;
+        expect(buildFixPrompt({ builder: b, env: 'test', kind: 'failed', guide: g, random: () => 'a'.repeat(24) }).endsWith(note), `${code} ${b}`).toBe(true);
+      }
+    }
+  });
+});

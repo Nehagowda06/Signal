@@ -278,7 +278,7 @@ describe('incidents over HTTP', () => {
     await q(`INSERT INTO incident_links (incident_id, project_id, environment_id, kind, link_key, provider, delivery_id) VALUES ($1, $2, $3, 'failed', 'k', 'stripe', $4)`,
       [open, w.projectId, w.testEnv, randomUUID()]);
     const d = await call(w.app, w.u, 'GET', `/v1/projects/${w.projectId}/incidents/${open}`);
-    expect(d.json).toMatchObject({ id: open, guide: { code: 'PROC_UNHANDLED', catalogVersion: 1 }, links: [{ provider: 'stripe' }] });
+    expect(d.json).toMatchObject({ id: open, guide: { code: 'PROC_UNHANDLED', catalogVersion: 2 }, links: [{ provider: 'stripe' }] });
     const guide = d.json.guide as { observed: string; causes: string[]; steps: string[]; evidence: { key: string; value: string }[] };
     expect(guide.observed.length).toBeGreaterThan(0);
     expect(guide.causes.length).toBeGreaterThan(0);
@@ -318,7 +318,7 @@ describe('incidents over HTTP', () => {
       expect(res.status).toBe(200);
       expect(res.headers['cache-control']).toBe('no-store');
       const prompt = res.json.prompt as string;
-      expect(res.json).toMatchObject({ builder, catalogVersion: 1 });
+      expect(res.json).toMatchObject({ builder, catalogVersion: 2 });
       expect(prompt).toContain('PROC_UNHANDLED');
       const open = /<<<UNTRUSTED-DATA-([0-9a-f]{24})/.exec(prompt);
       expect(open).not.toBeNull();

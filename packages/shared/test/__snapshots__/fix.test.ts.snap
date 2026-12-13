@@ -105,7 +105,7 @@ What I want you to do:
 4. Never put secrets (API keys, signing secrets) in code or logs. Read them from environment variables or the platform's secret storage.
 5. Tell me in a few lines what you changed and how I can test it with the provider's test event.
 
-Note for Claude Code: With Express, mount the webhook route with \`express.raw({ type: "application/json" })\` BEFORE \`app.use(express.json())\`."
+Note for Claude Code: In a Supabase Edge Function read the body with \`await req.text()\` and use the async verifier. With Express, mount the webhook route with \`express.raw({ type: "application/json" })\` BEFORE \`app.use(express.json())\`."
 `;
 
 exports[`copy-fix-prompt > snapshot: cursor (signature failure + generic failure) > generic 1`] = `

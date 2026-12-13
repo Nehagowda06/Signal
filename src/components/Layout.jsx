@@ -11,7 +11,8 @@ const nav = [
   { label: 'Webhook events', to: '/app/events', icon: Webhook },
   { label: 'API checks', to: '/app/checks', icon: Globe2 },
   { label: 'Incidents', to: '/app/incidents', icon: AlertTriangle },
-  { label: 'Integrations', to: '/app/integrations', icon: Blocks }
+  { label: 'Integrations', to: '/app/integrations', icon: Blocks },
+  { label: 'Troubleshooting', to: '/app/troubleshooting', icon: CircleHelp }
 ];
 
 export default function Layout() {

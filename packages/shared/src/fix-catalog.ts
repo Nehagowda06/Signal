@@ -3,7 +3,7 @@
 // and rendered by the caller as text. Labels: `observed` = EVIDENCE (what the data show); `causes` = HYPOTHESIS (never
 // presented as fact, I11). Bump FIX_CATALOG_VERSION when wording changes (snapshots pin it).
 
-export const FIX_CATALOG_VERSION = 1;
+export const FIX_CATALOG_VERSION = 2;
 
 /** Code families. A code exists only if something produces it (no dead entries). */
 export const FIX_CODES = [
@@ -54,7 +54,7 @@ const RAW_BODY_NOTES: Hint['notes'] = {
   bolt: 'Read the body as raw text in the webhook route before any JSON parsing, and pass that exact string to the verifier.',
   v0: 'In a Next.js route handler read the body with `await request.text()` and pass that string to the verifier. Do not call `request.json()` first.',
   cursor: 'With Express, mount the webhook route with `express.raw({ type: "application/json" })` BEFORE `app.use(express.json())`.',
-  claude_code: 'With Express, mount the webhook route with `express.raw({ type: "application/json" })` BEFORE `app.use(express.json())`.',
+  claude_code: 'In a Supabase Edge Function read the body with `await req.text()` and use the async verifier. With Express, mount the webhook route with `express.raw({ type: "application/json" })` BEFORE `app.use(express.json())`.',
   replit: 'With Express, mount the webhook route with `express.raw({ type: "application/json" })` BEFORE `app.use(express.json())`. Keep the signing secret in Replit Secrets, not in code.',
 };
 
@@ -64,9 +64,26 @@ const DB_NOTES: Hint['notes'] = {
   claude_code: 'Create the Supabase client for the webhook with the admin key from the server environment, not the public key used in the browser. The admin key bypasses row-level security.',
 };
 
+// Answering first and working later loses the change when the work fails: the provider does not retry after a 2xx.
+const KEEP_FIRST = 'Keep the payment or database change before the response. Move only work you can afford to lose or redo, such as an email.';
 const BACKGROUND_NOTES: Hint['notes'] = {
-  lovable: 'In a Supabase Edge Function use `EdgeRuntime.waitUntil(promise)` for work that can finish after the response.',
-  v0: 'On Vercel use `waitUntil` from `@vercel/functions` (or Next.js `after`) for work that can finish after the response.',
+  lovable: `${KEEP_FIRST} In a Supabase Edge Function that later work goes in \`EdgeRuntime.waitUntil(promise)\`.`,
+  bolt: `${KEEP_FIRST} If your handler is a Supabase Edge Function, that later work goes in \`EdgeRuntime.waitUntil(promise)\`.`,
+  v0: `${KEEP_FIRST} On Vercel that later work goes in \`waitUntil\` from \`@vercel/functions\` (or Next.js \`after\`).`,
+  cursor: KEEP_FIRST,
+  claude_code: `${KEEP_FIRST} If your handler is a Supabase Edge Function, that later work goes in \`EdgeRuntime.waitUntil(promise)\`.`,
+  replit: KEEP_FIRST,
+};
+
+// The Supabase client cannot group several calls into one transaction.
+const ONE_TRANSACTION = 'The Supabase client cannot group several calls into one transaction: put the event id insert and the change in one database function and call it with `rpc()`.';
+const DUP_NOTES: Hint['notes'] = { lovable: ONE_TRANSACTION, bolt: ONE_TRANSACTION, claude_code: ONE_TRANSACTION };
+
+// Where each builder keeps function secrets (menu paths as in the setup guides).
+const SECRET_NOTES: Hint['notes'] = {
+  lovable: 'In Lovable add it under More → Secrets → Add secret. On your own Supabase project, set it in the Supabase dashboard.',
+  bolt: 'In Bolt use the database icon in the top menu → Secrets. On your own Supabase project, set it in the Supabase dashboard.',
+  claude_code: 'Ask me to set the value myself in my own terminal (`supabase secrets set NAME=value`). Never ask for the value in the chat.',
 };
 
 export const HINTS: Readonly<Record<FixCode, Hint>> = {
@@ -97,7 +114,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
       'The request did not come from the provider, for example a health check or a manual call to the webhook URL.',
     ],
     steps: [
-      'Read the signature header from the incoming request and pass its value to the verifier (for Stripe the header is stripe-signature).',
+      'Read the signature header from the incoming request and pass its value to the verifier (for Stripe the header is stripe-signature; Resend sends svix-id, svix-timestamp and svix-signature, and all three are needed).',
       'Check that nothing in front of your handler strips request headers.',
       'Send a test event from the provider dashboard and check that this incident clears.',
     ],
@@ -243,6 +260,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
       'Call the function again (or wait for its next start) and check that this incident clears.',
     ],
     fields: [['name', 'Variable name'], ['reported_at', 'Reported at']],
+    notes: SECRET_NOTES,
   },
   PROC_INCOMPLETE: {
     title: 'Webhook handler started but never finished',
@@ -253,12 +271,14 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     ],
     steps: [
       'Open your host\'s function logs around the time shown and look for a crash, out-of-memory or timeout.',
-      'Send the HTTP response only after the work is done, or move slow work to a background job.',
+      'Send the HTTP response only after the change is saved. Slow extra work can go to a job that is able to run again.',
       'Make sure the Signal wrapper covers the whole handler, including early returns.',
     ],
     fields: [...WEBHOOK_FIELDS, ['age_ms', 'Waited (ms)'], ['deadline_ms', 'Deadline (ms)'], ['sdk_dropped_telemetry', 'Signal saw dropped reports']],
     notes: {
-      lovable: 'Look at the function logs in your Supabase dashboard (Edge Functions).',
+      lovable: 'In Lovable: More → Database → Manage → Edge functions → your function → View logs. On your own Supabase project use the Supabase dashboard.',
+      bolt: 'If your handler runs on your own Supabase project, look in the Supabase dashboard: Edge Functions → your function → Logs.',
+      claude_code: 'If your handler is a Supabase Edge Function, look in the Supabase dashboard: Edge Functions → your function → Logs.',
       v0: 'Look at the function logs in your Vercel project.',
       replit: 'Look at the deployment logs in Replit.',
     },
@@ -268,7 +288,8 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     observed: 'A handler run took most of the time the provider allows.',
     causes: ['Slow work (a database call, an email, an external API) runs before the response is sent.'],
     steps: [
-      'Answer with 2xx quickly, then continue the slow work in the background.',
+      'Keep the change that must not be lost, such as a payment or subscription update, before the response. After a 2xx answer the provider does not retry.',
+      'Move only work you can afford to lose or redo, such as an email, to the background.',
       'Add a timeout to every outbound call.',
       'Keep the handler safe to repeat, because a provider retry can start while the first run is still going.',
     ],
@@ -284,11 +305,12 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     ],
     steps: [
       'Store the provider\'s event id with a UNIQUE constraint and skip events that are already stored.',
-      'Do the "insert event id" and the business change in the same database transaction.',
+      'Do the "insert event id" and the business change in the same database transaction. Never mark an event as done before the work: a crash in between would lose it.',
       'Check for effects that already happened twice (for example a payment recorded twice) and correct them.',
       'Answer 2xx quickly so the provider has no reason to retry.',
     ],
     fields: [...WEBHOOK_FIELDS, ['processed_deliveries', 'Deliveries that finished']],
+    notes: DUP_NOTES,
   },
   ENV_MODE_MISMATCH: {
     title: 'Test and live mode are mixed',

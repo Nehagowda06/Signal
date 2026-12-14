@@ -1,6 +1,6 @@
 # PROGRESS — source of truth (update after every milestone)
 
-Rules: CLAUDE.md. Decisions: docs/adr/ (002 = PROPOSED). Updated 2026-12-13. User merges; dashboard hosted (Vercel), API and workers not hosted.
+Rules: CLAUDE.md. Decisions: docs/adr/ (002 = PROPOSED). Updated 2026-12-14. User merges; dashboard hosted (Vercel), API and workers run on the user's PC behind a tunnel, not hosted.
 
 ## Phase 01: COMPLETE WITH ACCEPTED DEFERRALS (not fully implemented), closed 2026-12-11 on user OK
 Deferred: P1.0 `migrator` role → deployment (docs/adr/003; kept deferred on user OK 2026-12-13). `SIG_MODE_MISMATCH` dropped from the spec 2026-12-13: nothing can tell it from any other wrong secret. Phase 02 started 2026-12-11.
@@ -62,12 +62,20 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 - Sign-up now goes to sign-in and says the account exists, instead of a code screen for a code that is never sent.
 - Trade-off, accepted: the sign-up form shows whether an email is registered (relaxes the "no user enumeration" rule for sign-up only; sign-in and reset still answer alike). Supabase's own reply already differs (`identities: []`).
 
+## Gap check, Phase 01 + 02 (2026-12-14, branch `p2/gaps-plain-ui`)
+Run on a throwaway database with a stand-in sign-in and database service; real API, worker, monitor; real Deno functions; signed Stripe/Resend-style events.
+- **Fixed, serious:** the dashboard's own Stripe and Resend snippets answered 500 to every event under `Deno.serve` (the SDK's `webhook()` wrapper declared no parameters, so Deno passed no request). SDK now declares the handler's parameters; snippets use `edge()`. Tests added (wrapper shape, real `Deno.serve`).
+- **Fixed:** snippets did not report a missing secret (no `requireEnv`); Setup showed a this-computer-only ingest address with no warning (new optional `VITE_INGEST_URL`).
+- **Plain wording:** problem titles (also in alert mails; catalog version left at 2, two tests hardcode it), Overview one-line verdict, problem window (fix prompt first, codes under "Technical details"), Setup steps and health check, event filters, check form, settings.
+- **Checked OK:** 12 pretend apps with typical mistakes each raised the matching incident, the healthy one none; 6 address checks (healthy, failed assertion, timeout, 500, 404, unknown domain).
+- **Open:** (1) Lovable and Bolt have no proven way to add `signal-sdk.mjs` (`npm:` package unpublished, not tried inside either builder). (2) Not run against a hosted Supabase function, real Stripe/Resend events or real mail. (3) Vercel and Express snippets not run (later phases). (4) Causes and manual steps are still technical. (5) Menu labels unchanged (shell is frozen).
+
 ## Branches
 All Phase 01 work merged into `main` (PR #5, f931ae0, 2026-12-11).
 Redundant old locals: `p1/win-portability-fixes`, `p1/openapi-monitors`, `p1/monitor-run-now`, `p1/api-contract`.
 
 ## Migrations
-Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `1765361000000_alert_delivery_read`, `1765361100000_env_pings`, `1765361200000_retention_health` (creates role `worker_retention`; needs CREATEROLE), `1765361300000_readiness`, `1765361400000_event_provider_meta` (nullable columns, P2.2), `1765361500000_expected_step_rules` (new table + kind CHECKs widened, P2.4; the worker role is granted on it), `1765361600000_config_reports` (new table + kind CHECKs widened, P2.5), `1765361700000_monitor_kind` (new column `monitors.kind` with constant default + partial unique index, P2.6), `1765361800000_email_status_kind` (two CHECKs widened by one value, P2.7), `1765361900000_config_reports_owner_read` (read policy, P2.5). `/readyz` fails on Supabase until applied.
+All 20 applied to the Supabase test project (2026-12-14).
 
 ## Tests (full local run 2026-12-11, Windows 11 + Testcontainers, top of the stack)
 - 1217 pass, 5 skipped, 0 fail: shared 444, sdk 69 (+4 runtime-matrix: runtimes not installed here), db 182, api 251 (+1 opt-in live), worker 254, web 17. Lint, typecheck, build clean. Both new migrations down + up checked once by temp test.
@@ -95,7 +103,7 @@ Applied to Supabase: 1–9. **Not applied:** `1765360900000_audit_read`, `176536
 - Existing tests edited (listed, additive): SDK runtime matrix smoke script + test now also run `edge()` and `requireEnv()` (expected record kinds list gains config/start/verified/finish; canary value added to the leak check). No other test touched.
 
 ## Needs the user
-1. Apply the five migrations to Supabase.
+1. Decide how Lovable/Bolt users get the SDK file (publish the package, or another way).
 2. Deploy secrets: `SUPABASE_SERVICE_ROLE_KEY` (core worker only, required in production), `METRICS_TOKEN`, Gmail SMTP set. Supabase "Confirm email" on.
 3. Accept or change ADR 002 (limits + Gmail).
 

@@ -80,15 +80,22 @@ export async function signIn({ email, password }) {
   throw new Error(refused(error) ? 'Sign-in failed. Check your email and password.' : UNREACHABLE);
 }
 
-/** Returns true when a code was emailed and must be entered before the first sign-in. */
+/** `signUp` result for an address that already has a confirmed account: no email is sent, so sign-in is the way on. */
+export const ACCOUNT_EXISTS = 'account_exists';
+
+/** Returns true when a code was emailed and must be entered before the first sign-in, or ACCOUNT_EXISTS. */
 export async function signUp({ email, password }) {
   const { data, error } = await ready().signUp({ email, password });
   if (error) {
+    // Said outright only when the project has email confirmation switched off.
+    if (error.code === 'user_already_exists' || error.code === 'email_exists') return ACCOUNT_EXISTS;
     if (error.code === 'weak_password') throw new Error('Choose a longer or less common password.');
     if (error.status === 429) throw new Error(TOO_MANY);
     // A 5xx is ours (for example the confirmation email could not be sent): never blame the address for it.
     throw new Error(refused(error) ? 'Could not create the account. Check the address and try again.' : 'Could not create the account right now. Please try again later.');
   }
+  // With confirmation on, Supabase answers a taken address with a stand-in user that has no identities.
+  if (data.user?.identities?.length === 0) return ACCOUNT_EXISTS;
   return !data.session;
 }
 

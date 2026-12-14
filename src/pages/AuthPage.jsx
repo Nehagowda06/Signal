@@ -4,10 +4,11 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell';
 import { useAuth } from '../context/AppContext';
 import { authRules, configError } from '../lib/config';
-import { returnedWithCode, returnedWithError } from '../lib/auth';
+import { ACCOUNT_EXISTS, returnedWithCode, returnedWithError } from '../lib/auth';
 import { useLoad } from '../lib/useLoad';
 
 const PROVIDER_FAILED = 'Sign-in with that account did not finish. Try again or use your email.';
+const HAS_ACCOUNT = 'You already have an account with this email. Sign in below, or use “Forgot password?”. If you first used Google or GitHub, continue with that.';
 
 export function ProviderButtons({ providers, busy, onPick }) {
   return providers.map(([id, name]) => <button key={id} type="button" className="button button-secondary auth-submit" disabled={busy} onClick={() => onPick(id)}>Continue with {name}</button>);
@@ -18,7 +19,7 @@ export default function AuthPage({ mode = 'sign-in' }) {
   const { user, ready, signIn, signUp, enabledProviders, signInWithProvider, busy } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(location.state?.existingEmail ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const destination = location.state?.from?.pathname || '/app/projects';
@@ -34,7 +35,10 @@ export default function AuthPage({ mode = 'sign-in' }) {
       const credentials = { email: email.trim(), password };
       const needsCode = isSignUp ? await signUp(credentials) : (await signIn(credentials)).needsCode;
       // Router state, not the URL: an email address never goes into a link or a server log.
-      if (needsCode) navigate('/auth/confirm', { state: { email: credentials.email } });
+      if (needsCode === ACCOUNT_EXISTS) {
+        setPassword('');
+        navigate('/auth/sign-in', { state: { ...location.state, existingEmail: credentials.email } });
+      } else if (needsCode) navigate('/auth/confirm', { state: { email: credentials.email } });
     } catch (authError) {
       setError(authError.message || 'Authentication could not be completed.');
     }
@@ -55,6 +59,7 @@ export default function AuthPage({ mode = 'sign-in' }) {
     <form onSubmit={submit}>
       <label>Email address<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com"/></label>
       <label>Password<input type="password" autoComplete={isSignUp ? 'new-password' : 'current-password'} required minLength={isSignUp ? authRules.passwordMin : undefined} value={password} onChange={event => setPassword(event.target.value)} placeholder={isSignUp ? `At least ${authRules.passwordMin} characters` : 'Your password'}/></label>
+      {!isSignUp && !problem && location.state?.existingEmail && <div className="auth-switch" role="status">{HAS_ACCOUNT}</div>}
       {problem && <div className="auth-error" role="alert">{problem}</div>}
       <button className="button button-blue auth-submit" type="submit" disabled={busy || Boolean(configError)}>{busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'} <ArrowRight size={15}/></button>
       <ProviderButtons providers={providers} busy={busy} onPick={pick}/>

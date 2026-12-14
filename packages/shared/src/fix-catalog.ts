@@ -89,7 +89,7 @@ const SECRET_NOTES: Hint['notes'] = {
 
 export const HINTS: Readonly<Record<FixCode, Hint>> = {
   SIG_INVALID: {
-    title: 'Webhook signature did not match',
+    title: 'A webhook failed its security check',
     observed: 'Your handler reported that the signature check on an incoming webhook failed.',
     causes: [
       'The signing secret in your app is not the one for this endpoint. Test and live endpoints have different secrets, and a secret from a command-line forwarder differs from a dashboard endpoint.',
@@ -107,7 +107,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     notes: RAW_BODY_NOTES,
   },
   SIG_MISSING_HEADER: {
-    title: 'Webhook signature header was missing',
+    title: 'A webhook arrived without its security signature',
     observed: 'Your handler\'s error says the webhook signature header was missing or unreadable.',
     causes: [
       'The code reads the wrong header name, or reads it with the wrong capitalisation from a plain object.',
@@ -122,7 +122,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
   },
   SIG_BODY_NOT_RAW: {
-    title: 'Webhook body was parsed before verification',
+    title: 'Your code changed the message before checking it',
     observed: 'Your handler\'s error says the webhook body was not the raw text the provider sent.',
     causes: ['A JSON body parser ran before your webhook route and replaced the raw body with a parsed object.'],
     steps: [
@@ -135,7 +135,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     notes: RAW_BODY_NOTES,
   },
   SIG_TIMESTAMP_TOLERANCE: {
-    title: 'Webhook timestamp outside the allowed window',
+    title: 'A webhook was too old to be accepted',
     observed: 'Your handler\'s error says the timestamp on the webhook was too old or too far in the future.',
     causes: [
       'The clock of the server running your handler is wrong.',
@@ -150,7 +150,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: [...WEBHOOK_FIELDS, ...ERROR_FIELDS],
   },
   SIG_UNVERIFIED: {
-    title: 'Webhook processed without checking the signature',
+    title: 'Your app trusted a webhook without checking who sent it',
     observed: 'Your handler finished a webhook without ever calling signature verification.',
     causes: ['The verification call was never added, or it was removed while debugging.'],
     steps: [
@@ -162,7 +162,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     notes: RAW_BODY_NOTES,
   },
   PROC_UNHANDLED: {
-    title: 'Webhook handler failed',
+    title: 'Your code crashed while handling a webhook',
     observed: 'Your handler reported an error while processing a webhook.',
     causes: ['Signal could not match the error to a known cause. The error text below is the best clue.'],
     steps: [
@@ -175,7 +175,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     generic: true,
   },
   PROC_STEP_FAILED: {
-    title: 'A step in your webhook handler failed',
+    title: 'One step of handling a webhook failed',
     observed: 'Your handler reported an error while processing a webhook, and one of its named steps failed.',
     causes: ['Signal could not match the error to a known cause. The failed step and the error text below are the best clues.'],
     steps: [
@@ -188,7 +188,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     generic: true,
   },
   PROC_DB_ERROR: {
-    title: 'A database call in your webhook handler returned an error',
+    title: 'Your database refused a request from your webhook code',
     observed: 'Your handler reported the result of a database call, and the result carried an error. The step name and the database error code are shown below.',
     causes: [
       'Code 42501 can mean a permission or row-level security block: the call ran with a key that may not write this table. A webhook has no signed-in user.',
@@ -207,7 +207,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     notes: DB_NOTES,
   },
   PROC_DB_ZERO_ROWS: {
-    title: 'A database call in your webhook handler returned fewer rows than expected',
+    title: 'Your database changed nothing, and showed no error',
     observed: 'Your handler reported a database call that finished without an error but returned fewer rows than the handler expected. Nothing may have been written.',
     causes: [
       'A row-level security policy can hide rows from the key the handler uses, so an update or select matches nothing and returns no error.',
@@ -225,7 +225,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     notes: DB_NOTES,
   },
   PROC_STEP_MISSING: {
-    title: 'A webhook finished, but a step your rule requires did not run',
+    title: 'A webhook was accepted, but part of the work was skipped',
     observed: 'A delivery of this event finished as processed, but the steps it reported do not include every step that the rule for this event type requires as ok. The required steps and the reported steps are shown below.',
     causes: [
       'The handler returned early, for example on a condition, before it reached the step.',
@@ -246,7 +246,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     ],
   },
   ENV_VAR_MISSING: {
-    title: 'A setting your function needs is not set',
+    title: 'A secret or setting your app needs is missing',
     observed: 'Your function checked its environment when it started and reported that the variable below had no value. Only the name was sent; Signal never sees the value.',
     causes: [
       'The secret was never added for this project or this environment (a preview or test copy often has different secrets than production).',
@@ -264,7 +264,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     notes: SECRET_NOTES,
   },
   PROC_INCOMPLETE: {
-    title: 'Webhook handler started but never finished',
+    title: 'A webhook started processing and never finished',
     observed: 'A delivery started, and no finish report arrived before the deadline.',
     causes: [
       'The handler crashed or hit the host\'s time or memory limit before it could report.',
@@ -285,7 +285,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     },
   },
   PROC_SLOW: {
-    title: 'Webhook handler is close to the provider timeout',
+    title: 'Handling a webhook takes almost too long',
     observed: 'A handler run took most of the time the provider allows.',
     causes: ['Slow work (a database call, an email, an external API) runs before the response is sent.'],
     steps: [
@@ -298,7 +298,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     notes: BACKGROUND_NOTES,
   },
   DUP_DOUBLE_PROCESSED: {
-    title: 'Same event processed more than once',
+    title: 'The same event was handled twice',
     observed: 'More than one delivery of the same verified event finished as processed.',
     causes: [
       'The handler is not idempotent, so a provider retry repeated its side effects.',
@@ -314,7 +314,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     notes: DUP_NOTES,
   },
   ENV_MODE_MISMATCH: {
-    title: 'Test and live mode are mixed',
+    title: 'Test and live are mixed up',
     observed: 'An event\'s live/test mode did not match the environment of the Signal key that reported it.',
     causes: [
       'A test key is used in a live deployment, or the other way round.',
@@ -328,7 +328,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: WEBHOOK_FIELDS,
   },
   NET_NO_TIMEOUT: {
-    title: 'Outbound call without a timeout',
+    title: 'A call to another service has no time limit',
     observed: 'Your handler called an external API without setting a timeout.',
     causes: ['If that API gets slow, your handler waits until the platform stops it.'],
     steps: [
@@ -338,7 +338,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: [...WEBHOOK_FIELDS, ...HOST_FIELD],
   },
   NET_TIMEOUT: {
-    title: 'Outbound call timed out',
+    title: 'A call to another service took too long',
     observed: 'A call from your handler to an external API timed out.',
     causes: ['The external API was slow or down.', 'The timeout is shorter than the API normally needs.'],
     steps: [
@@ -350,7 +350,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     notes: BACKGROUND_NOTES,
   },
   NET_HTTP_ERROR: {
-    title: 'Outbound call returned an error',
+    title: 'Another service answered with an error',
     observed: 'A call from your handler to an external API returned an error status.',
     causes: ['The credentials or request for that API are wrong or expired.', 'The API had a problem at that moment.'],
     steps: [
@@ -361,7 +361,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: [...WEBHOOK_FIELDS, ...HOST_FIELD, ['status', 'HTTP status'], ['ms', 'Time (ms)']],
   },
   NET_SLOW: {
-    title: 'Outbound call is slow',
+    title: 'Another service is answering slowly',
     observed: 'A call from your handler to an external API succeeded but took long.',
     causes: ['The external API is slow at the moment.'],
     steps: [
@@ -372,7 +372,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     notes: BACKGROUND_NOTES,
   },
   MON_DOWN_STATUS: {
-    title: 'API answered with an unexpected status',
+    title: 'Your web address answered with an error',
     observed: 'The monitored URL answered, but with a status outside the expected ones, on several checks in a row.',
     causes: [
       'A server error in your app (5xx).',
@@ -388,7 +388,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: MON_FIELDS,
   },
   MON_SLOW: {
-    title: 'API is slower than your limit',
+    title: 'Your web address is answering too slowly',
     observed: 'The monitored URL answered correctly but slower than the latency limit you set, on several checks in a row.',
     causes: ['A cold start, a slow database query or a slow external call behind this URL.'],
     steps: [
@@ -399,7 +399,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: MON_FIELDS,
   },
   MON_ASSERT_FAIL: {
-    title: 'API response did not match your check',
+    title: 'Your web address answered, but not with what you expected',
     observed: 'The monitored URL answered with an expected status, but a value in its JSON did not match a check you set.',
     causes: ['The response format changed.', 'The app is up but returns an error object or empty data.'],
     steps: [
@@ -409,7 +409,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: MON_FIELDS,
   },
   MON_DNS: {
-    title: 'Domain name did not resolve',
+    title: 'Your web address could not be found',
     observed: 'Signal could not find an address for the host of the monitored URL.',
     causes: ['The domain is misspelled, expired, or its DNS records were removed or have not spread yet.'],
     steps: [
@@ -419,7 +419,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: MON_FIELDS,
   },
   MON_TLS: {
-    title: 'Secure connection failed',
+    title: 'The secure (https) connection failed',
     observed: 'Signal could not set up a secure (HTTPS) connection to the monitored URL.',
     causes: ['The certificate has expired, is for another name, or the certificate chain is incomplete.'],
     steps: [
@@ -429,7 +429,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: MON_FIELDS,
   },
   MON_UNREACHABLE: {
-    title: 'API did not answer',
+    title: 'Your web address did not answer',
     observed: 'Signal could not connect to the monitored URL, or got no answer in time, on several checks in a row.',
     causes: [
       'The app is down or crashed.',
@@ -444,7 +444,7 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: MON_FIELDS,
   },
   MON_RESPONSE: {
-    title: 'API response could not be used',
+    title: 'The answer from your web address could not be read',
     observed: 'The monitored URL answered, but Signal could not use the response (too large, too many redirects, or not valid JSON where checks need JSON).',
     causes: ['The URL returns a page or a redirect chain instead of a small JSON health response.'],
     steps: [
@@ -454,21 +454,21 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     fields: MON_FIELDS,
   },
   MON_BLOCKED: {
-    title: 'Monitor target is not allowed',
+    title: 'This web address cannot be checked',
     observed: 'Signal did not check this URL because it points to a private or internal address. This is not an outage.',
     causes: [],
     steps: ['Use a public address. Signal only checks public URLs.'],
     fields: MON_FIELDS,
   },
   MON_INTERNAL: {
-    title: 'Problem on Signal\'s side',
+    title: 'Signal could not run the check (our problem, not yours)',
     observed: 'This check could not finish because of a problem on Signal\'s side, not with your API.',
     causes: [],
     steps: ['Nothing to fix in your app. Signal does not alert you for its own failures.'],
     fields: MON_FIELDS,
   },
   MON_FAILED: {
-    title: 'API monitor check failed',
+    title: 'A web address check failed',
     observed: 'The monitored URL failed its checks several times in a row.',
     causes: ['Signal could not tell which part failed from the data it has.'],
     steps: ['Open the latest check result and read the status, error and assertions shown.', 'Look at your hosting logs for that time.'],
@@ -476,42 +476,42 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     generic: true,
   },
   CFG_NOT_RECEIVING: {
-    title: 'Signal has received nothing from this environment',
+    title: 'Signal has not heard from your app yet',
     observed: 'No connection check and no webhook has arrived with this key.',
     causes: ['The SDK is not installed or not deployed.', 'The key or ingest URL is missing, or belongs to the other environment.'],
     steps: ['Set SIGNAL_API_KEY and SIGNAL_INGEST_URL on the server and redeploy.', 'Call monitor.ping() from the deployed app.'],
     fields: [['events', 'Webhooks in the window'], ['last_ping', 'Last connection check'], ['last_event', 'Last webhook']],
   },
   CFG_SIGNATURE_UNVERIFIED: {
-    title: 'Some webhooks were not verified',
+    title: 'Some webhooks were trusted without a security check',
     observed: 'In the window some webhooks were rejected by the signature check, or processed without one.',
     causes: ['A wrong or missing signing secret, or the body was parsed before verification.', 'A handler that never calls the verifier.'],
     steps: ['Wrap your provider verification in ctx.verify() in every webhook handler.', 'Check that the signing secret matches this endpoint and mode.'],
     fields: [['verified', 'Verified'], ['rejected', 'Rejected'], ['unchecked', 'Not checked']],
   },
   CFG_MODE_MIXED: {
-    title: 'Test and live mode are mixed',
+    title: 'Test and live are mixed up',
     observed: 'Some events carried a mode that does not match the environment of the key.',
     causes: ['A provider test endpoint points at the live app, or the other way round.', 'The wrong Signal key is configured.'],
     steps: ['Use the test key where your provider runs in test mode and the live key in live mode.', 'Check which provider endpoint calls this deployment.'],
     fields: [['checked', 'Events with a mode'], ['mismatched', 'Mismatched']],
   },
   CFG_NO_TIMEOUT: {
-    title: 'Outbound calls without a timeout',
+    title: 'Calls to other services have no time limit',
     observed: 'Some outbound calls were made without a timeout.',
     causes: ['A call that hangs keeps the handler open until the provider gives up.'],
     steps: ['Pass timeoutMs to ctx.fetch() (or an AbortSignal) on every outbound call.'],
     fields: [['calls', 'Outbound calls'], ['without_timeout', 'Without timeout']],
   },
   CFG_OUTCOME_MISSING: {
-    title: 'No handler run reported an outcome',
+    title: 'No webhook run reported how it ended',
     observed: 'Webhooks started, but none reported how it ended.',
     causes: ['The handler is not wrapped by monitor.webhook().', 'The runtime stops the function before the report is sent.'],
     steps: ['Wrap the whole handler in monitor.webhook().', 'On serverless, pass waitUntil or use the await delivery mode.'],
     fields: [['finished', 'Finished runs'], ['without_outcome', 'Without outcome']],
   },
   CFG_INCOMPLETE: {
-    title: 'A handler run never finished',
+    title: 'A webhook run never finished',
     observed: 'At least one open incident says a webhook handler started and did not finish in time.',
     causes: ['A crash or timeout in the handler, or the report was lost.'],
     steps: ['Open the incident and follow its steps.', 'Resolve it once the cause is fixed.'],

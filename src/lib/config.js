@@ -4,9 +4,14 @@ const trimmed = value => String(value || '').trim().replace(/\/+$/, '');
 
 export const config = {
   apiBaseUrl: trimmed(env.VITE_API_BASE_URL),
+  // Where a customer's deployed app sends reports. Differs from apiBaseUrl when the API is reached through a tunnel.
+  ingestUrl: trimmed(env.VITE_INGEST_URL) || trimmed(env.VITE_API_BASE_URL),
   supabaseUrl: trimmed(env.VITE_SUPABASE_URL),
   supabaseKey: String(env.VITE_SUPABASE_PUBLISHABLE_KEY || '').trim(),
 };
+
+/** An address on this computer: a deployed app cannot send to it. */
+export const isLocalAddress = value => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(value);
 
 /** A secret key in a browser bundle would hand every visitor the whole project: refuse to use it. */
 const secretKey = config.supabaseKey.startsWith('sb_secret_');

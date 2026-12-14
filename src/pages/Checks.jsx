@@ -11,6 +11,8 @@ import { useToast } from '../lib/useToast';
 
 const INTERVALS = [[60, '1 min'], [300, '5 min'], [600, '10 min'], [900, '15 min'], [3600, '1 hour']];
 
+const OP_TEXT = { exists: 'is there', absent: 'is not there', eq: 'equals', neq: 'does not equal', contains: 'contains', gt: 'is more than', gte: 'is at least', lt: 'is less than', lte: 'is at most', type: 'is of type' };
+
 function MonitorForm({ monitor, onSubmit, onClose }) {
   const [form, setForm] = useState(monitor ? formOf(monitor) : EMPTY_MONITOR);
   const [error, setError] = useState('');
@@ -27,18 +29,18 @@ function MonitorForm({ monitor, onSubmit, onClose }) {
       setBusy(false);
     }
   };
-  return <Modal title={monitor ? 'Edit API monitor' : 'Add an API monitor'} subtitle="A public URL that Signal requests on a schedule." onClose={onClose}>
+  return <Modal title={monitor ? 'Edit API monitor' : 'Add an API monitor'} subtitle="A public web address that Signal visits on a schedule." onClose={onClose}>
     <form className="modal-form" onSubmit={submit}>
       <label>Monitor name<input required maxLength={80} value={form.name} onChange={set('name')} placeholder="e.g. Billing API"/></label>
-      <label>Endpoint URL<input required type="url" maxLength={2048} value={form.url} onChange={set('url')} placeholder="https://api.example.com/health"/></label>
+      <label>Web address (starts with https://)<input required type="url" maxLength={2048} value={form.url} onChange={set('url')} placeholder="https://yourapp.com"/></label>
       <div className="form-grid-two">
         <label>Interval<select value={form.intervalSeconds} onChange={set('intervalSeconds')}>{INTERVALS.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
         <label>Expected status<input required value={form.expected} onChange={set('expected')} placeholder="200-299"/></label>
       </div>
-      <label>Slow after (ms, optional)<input type="number" min={1} max={120000} value={form.latency} onChange={set('latency')}/></label>
+      <label>Too slow after (milliseconds, optional)<input type="number" min={1} max={120000} value={form.latency} onChange={set('latency')}/></label>
       {many ? <div className="form-note">This monitor has {monitor.assertions.length} response checks set through the API. Editing here keeps them.</div> : <div className="form-grid-two">
-        <label>JSON field to check (optional)<input maxLength={200} value={form.path} onChange={set('path')} placeholder="data.status"/></label>
-        <label>Condition<select value={form.op} onChange={set('op')}>{ASSERTION_OPS.map(op => <option key={op} value={op}>{op}</option>)}</select></label>
+        <label>Field in the answer to check (optional)<input maxLength={200} value={form.path} onChange={set('path')} placeholder="data.status"/></label>
+        <label>Condition<select value={form.op} onChange={set('op')}>{ASSERTION_OPS.map(op => <option key={op} value={op}>{OP_TEXT[op]}</option>)}</select></label>
         {opNeedsValue(form.op) && <label>Value<input maxLength={256} value={form.value} onChange={set('value')}/></label>}
       </div>}
       <div className="form-note">Public http(s) endpoints only. Signal sends a plain GET with no headers or credentials.</div>
@@ -90,7 +92,7 @@ function Body({ project, env }) {
   };
 
   return <>
-    <PageHeading eyebrow={`MONITORING / ${env.toUpperCase()}`} title="API monitors" subtitle="Scheduled requests that check your public endpoints respond as expected." actions={<><Button onClick={list.reload}><RefreshCw size={14}/> Refresh</Button><Button variant="blue" onClick={() => setDialog({ kind: 'form' })}><Plus size={14}/> Add monitor</Button></>}/>
+    <PageHeading eyebrow={`MONITORING / ${env.toUpperCase()}`} title="API monitors" subtitle="Signal visits your web addresses on a schedule and tells you when one stops working." actions={<><Button onClick={list.reload}><RefreshCw size={14}/> Refresh</Button><Button variant="blue" onClick={() => setDialog({ kind: 'form' })}><Plus size={14}/> Add monitor</Button></>}/>
     <div className="checks-card-list">{list.items.map(monitor => <article className={`api-check-card ${monitor.enabled ? '' : 'is-paused'}`} key={monitor.id}>
       <div className="api-check-main"><div className="api-check-icon"><Globe2 size={17}/></div><div className="api-check-title"><div><h3>{monitor.name}</h3><StatusBadge value={monitorLabel(monitor)}/></div><p>{monitor.url}</p><span><span className="method-chip">GET</span> Expected <b>{statusText(monitor.expectedStatus)}</b></span></div></div>
       <div className="api-check-stats">
@@ -109,7 +111,7 @@ function Body({ project, env }) {
     </article>)}</div>
     {list.error && <ErrorState error={list.error} onRetry={list.reload}/>}
     {list.loading && <Loading what="monitors"/>}
-    {!list.loading && !list.error && list.items.length === 0 && <Empty title="No monitors yet">Add a public endpoint to check on a schedule.</Empty>}
+    {!list.loading && !list.error && list.items.length === 0 && <Empty title="No monitors yet">Add your app’s web address and Signal will check it for you.</Empty>}
     {list.next && <div className="table-footer"><Button onClick={list.loadMore} disabled={list.loading}>Load more</Button></div>}
     <div className="checks-note"><Activity size={15}/><p><b>Checks are synthetic.</b> Signal requests the URL from its own server and records status, latency and your response checks. It cannot see a private network.</p></div>
     {dialog?.kind === 'form' && <MonitorForm monitor={dialog.monitor} onSubmit={save} onClose={() => setDialog(null)}/>}

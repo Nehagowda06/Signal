@@ -24,7 +24,8 @@ export function FixPrompt({ loadPrompt }) {
   };
 
   return <div className="setup-ai-prompt">
-    <b>Fix prompt for your AI builder</b>
+    <b>Fix it with your AI builder</b>
+    <p>Pick your builder, copy the prompt and paste it into its chat.</p>
     <label className="setup-field"><span>Builder</span><select value={builder} onChange={event => setBuilder(event.target.value)}>{BUILDERS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <Button variant="blue" onClick={copy} disabled={state.busy}><Clipboard size={13}/> {state.busy ? 'Building…' : 'Copy fix prompt'}</Button>
     {state.note && <p role="status">{state.note}</p>}

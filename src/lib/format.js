@@ -21,29 +21,32 @@ export function successRate(counts) {
   return finished === 0 ? '—' : `${Math.round((good / finished) * 1000) / 10}%`;
 }
 
-export const label = value => String(value ?? '').replaceAll('_', ' ').replace(/^./, first => first.toUpperCase());
+export const label = value => String(value ?? '').replaceAll('_', ' ').replace(/^./, first => first.toUpperCase()).replace(/^Api\b/, 'API');
 
 const OUTCOMES = { processed: 'Processed', failed: 'Failed', skipped_duplicate: 'Duplicate', rejected: 'Invalid' };
 export const outcomeLabel = delivery => (delivery.signature === 'invalid' ? 'Invalid' : OUTCOMES[delivery.outcome] ?? 'Pending');
+
+/** How sure Signal is: `evidence` was observed, a `hypothesis` is its best explanation (I11). */
+export const basisLabel = basis => (basis === 'evidence' ? 'Confirmed' : 'Likely cause');
 
 /** A monitor changes state only after several runs agree. Until then a checked one is pending, not unchecked. */
 export const monitorLabel = monitor => (!monitor.enabled ? 'Paused' : monitor.state === 'up' ? 'Operational' : monitor.state === 'down' ? 'Degraded' : monitor.lastCheckedAt ? 'Pending' : 'Not checked');
 
 /** One line per incident kind, shown next to its email switch. Keys must match the backend's list (tested). */
 export const RULE_TEXT = {
-  failed: 'A handler reported a failure.',
-  signature_invalid: 'A request failed signature verification.',
-  unverified: 'A handler processed an event without verifying its signature.',
-  double_processed: 'The same event was processed more than once.',
-  incomplete: 'A run started and never reported a finish.',
-  slow: 'A handler is close to its time limit.',
-  env_mismatch: 'Test events reached a live key, or the other way round.',
-  outbound_no_timeout: 'An outbound call has no timeout.',
-  outbound_timeout: 'An outbound call timed out.',
-  outbound_http_error: 'An outbound call returned an error.',
-  outbound_slow: 'An outbound call was slow.',
-  monitor_down: 'An API monitor is failing.',
-  payment_not_applied: 'A handler finished but did not report a step that your rule requires.',
-  email_status_not_applied: 'Resend reported an email event, but your handler did not report the step that records it.',
-  env_var_missing: 'Your function reported that a setting (environment variable) it needs has no value.',
+  failed: 'Your code hit an error while handling a webhook.',
+  signature_invalid: 'A webhook failed its security check.',
+  unverified: 'Your app trusted a webhook without checking who sent it.',
+  double_processed: 'The same event was handled twice.',
+  incomplete: 'A webhook started and never finished.',
+  slow: 'Handling a webhook takes almost too long.',
+  env_mismatch: 'Test and live are mixed up.',
+  outbound_no_timeout: 'A call to another service has no time limit.',
+  outbound_timeout: 'A call to another service took too long.',
+  outbound_http_error: 'Another service answered with an error.',
+  outbound_slow: 'Another service is answering slowly.',
+  monitor_down: 'A web address you watch is not working.',
+  payment_not_applied: 'A payment or plan change was not saved.',
+  email_status_not_applied: 'Your app did not record what happened to an email.',
+  env_var_missing: 'A secret or setting your app needs is missing.',
 };

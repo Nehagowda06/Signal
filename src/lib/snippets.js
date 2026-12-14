@@ -131,7 +131,7 @@ const BUILDER_NOTE = {
 
 export function installPrompt(workflow, builder) {
   return [
-    'Add reliability monitoring to my webhook handler using the file signal-sdk.mjs that I added to the project.',
+    'Add reliability monitoring to my webhook handler using the file signal-sdk.mjs that I added to the project. If you cannot find that file, stop and ask me for it: do not write it yourself.',
     'Keep the existing business logic and error responses. Verify the signature on the raw body with ctx.verify.',
     'Wrap each database write or outbound call in ctx.step or ctx.fetch, and throw when a write returns an error.',
     `Use these exact step names where one fits: ${STEP_NAMES.join(', ')}.`,

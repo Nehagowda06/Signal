@@ -221,8 +221,8 @@ describe('wrapped handler shape', () => {
   // Hosts read a function's parameter count: Deno.serve passes the request only if one is declared, Express treats four as an error handler.
   it('declares the handler\'s own parameters minus ctx, and always at least one', () => {
     for (const m of [monitorFor(stub), createMonitor({})]) {
-      const wrap = (h: (...args: never[]) => unknown): number => m.webhook({ provider: 'stripe' }, h).length;
-      expect([wrap((_ctx: never) => 0), wrap((_ctx: never, _req: never) => 0), wrap((_ctx: never, _a: never, _b: never, _c: never) => 0)]).toEqual([1, 1, 3]);
+      const wrap = (h: Parameters<typeof m.webhook>[1]): number => m.webhook({ provider: 'stripe' }, h).length;
+      expect([wrap((ctx) => ctx), wrap((ctx, req) => [ctx, req]), wrap((ctx, a, b, c) => [ctx, a, b, c])]).toEqual([1, 1, 3]);
     }
   });
 });

@@ -55,6 +55,8 @@ function createServer(config: Config, logger: Logger) {
     loggerInstance: logger,
     genReqId: pickRequestId,
     bodyLimit: config.bodyLimitBytes,
+    // Per-IP limits use req.ip. Behind a tunnel or proxy the peer is the proxy, so only the listed ones may name the client.
+    trustProxy: config.trustedProxies.length > 0 ? [...config.trustedProxies] : false,
   });
 }
 

@@ -53,6 +53,12 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 - Existing tests edited: config-reports "dashboard sees none of it" replaced by "reads own names only, writes nothing" (user OK); openapi-contract calls the new operation. Additive: one monitors test, three web tests.
 - Open: one unexplained `pnpm test` failure on `main` (CI run #50, ca9a709); the next run passed.
 
+## Local run behind a tunnel (2026-12-13, user choice: no cost, no card; real hosting later)
+- Built: `TRUSTED_PROXIES` (per-address limits see the real visitor), `MONITOR_DNS_SERVERS` (Node found no working DNS server on the user's PC, so every check ended `dns_unavailable`), start commands, `scripts/local-setup.ps1`, guide `docs/local-tunnel.md`. `tsx` is now a runtime dependency of api, worker and db (same pinned version).
+- Checked: production install (no dev tools) + the three start commands against a replica of the Supabase database (same image version and role permissions): sign-in (stand-in), ingest, detection, an address check on `https://example.com`, per-visitor limits; worker and monitor listen on nothing.
+- **Not run:** cloudflared itself, the Supabase pooler and its certificate, anything that changes the real project.
+- **Supabase tracking table is behind:** `pgmigrations` lists files 1–5, but 6–9 are applied too (checked: project schema, permissions and functions match files 1–9). `migrate` fails until the four rows are recorded (guide step 4a; rehearsed on the replica).
+
 ## Branches
 All Phase 01 work merged into `main` (PR #5, f931ae0, 2026-12-11).
 Redundant old locals: `p1/win-portability-fixes`, `p1/openapi-monitors`, `p1/monitor-run-now`, `p1/api-contract`.

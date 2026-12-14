@@ -9,12 +9,17 @@
     "demo": "vitest run exit-demo --silent=false",
     "dev": "tsx watch src/main.ts",
     "dev:monitor": "tsx watch src/monitor-main.ts",
-    "jobs": "tsx src/bin/jobs.ts"
+    "jobs": "tsx src/bin/jobs.ts",
+    "start": "node --import tsx src/main.ts",
+    "start:monitor": "node --import tsx src/monitor-main.ts",
+    "start:local": "node --env-file=../../.env.worker --import tsx src/main.ts",
+    "start:monitor:local": "node --env-file=../../.env.monitor --import tsx src/monitor-main.ts"
   },
   "dependencies": {
     "@signal/db": "workspace:*",
     "@signal/shared": "workspace:*",
-    "nodemailer": "10.6.6"
+    "nodemailer": "10.6.6",
+    "tsx": "4.23.15"
   },
   "devDependencies": {
     "vite": "8.4.2",

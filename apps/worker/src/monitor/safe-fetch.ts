@@ -55,8 +55,9 @@ export interface FetchRequest {
 export type SafeFetch = (req: FetchRequest) => Promise<FetchOutcome>;
 
 /** Resolver over node:dns (c-ares, direct DNS queries: /etc/hosts is NOT consulted). NXDOMAIN/NODATA/SERVFAIL = [] (the target's problem); resolver down = throws (ours). */
-export function createDnsResolver(timeoutMs: number): DnsResolver {
+export function createDnsResolver(timeoutMs: number, servers: readonly string[] = []): DnsResolver {
   const r = new Resolver({ timeout: timeoutMs, tries: 1 });
+  if (servers.length > 0) r.setServers([...servers]);
   const wrap = (fn: (cb: (err: NodeJS.ErrnoException | null, a: string[]) => void) => void): Promise<string[]> => new Promise((ok, fail) => {
     fn((err, a) => {
       if (!err) ok(a);

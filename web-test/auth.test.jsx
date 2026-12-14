@@ -10,7 +10,7 @@ vi.mock('@supabase/auth-js', () => ({
     constructor(options) { calls.push(['client', options]); }
     onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; }
     async signInWithPassword(input) { calls.push(['signIn', input]); return { data: {}, error: reply.error ?? null }; }
-    async signUp(input) { calls.push(['signUp', input]); return { data: { session: reply.session ?? null }, error: reply.error ?? null }; }
+    async signUp(input) { calls.push(['signUp', input]); return { data: { session: reply.session ?? null, user: reply.user ?? null }, error: reply.error ?? null }; }
     async resend(input) { calls.push(['resend', input]); return { error: reply.error ?? null }; }
     async resetPasswordForEmail(...input) { calls.push(['reset', ...input]); return { error: reply.error ?? null }; }
     async verifyOtp(input) { calls.push(['verify', input]); return { error: reply.error ?? null }; }
@@ -43,6 +43,18 @@ describe('email-code auth calls', () => {
     await auth.sendResetCode(email);
     await auth.resendSignupCode(email);
     expect(calls.slice(1)).toEqual([['signUp', { email, password: 'p' }], ['reset', email], ['resend', { type: 'signup', email }]]);
+  });
+
+  it('tells a taken address apart from a new or still unconfirmed one', async () => {
+    const signUp = () => auth.signUp({ email, password: 'p' });
+    reply = { user: { identities: [] } };
+    expect(await signUp()).toBe(auth.ACCOUNT_EXISTS);
+    for (const code of ['user_already_exists', 'email_exists']) {
+      reply = { error: { status: 422, code } };
+      expect(await signUp()).toBe(auth.ACCOUNT_EXISTS);
+    }
+    reply = { user: { identities: [{ provider: 'email' }] } };
+    expect(await signUp()).toBe(true); // a code was sent
   });
 
   it('checks each code with its own type', async () => {
@@ -98,6 +110,14 @@ describe('email-code auth calls', () => {
 
 describe('email-code screens', () => {
   const render = (element, state) => renderToStaticMarkup(<MemoryRouter initialEntries={[{ pathname: '/x', state }]}><AuthProvider>{element}</AuthProvider></MemoryRouter>);
+
+  it('sign in says why someone arrived from sign up, with the address filled in', () => {
+    const html = render(<AuthPage/>, { existingEmail: email });
+    expect(html).toContain('You already have an account');
+    expect(html).toContain(`value="${email}"`);
+    expect(render(<AuthPage/>)).not.toContain('You already have an account with');
+    expect(render(<AuthPage mode="sign-up"/>, { existingEmail: email })).not.toContain('You already have an account with');
+  });
 
   it('sign in links to reset and to confirmation', () => {
     const html = render(<AuthPage/>);

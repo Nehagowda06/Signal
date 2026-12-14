@@ -61,8 +61,16 @@ const NOOP_CTX: WebhookContext = {
   fetch: (_label, input, init) => globalThis.fetch(input, init),
 };
 
+/**
+ * Deno.serve hands a handler the Request only when the function declares a parameter. A bare `(...args)` wrapper
+ * declares none, so every delivery would arrive without its request: declare the handler's own, and at least one.
+ */
+function declaring<F extends (...args: never[]) => unknown>(wrapper: F, handler: { length: number }): F {
+  return Object.defineProperty(wrapper, 'length', { value: Math.max(handler.length - 1, 1), configurable: true });
+}
+
 function passthrough<A extends unknown[], R>(handler: Handler<A, R>): (...args: A) => Promise<R> {
-  return async (...args) => handler(NOOP_CTX, ...args);
+  return declaring(async (...args: A) => handler(NOOP_CTX, ...args), handler);
 }
 
 /** Reads each valid, distinct name once. The value is only tested for "has content" and dropped: it never reaches a record, a log or a return value. */
@@ -220,7 +228,7 @@ function build(options: MonitorOptions): Monitor {
   function webhook<A extends unknown[], R>(opts: WebhookOptions, handler: Handler<A, R>): (...args: A) => Promise<R> {
     const provider = (PROVIDER_RE.test(opts.provider) ? opts.provider : undefined) as string | undefined;
     if (provider === undefined) warn('config', 'webhook(): invalid provider (stripe|resend|github|custom:<slug>); this handler is not monitored');
-    return async (...args: A): Promise<R> => {
+    return declaring(async (...args: A): Promise<R> => {
       // Providers deliver with POST. A GET/HEAD/OPTIONS (uptime check, Signal's own address check, CORS preflight) is not a
       // delivery: recording it would report a bad signature the customer does not have. The handler still runs.
       const method = guard(() => (args[0] as { method?: unknown } | undefined)?.method, undefined);
@@ -235,7 +243,7 @@ function build(options: MonitorOptions): Monitor {
       }
       if (run) await guardAsync(() => run.finish({ threw: false, result }));
       return result;
-    };
+    }, handler);
   }
 
   function edge<A extends unknown[], R>(opts: WebhookOptions, handler: (request: Request, ctx: WebhookContext, ...rest: A) => R | Promise<R>): (request: Request, ...rest: A) => Promise<R> {

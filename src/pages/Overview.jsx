@@ -22,6 +22,17 @@ function Panel({ meta, title, heading, to, link, state, empty, children }) {
   </article>;
 }
 
+/** One sentence before any numbers. It only says what Signal received: silence is not proof that things work. */
+function Verdict({ overview, projectId }) {
+  const open = overview.openIncidents.total;
+  const [title, text, to, link] = open > 0
+    ? [`${open} ${open === 1 ? 'problem needs' : 'problems need'} your attention.`, 'Each one explains what happened and how to fix it.', '/app/incidents', 'See how to fix']
+    : overview.last7d.total === 0
+      ? ['No webhooks received in the last 7 days.', 'If you have not connected your app yet, start with setup.', `/app/projects/${projectId}/setup`, 'Open setup']
+      : ['No open problems.', 'This covers only what your app has reported to Signal.', '/app/events', 'See recent events'];
+  return <div className="checks-note" role="status"><AlertTriangle size={15}/><p><b>{title}</b> {text} <Link to={to}>{link}</Link></p></div>;
+}
+
 function Body({ project, env }) {
   const args = { projectId: project.id, env };
   const deps = [project.id, env];
@@ -34,15 +45,16 @@ function Body({ project, env }) {
   const down = overview.data?.monitors.down.length ?? 0;
 
   return <>
-    <PageHeading eyebrow={`PROJECT / ${env.toUpperCase()}`} title={`${project.name} overview`} subtitle="What your app reported about webhook processing and API health." actions={<><button type="button" className="button button-secondary" onClick={refresh}><RefreshCw size={14}/> Refresh</button><Link className="button button-blue" to={`/app/projects/${project.id}/setup`}>Setup <ArrowRight size={14}/></Link></>}/>
+    <PageHeading eyebrow={`PROJECT / ${env.toUpperCase()}`} title={`${project.name} overview`} subtitle="Is your app doing its job? Here is what it reported." actions={<><button type="button" className="button button-secondary" onClick={refresh}><RefreshCw size={14}/> Refresh</button><Link className="button button-blue" to={`/app/projects/${project.id}/setup`}>Setup <ArrowRight size={14}/></Link></>}/>
     {overview.error && <ErrorState error={overview.error} onRetry={overview.reload}/>}
     {!overview.error && !overview.data && <Loading what="overview"/>}
     {overview.data && <>
       <div className="overview-live-row"><span><i className="pulse-green"/> {env.toUpperCase()} ENVIRONMENT</span><span>LAST EVENT {ago(recent.data?.items[0]?.receivedAt ?? null)}</span></div>
+      <Verdict overview={overview.data} projectId={project.id}/>
       <section className="metric-grid">
         <Metric title="EVENTS · 24H" icon={Webhook} value={day.total} foot={`${overview.data.last7d.total} in 7 days`}/>
-        <Metric title="SUCCEEDED · 24H" icon={Zap} value={successRate(day)} foot={`${day.processed} processed, ${day.duplicate} duplicates handled`}/>
-        <Metric title="FAILED · 24H" icon={RefreshCw} value={day.failed} foot={`${day.rejected} rejected signatures, ${day.inProgress} unfinished`}/>
+        <Metric title="NO ERRORS · 24H" icon={Zap} value={successRate(day)} foot={`${day.processed} processed, ${day.duplicate} duplicates handled`}/>
+        <Metric title="FAILED · 24H" icon={RefreshCw} value={day.failed} foot={`${day.rejected} failed security checks, ${day.inProgress} unfinished`}/>
         <Metric title="OPEN INCIDENTS" icon={AlertTriangle} value={overview.data.openIncidents.total} foot={`${overview.data.openIncidents.bySeverity.high} high · ${down} monitors down`}/>
       </section>
     </>}

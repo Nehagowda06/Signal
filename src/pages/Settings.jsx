@@ -62,11 +62,11 @@ function Keys({ project, env, notify }) {
     catch (error) { notify(error.message); }
   };
   const copy = () => navigator.clipboard.writeText(secret).then(() => notify('Key copied.'), () => notify('Select the key and copy it.'));
-  return <Card id="credentials" number="02" title="API credentials" subtitle={`Keys for the ${env} environment. Two can be active, so you can rotate without downtime.`}>
+  return <Card id="credentials" number="02" title="App keys" subtitle={`Keys for the ${env} environment. Two can be active, so you can rotate without downtime.`}>
     <div className="api-key-card">
-      <div className="api-key-label"><KeyRound size={14}/> {env.toUpperCase()} INGESTION KEYS</div>
+      <div className="api-key-label"><KeyRound size={14}/> {env.toUpperCase()} KEYS</div>
       {secret && <><div className="api-key-value"><code>{secret}</code><button type="button" onClick={copy} aria-label="Copy new API key"><Copy size={15}/></button></div><p>Copy it now: it is not shown again.</p></>}
-      <p>Keep ingestion keys on your server. Never expose them in browser code, URLs or screenshots.</p>
+      <p>Your app uses this key to send reports to Signal. Keep it in your server secrets, never in the website code or a screenshot.</p>
     </div>
     <div className="notification-options">{keys.items.map(key => <Row key={key.id} title={`${key.label} · ${key.prefix}…`} detail={key.revokedAt ? `Revoked ${formatTime(key.revokedAt)}` : `Created ${formatTime(key.createdAt)} · last used ${key.lastUsedAt ? formatTime(key.lastUsedAt) : 'never'}`}>
       {key.revokedAt ? <StatusBadge value="Revoked"/> : <Button onClick={() => revoke(key)}>Revoke</Button>}
@@ -108,7 +108,7 @@ function Rules({ project, env, notify }) {
     catch (error) { notify(error.message); }
   };
   return <Card id="rules" number="04" title="Which problems send email" subtitle={`Rules for ${env}. Test alerts are off unless you turn them on.`}>
-    <div className="notification-options">{rules.data?.items.map(rule => <Row key={rule.kind} title={label(rule.kind)} detail={RULE_TEXT[rule.kind] ?? ''}>
+    <div className="notification-options">{rules.data?.items.map(rule => <Row key={rule.kind} title={RULE_TEXT[rule.kind] ?? label(rule.kind)}>
       <button type="button" className={`toggle-switch ${rule.enabled ? 'on' : ''}`} onClick={() => toggle(rule)} aria-label={`Toggle ${label(rule.kind)}`} aria-pressed={rule.enabled}><i/></button>
     </Row>)}</div>
     <State state={rules} what="rules"/>
@@ -130,7 +130,7 @@ function StepRules({ project, env, notify }) {
     run(async () => { await api.putStepRule({ projectId: project.id, env, body }); setForm(EMPTY_RULE); }, 'Rule saved.');
   };
   const items = rules.data?.items ?? [];
-  return <Card id="steps" number="05" title="Expected steps" subtitle={`For ${env}. A webhook that answers OK but skips a required step opens an incident.`}>
+  return <Card id="steps" number="05" title="Required steps" subtitle={`For ${env}. If a webhook answers OK but skips one of these, you get an incident.`}>
     <div className="notification-options">{items.map(rule => <Row key={rule.id} title={`${rule.provider} · ${rule.eventType}`} detail={`${rule.enabled ? ruleText(rule) : 'Off'} · ${RULE_SOURCE_TEXT[rule.source] ?? ''}`}>
       <button type="button" className={`toggle-switch ${rule.enabled ? 'on' : ''}`} onClick={() => run(() => api.putStepRule({ projectId: project.id, env, body: toggledBody(rule) }), rule.enabled ? 'Rule turned off.' : 'Rule turned on.')} aria-label={`Toggle the rule for ${rule.eventType}`} aria-pressed={rule.enabled}><i/></button>{' '}
       <Button onClick={() => { if (window.confirm('Delete this rule? A step name your handler reports can switch it on again.')) run(() => api.deleteStepRule({ projectId: project.id, ruleId: rule.id }), 'Rule deleted.'); }}>Delete</Button>
@@ -150,7 +150,7 @@ function StepRules({ project, env, notify }) {
 function FunctionSettings({ project, env }) {
   const names = useLoad(() => api.listFunctionSettings({ projectId: project.id, env }), [project.id, env]);
   const items = names.data?.items ?? [];
-  return <Card id="function-settings" number="06" title="Function settings" subtitle={`For ${env}. The environment variables your function checked with requireEnv(). Signal gets the names only, never a value.`}>
+  return <Card id="function-settings" number="06" title="Secrets your app needs" subtitle={`For ${env}. Which secrets your app said it has or is missing. Signal gets the names only, never a value.`}>
     <div className="notification-options">{items.map(item => <Row key={item.name} title={item.name} detail={item.present ? `Reported ${formatTime(item.reportedAt)}` : `Missing since ${formatTime(item.missingSince)}`}><StatusBadge value={item.present ? 'Set' : 'Missing'}/></Row>)}</div>
     <State state={names} what="your function settings"/>
     {!names.loading && !names.error && items.length === 0 && <Empty title="No names reported yet">Add monitor.requireEnv() with the names your function needs, then deploy it.</Empty>}
@@ -187,7 +187,7 @@ function Body({ project, env }) {
   return <>
     <PageHeading eyebrow="PROJECT / CONFIGURATION" title="Settings" subtitle={`${project.name} · credentials are only shown once, when created.`} actions={<><Button variant={env === 'test' ? 'blue' : 'secondary'} onClick={() => setEnvironment('test')}>Test</Button><Button variant={env === 'live' ? 'blue' : 'secondary'} onClick={() => setEnvironment('live')}>Live</Button></>}/>
     <div className="settings-layout">
-      <aside className="settings-anchor"><a className="active" href="#general">General</a><a href="#credentials">API credentials</a><a href="#notifications">Recipients</a><a href="#rules">Alert rules</a><a href="#steps">Expected steps</a><a href="#function-settings">Function settings</a><a href="#activity">Activity</a><a href="#account">Account</a></aside>
+      <aside className="settings-anchor"><a className="active" href="#general">General</a><a href="#credentials">App keys</a><a href="#notifications">Recipients</a><a href="#rules">Alert rules</a><a href="#steps">Required steps</a><a href="#function-settings">Secrets</a><a href="#activity">Activity</a><a href="#account">Account</a></aside>
       <div className="settings-main-column">
         <General project={project} notify={notify}/>
         <Keys project={project} env={env} notify={notify}/>

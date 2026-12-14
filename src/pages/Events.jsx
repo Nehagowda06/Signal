@@ -11,9 +11,9 @@ import { useLoad, usePages } from '../lib/useLoad';
 
 const TABS = [
   ['All events', {}], ['Failed', { outcome: 'failed' }], ['Processed', { outcome: 'processed' }],
-  ['Duplicate', { outcome: 'skipped_duplicate' }], ['Unfinished', { outcome: 'in_progress' }], ['Invalid signature', { signature: 'invalid' }],
+  ['Duplicate', { outcome: 'skipped_duplicate' }], ['Never finished', { outcome: 'in_progress' }], ['Failed security check', { signature: 'invalid' }],
 ];
-const FLAGS = [['', 'Any flag'], ['synthetic', 'Test events'], ['conflict', 'Conflicting reports'], ['envMismatch', 'Mode mismatch']];
+const FLAGS = [['', 'Any flag'], ['synthetic', 'Test events'], ['conflict', 'Reports that disagree'], ['envMismatch', 'Test/live mix-up']];
 
 /** Plain-English hint and fix prompt of the incident this run belongs to. */
 function Hint({ projectId, incidentId }) {
@@ -56,7 +56,7 @@ function Body({ project, env }) {
   const reset = () => { setTab(0); setProvider(''); setTyped(''); setEventType(''); setFlag(''); };
 
   return <>
-    <PageHeading eyebrow={`EVENT LOG / ${env.toUpperCase()}`} title="Webhook events" subtitle="What your handler reported for every run, newest first." actions={<Button onClick={list.reload}><RefreshCw size={14}/> Refresh</Button>}/>
+    <PageHeading eyebrow={`EVENT LOG / ${env.toUpperCase()}`} title="Webhook events" subtitle="Every webhook your app told Signal about, newest first." actions={<Button onClick={list.reload}><RefreshCw size={14}/> Refresh</Button>}/>
     <div className="event-workspace">
       <section className="events-list-panel">
         <div className="event-toolbar">

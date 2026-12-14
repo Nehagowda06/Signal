@@ -7,28 +7,39 @@ export const STEP_NAMES = ['apply_payment', 'sync_subscription', 'revoke_access'
 const STEP = `  // Name each step after what it does. Signal knows: apply_payment, sync_subscription, revoke_access, apply_refund,
   // flag_payment_failed, email_status_update.
   await ctx.step('sync_subscription', async () => {
-    const { error } = await db.from('subscriptions').upsert({ /* your fields */ });
-    if (error) throw error; // a silent database error becomes a reported failure
+    // Put your database write here. Throw if it fails, so the failure is reported.
   });`;
 
 // Supabase reports a write that row-level security hid as a success with no rows. ctx.db + expectRows turns that into a failure.
 const SUPABASE_STEP = `  // Name each step after what it does. Signal knows: apply_payment, sync_subscription, revoke_access, apply_refund,
   // flag_payment_failed, email_status_update.
   // Keep .select() and expectRows: a write that changes NO row (row-level security, wrong filter) is then reported.
-  const { error } = ctx.db('sync_subscription',
-    await db.from('subscriptions').upsert({ /* your fields */ }).select(), { expectRows: 1 });
-  if (error) throw error; // fail loudly, so the provider sends the event again`;
+  if (event.type.startsWith('customer.subscription.')) {
+    const subscription = event.data.object;
+    const { error } = ctx.db('sync_subscription',
+      await db.from('subscriptions').upsert({ id: subscription.id, status: subscription.status }).select(), // your table and columns
+      { expectRows: 1 });
+    if (error) throw error; // fail loudly, so Stripe sends the event again
+  }`;
+
+// Shared by both Supabase functions. requireEnv runs first: a missing secret is reported even though the lines below then fail.
+const supabaseStart = (names) => `const monitor = createMonitor({ getEnv: (name) => Deno.env.get(name) });
+// Tells Signal if a secret is missing (names only, never values). Keep it above the lines that use them.
+await monitor.requireEnv([${names.map((name) => `'${name}'`).join(', ')}]);
+
+const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);`;
 
 // Second function for Supabase apps that also record what Resend says happened to their mail (P2.7).
 export const RESEND_SNIPPET = {
   file: 'supabase/functions/resend-webhook/index.ts (put signal-sdk.mjs next to it)',
   code: `import { createMonitor, resendEvent } from './signal-sdk.mjs';
+import { createClient } from 'npm:@supabase/supabase-js';
 import { Resend } from 'npm:resend';
 
+${supabaseStart(['RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'])}
 const resend = new Resend(Deno.env.get('RESEND_API_KEY')!);
-const monitor = createMonitor({ getEnv: (name) => Deno.env.get(name) });
 
-Deno.serve(monitor.webhook({ provider: 'resend' }, async (ctx, req: Request) => {
+Deno.serve(monitor.edge({ provider: 'resend' }, async (req: Request, ctx) => {
   const payload = await req.text(); // raw body first, then verify
   const id = req.headers.get('svix-id') ?? '';
   const headers = { id, timestamp: req.headers.get('svix-timestamp') ?? '', signature: req.headers.get('svix-signature') ?? '' };
@@ -48,12 +59,13 @@ export const SNIPPETS = {
   supabase: {
     file: 'supabase/functions/stripe-webhook/index.ts (put signal-sdk.mjs next to it)',
     code: `import { createMonitor } from './signal-sdk.mjs';
+import { createClient } from 'npm:@supabase/supabase-js';
 import Stripe from 'npm:stripe';
 
+${supabaseStart(['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'])}
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!);
-const monitor = createMonitor({ getEnv: (name) => Deno.env.get(name) });
 
-Deno.serve(monitor.webhook({ provider: 'stripe' }, async (ctx, req: Request) => {
+Deno.serve(monitor.edge({ provider: 'stripe' }, async (req: Request, ctx) => {
   const body = await req.text(); // raw body first, then verify
   const event = await ctx.verify(() => stripe.webhooks.constructEventAsync(
     body, req.headers.get('stripe-signature')!, Deno.env.get('STRIPE_WEBHOOK_SECRET')!));
@@ -80,8 +92,12 @@ ${STEP}
   },
   custom: {
     file: 'src/server.ts (Express shown; put signal-sdk.mjs next to it)',
-    code: `import { createMonitor } from './signal-sdk.mjs';
+    code: `import express from 'express';
+import Stripe from 'stripe';
+import { createMonitor } from './signal-sdk.mjs';
 
+const app = express(); // use your existing app if you have one
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const monitor = createMonitor({ getEnv: (name) => process.env[name] });
 const handle = monitor.webhook({ provider: 'stripe' }, async (ctx, rawBody, signature) => {
   const event = ctx.verify(() => stripe.webhooks.constructEvent(rawBody, signature, process.env.STRIPE_WEBHOOK_SECRET));
@@ -115,11 +131,12 @@ const BUILDER_NOTE = {
 
 export function installPrompt(workflow, builder) {
   return [
-    'Add reliability monitoring to my webhook handler using the file signal-sdk.mjs that I added to the project.',
+    'Add reliability monitoring to my webhook handler using the file signal-sdk.mjs that I added to the project. If you cannot find that file, stop and ask me for it: do not write it yourself.',
     'Keep the existing business logic and error responses. Verify the signature on the raw body with ctx.verify.',
     'Wrap each database write or outbound call in ctx.step or ctx.fetch, and throw when a write returns an error.',
     `Use these exact step names where one fits: ${STEP_NAMES.join(', ')}.`,
     workflow === 'supabase' ? 'Report each Supabase write with ctx.db(stepName, await ...select(), { expectRows: 1 }) instead of ctx.step, so a write that changes no row is noticed.' : '',
+    workflow === 'supabase' ? 'Keep monitor.requireEnv above the lines that use a secret, listing every secret the function needs.' : '',
     workflow === 'supabase' ? 'Set verify_jwt = false for the webhook function: Stripe sends no Supabase token, and the signature check replaces it.' : '',
     'Read SIGNAL_API_KEY and SIGNAL_INGEST_URL from server-side environment variables. Never use them in browser code and never log them.',
     BUILDER_NOTE[builder] ?? '',

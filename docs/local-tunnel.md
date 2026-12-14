@@ -96,7 +96,7 @@ If cloudflared refuses to start a quick tunnel, look for a `config.yaml` in `$HO
 
 ## 7. Start the dashboard (its own window)
 ```powershell
-$env:VITE_API_BASE_URL = 'http://127.0.0.1:3001'; pnpm exec vite --host localhost --port 5173 --strictPort
+$env:VITE_API_BASE_URL = 'http://127.0.0.1:3001'; $env:VITE_INGEST_URL = 'https://YOUR-TUNNEL.trycloudflare.com'; pnpm exec vite --host localhost --port 5173 --strictPort
 ```
 Open http://localhost:5173 (not `127.0.0.1`) and sign in with email and password. The Supabase values come from your `.env.local`. Google and GitHub sign-in work here only if `http://localhost:5173` is an allowed redirect address in Supabase.
 

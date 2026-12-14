@@ -7,7 +7,6 @@ import ProjectGate from '../components/console/ProjectGate';
 import { Empty, ErrorState, Loading } from '../components/console/States';
 import { Button, PageHeading } from '../components/UI';
 import { api } from '../lib/api';
-import { formatTime } from '../lib/format';
 import { useLoad, usePages } from '../lib/useLoad';
 import { useToast } from '../lib/useToast';
 
@@ -22,16 +21,16 @@ function Detail({ projectId, incidentId, onClose, onChange }) {
   const data = incident.data;
   return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
     <section className="incident-detail-modal" role="dialog" aria-modal="true" aria-label="Incident">
-      <header><div><span className="inspector-eyebrow">{data ? `INCIDENT / ${data.guide.code}` : 'INCIDENT'}</span><h2>{data?.guide.title ?? 'Incident'}</h2></div><button type="button" className="close-button" onClick={onClose} aria-label="Close"><X size={18}/></button></header>
+      <header><div><span className="inspector-eyebrow">INCIDENT</span><h2>{data?.guide.title ?? 'Incident'}</h2></div><button type="button" className="close-button" onClick={onClose} aria-label="Close"><X size={18}/></button></header>
       {incident.error && <ErrorState error={incident.error} onRetry={incident.reload}/>}
       {!incident.error && !data && <Loading what="the incident"/>}
       {data && <>
-        <IncidentGuide incident={data}/>
-        {data.links.length > 0 && <div className="incident-detail-timeline"><h4>RECENT EVIDENCE</h4>{data.links.slice(0, 10).map((link, index) => <div key={index}><i className="timeline-marker blue"/><span><b>{link.provider}</b><small>{link.eventId || link.deliveryId || 'monitor check'}</small></span><time>{formatTime(link.createdAt)}</time></div>)}</div>}
-        <FixPrompt loadPrompt={builder => api.getFixPrompt({ projectId, incidentId, query: { builder } })}/>
+        <IncidentGuide incident={data}>
+          <FixPrompt loadPrompt={builder => api.getFixPrompt({ projectId, incidentId, query: { builder } })}/>
+        </IncidentGuide>
         <footer>
           <Button onClick={onClose}>Close</Button>
-          {data.status === 'open' && <Button onClick={() => act('acknowledge')}>Acknowledge</Button>}
+          {data.status === 'open' && <Button onClick={() => act('acknowledge')}>I’ve seen it</Button>}
           {data.status !== 'resolved' && <Button variant="blue" onClick={() => act('resolve')}><Check size={13}/> Mark resolved</Button>}
         </footer>
       </>}
@@ -50,13 +49,13 @@ function Body({ project, env }) {
     try {
       const call = action === 'resolve' ? api.resolveIncident : api.acknowledgeIncident;
       await call({ projectId: project.id, incidentId });
-      notify(action === 'resolve' ? 'Marked resolved.' : 'Acknowledged.');
+      notify(action === 'resolve' ? 'Marked resolved.' : 'Marked as seen.');
       list.reload();
     } catch (error) { notify(error.message); }
   };
 
   return <>
-    <PageHeading eyebrow={`RELIABILITY / ${env.toUpperCase()}`} title="Incidents" subtitle="Failures grouped into problems you can investigate and resolve." actions={<Button onClick={list.reload}><RefreshCw size={14}/> Refresh</Button>}/>
+    <PageHeading eyebrow={`RELIABILITY / ${env.toUpperCase()}`} title="Incidents" subtitle="Things that went wrong in your app, and how to fix each one." actions={<Button onClick={list.reload}><RefreshCw size={14}/> Refresh</Button>}/>
     <div className="incidents-section-head"><div className="incident-tabs">{TABS.map(([name], index) => <button type="button" key={name} onClick={() => setTab(index)} className={tab === index ? 'active' : ''}>{name}</button>)}</div></div>
     <div className="incident-list">{list.items.map(incident => <IncidentCard key={incident.id} incident={incident} onOpen={() => select(incident.id)} onResolve={() => change('resolve', incident.id)}/>)}</div>
     {list.error && <ErrorState error={list.error} onRetry={list.reload}/>}

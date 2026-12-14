@@ -1,4 +1,4 @@
-# @signal-sdk/monitor (v0.1.0, provisional name)
+# @signal-sdk/monitor (v0.1.0)
 
 Reports what happens **inside** your webhook handler (verified? processed? failed? double-processed?), not just that the provider delivered it.
 Server-side only. **Zero runtime dependencies. Web-standard APIs only.** Runs on Node ≥20, Deno, Bun, Vercel Node + Edge, Supabase Edge Functions.
@@ -25,7 +25,7 @@ export const POST = monitor.webhook({ provider: 'stripe' }, async (ctx, req: Req
 | API | What it does |
 |---|---|
 | `monitor.webhook({provider}, (ctx, ...args) => …)` | Wraps a handler; returns the same result / throws the same error. `provider`: `stripe`, `resend`, `github`, `custom:<slug>`. |
-| `ctx.verify(fn, {event?})` | Runs **your** verifier. Success → signature valid + event identity (Stripe-shaped events auto-read; else pass `event`; Resend: `event: (e) => resendEvent(svixId, e)`, see docs/resend.md). Throw → reported as rejected, same error rethrown. Never calling it ⇒ "signature not checked" (a security finding). |
+| `ctx.verify(fn, {event?})` | Runs **your** verifier. Success → signature valid + event identity (Stripe-shaped events auto-read; else pass `event`; Resend: `event: (e) => resendEvent(svixId, e)`, see the Resend notes in the project repository). Throw → reported as rejected, same error rethrown. Never calling it ⇒ "signature not checked" (a security finding). |
 | `ctx.step(name, fn)` | Times a unit of work (ok/fail, ms, row count of array results). |
 | `ctx.db(name, result, {expectRows?})` | Reports a Supabase result (`{ data, error, count, status }`, duck-typed, no supabase-js import) as a step and **returns it untouched**. `error` → failed step with only its Postgres/PostgREST code (`42501` RLS/privilege, `23505` unique, `23503` foreign key, `PGRST116` no row for `.single()`), never the error text. Fewer rows than `expectRows` → failed step. Writes return no rows unless you add `.select()` or a `count` option; without row information nothing is judged (one warning). Keep handling `error` yourself. |
 | `ctx.skippedDuplicate()` | Your dedupe worked (good, not an incident). |
@@ -56,3 +56,6 @@ Buffer ≤ 500 records / 256 KB (overflow drops **oldest**, counted → `sdk_hea
 ## Build / test
 `pnpm --filter @signal-sdk/monitor build` → `dist/signal-sdk.mjs`, `dist/signal-sdk.min.mjs` (single file, ≈ 8 KB gzip, budget 15 KB), `dist/index.d.ts`. Pin the exact version when pasting.
 Tests run the built bundle on Node 20/22/24, Deno and Bun, plus an edge-like context with only web globals.
+
+## Licence
+MIT. See `LICENSE`.

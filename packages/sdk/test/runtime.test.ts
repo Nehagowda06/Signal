@@ -53,6 +53,16 @@ describe('runtime matrix (real runtimes run the BUILT single-file bundle)', () =
   }
 });
 
+describe('served by Deno.serve (how a Supabase Edge Function runs a handler)', () => {
+  const deno = RUNTIMES.find((rt) => rt.name === 'deno');
+  it.skipIf(deno?.bin === undefined && !REQUIRED)('webhook() receives the request, monitored or not', async () => {
+    expect(deno?.bin, 'deno not installed (required in CI)').toBeDefined();
+    const r = await run(deno?.bin as string, ['run', '--allow-net', '--allow-read', `${root}test/deno-serve.mjs`, pathToFileURL(`${dist}signal-sdk.mjs`).href, stub.url, KEY], { encoding: 'utf8', timeout: 60_000 });
+    const line = r.stdout.split('\n').find((l) => l.startsWith('RESULT '));
+    expect(JSON.parse(line?.slice(7) ?? '{}')).toEqual({ monitored: [200, 'raw-body'], passthrough: [200, 'raw-body'] });
+  });
+});
+
 describe('edge-like runtime: ONLY web globals (any Node global access = ReferenceError = failure)', () => {
   function edgeSdk(fetchImpl: typeof fetch): { createMonitor: typeof import('../src').createMonitor; ctx: object } {
     // A bare vm context has ES builtins only: no process, Buffer, require, setImmediate, global, __dirname…

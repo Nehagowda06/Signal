@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// The SDK is not on a package registry: the dashboard serves its single-file build for pasting into an app.
+// The dashboard also serves the SDK's single-file build, for apps that cannot load it from npm.
 const SDK_FILE = new URL('./packages/sdk/dist/signal-sdk.min.mjs', import.meta.url);
 
 function serveSdk() {

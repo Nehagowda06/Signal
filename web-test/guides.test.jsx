@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import BuilderGuide from '../src/components/console/BuilderGuide';
 import { guideFor } from '../src/lib/guides';
-import { installPrompt } from '../src/lib/snippets';
+import { installPrompt, RESEND_SNIPPET, SDK_IMPORT, SNIPPETS } from '../src/lib/snippets';
+import sdk from '../packages/sdk/package.json';
 
 const BUILDERS = ['lovable', 'bolt', 'claude_code'];
 const textOf = guide => guide.steps.flat().join(' ');
@@ -33,6 +34,16 @@ describe('per-builder setup guides (P2.8)', () => {
     expect(html).toContain('supabase functions deploy &lt;your-function&gt; --no-verify-jwt');
     expect(html).toContain('rel="noreferrer"');
     expect(renderToStaticMarkup(<BuilderGuide workflow="vercel" builder="lovable" name="Lovable"/>)).toBe('');
+  });
+
+  it('Supabase code and prompt load the SDK from npm at one exact version, with no file to add', () => {
+    expect(SDK_IMPORT).toMatch(new RegExp(`^npm:${sdk.name}@\\d+\\.\\d+\\.\\d+$`));
+    for (const code of [SNIPPETS.supabase.code, RESEND_SNIPPET.code]) {
+      expect(code).toContain(`from '${SDK_IMPORT}';`);
+      expect(code).not.toContain('signal-sdk.mjs');
+    }
+    for (const builder of BUILDERS) expect(installPrompt('supabase', builder), builder).toContain(SDK_IMPORT);
+    expect(installPrompt('vercel', 'v0')).toContain('file signal-sdk.mjs');
   });
 
   it('the AI-builder prompt asks for verify_jwt = false on Supabase only', () => {

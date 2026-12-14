@@ -30,7 +30,7 @@ Records what Resend says happened to each mail. Same shape as the Stripe one: ra
 - **Not tried:** hosted Supabase and real Resend events.
 
 ## Runtime proof functions
-`proof-npm` and `proof-file` (P2.1) check **no signature**: do not copy them as webhook handlers. `proof-npm` imports `npm:@signal-sdk/monitor@0.1.0`, **not published yet** (works only against the test registry).
+`proof-npm` and `proof-file` (P2.1) check **no signature**: do not copy them as webhook handlers. `proof-npm` imports `npm:@signal-sdk/monitor@0.1.0`, published 2026-12-14 (tests serve it from a stand-in registry).
 
 ## Tests
 - Plain Deno, real Stripe signing, the SQL in a real Postgres behind a stand-in REST server (CI): `DENO_BIN=<deno> pnpm test:edge`. Downloads the pinned `stripe` and `supabase-js` from npm; `deno.lock` here fixes versions and hashes.

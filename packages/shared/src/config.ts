@@ -151,6 +151,9 @@ const num = (min: number, max: number, def: number) => z.coerce.number().min(min
 const workerSchema = z.object({
   ...common,
   WORKER_DATABASE_URL: dbUrl,
+  // Serverless tick (docs/hosting-vercel.md): a scheduler calls the tick address with this bearer secret. Unset = the tick refuses (503).
+  TICK_SECRET: secret,
+  TICK_BUDGET_MS: int(1000, 250_000, 25_000),
   DB_POOL_MAX: int(1, 100, 10),
   DB_CONNECT_TIMEOUT_MS: int(100, 60_000, 5000),
   SHUTDOWN_TIMEOUT_MS: int(100, 120_000, 10_000),
@@ -245,6 +248,9 @@ const workerSchema = z.object({
 const monitorWorkerSchema = z.object({
   ...common,
   MONITOR_DATABASE_URL: dbUrl,
+  // Serverless tick (docs/hosting-vercel.md): a scheduler calls the tick address with this bearer secret. Unset = the tick refuses (503).
+  TICK_SECRET: secret,
+  TICK_BUDGET_MS: int(1000, 250_000, 25_000),
   DB_POOL_MAX: int(1, 100, 5),
   DB_CONNECT_TIMEOUT_MS: int(100, 60_000, 5000),
   SHUTDOWN_TIMEOUT_MS: int(100, 120_000, 35_000),
@@ -352,6 +358,9 @@ export interface WorkerConfig {
   pollIntervalMs: number;
   leaseMs: number;
   detectConcurrency: number;
+  /** Serverless tick: bearer secret of the tick address (null = the tick refuses) and how long one tick may claim work. */
+  tickSecret: string | null;
+  tickBudgetMs: number;
   backoffBaseMs: number;
   backoffCapMs: number;
   sweepIntervalMs: number;
@@ -411,6 +420,9 @@ export interface MonitorWorkerConfig {
   pollIntervalMs: number;
   leaseMs: number;
   claimBatch: number;
+  /** Serverless tick: bearer secret of the tick address (null = the tick refuses) and how long one tick may claim work. */
+  tickSecret: string | null;
+  tickBudgetMs: number;
   concurrency: number;
   perHostConcurrency: number;
   hostWaitMs: number;
@@ -479,6 +491,7 @@ export function parseWorkerConfig(env: Env): WorkerConfig {
   return {
     appEnv: v.APP_ENV, logLevel: v.LOG_LEVEL, databaseUrl: v.WORKER_DATABASE_URL, dbPoolMax: v.DB_POOL_MAX,
     dbConnectTimeoutMs: v.DB_CONNECT_TIMEOUT_MS, dbAllowedHosts: v.DB_ALLOWED_HOSTS, shutdownTimeoutMs: v.SHUTDOWN_TIMEOUT_MS,
+    tickSecret: v.TICK_SECRET ?? null, tickBudgetMs: v.TICK_BUDGET_MS,
     pollIntervalMs: v.WORKER_POLL_INTERVAL_MS, leaseMs: v.WORKER_LEASE_MS, detectConcurrency: v.WORKER_DETECT_CONCURRENCY,
     backoffBaseMs: v.JOB_BACKOFF_BASE_MS, backoffCapMs: v.JOB_BACKOFF_CAP_MS,
     sweepIntervalMs: v.SWEEP_INTERVAL_MS, sweepBatch: v.SWEEP_BATCH, sweepMaxBatches: v.SWEEP_MAX_BATCHES, sweepMaxAgeMs: v.SWEEP_MAX_AGE_MS,
@@ -527,6 +540,7 @@ export function parseMonitorWorkerConfig(env: Env): MonitorWorkerConfig {
   return {
     appEnv: v.APP_ENV, logLevel: v.LOG_LEVEL, databaseUrl: v.MONITOR_DATABASE_URL, dbPoolMax: v.DB_POOL_MAX, dbConnectTimeoutMs: v.DB_CONNECT_TIMEOUT_MS,
     dbAllowedHosts: v.DB_ALLOWED_HOSTS, shutdownTimeoutMs: v.SHUTDOWN_TIMEOUT_MS, allowPrivateTargets: v.ALLOW_PRIVATE_TARGETS,
+    tickSecret: v.TICK_SECRET ?? null, tickBudgetMs: v.TICK_BUDGET_MS,
     pollIntervalMs: v.MONITOR_POLL_INTERVAL_MS, leaseMs: v.MONITOR_LEASE_MS, claimBatch: v.MONITOR_CLAIM_BATCH, concurrency: v.MONITOR_CONCURRENCY,
     perHostConcurrency: v.MONITOR_PER_HOST_CONCURRENCY, hostWaitMs: v.MONITOR_HOST_WAIT_MS, maxClaims: v.MONITOR_MAX_CLAIMS,
     allowedPorts: v.MONITOR_ALLOWED_PORTS, dnsTimeoutMs: v.MONITOR_DNS_TIMEOUT_MS, dnsServers: v.MONITOR_DNS_SERVERS, connectTimeoutMs: v.MONITOR_CONNECT_TIMEOUT_MS,

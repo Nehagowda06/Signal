@@ -58,6 +58,12 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 - Checked: production install (no dev tools) + the three start commands against a replica of the Supabase database (same image version and role permissions): sign-in (stand-in), ingest, detection, an address check on `https://example.com`, per-visitor limits; worker and monitor listen on nothing.
 - **Run on the user's PC (2026-12-14):** all 20 migrations on the Supabase test project (tracking rows for files 6–9 added first), pooler with certificate, the three services, cloudflared (public address: health 200, signed-out request 401, operator page 404). Not run yet: a project, key and real events through the dashboard, email.
 
+## Hosted pre-release test: Vercel + Supabase scheduler (2026-12-15, branch p2/vercel-hosting, ADR 005 PROPOSED)
+- Built: one-shot ticks for the core worker and the monitor (`apps/worker/src/tick.ts`), the bearer-secret tick address (`tick-http.ts`), the API as a Vercel function (`apps/api/src/vercel.ts`), shared wiring so the long-running processes and the ticks cannot drift, three deployment folders (`deploy/vercel/*`), `TICK_SECRET`/`TICK_BUDGET_MS` settings, `docs/hosting-vercel.md`.
+- Run: typecheck (shared, api, worker), lint on changed files, 9 new tests for the tick address and settings. NOT run here (no Docker on this PC): the database tests (`apps/worker/test/tick.test.ts`, existing worker smoke tests after the wiring change): CI runs them.
+- Not done: nothing deployed, no Supabase change. Unproven until a preview deploy: Vercel builds the shared workspace code as is; Supabase `pg_net` reaches the worker addresses; Gmail SMTP from Vercel; address seen by per-IP limits.
+- Lint config: `tick.test.ts` joins the list of tests allowed a local server; `deploy/**` (one-line re-exports) is ignored by the linter.
+
 ## Sign-up with a registered email (2026-12-14, user decision)
 - Sign-up now goes to sign-in and says the account exists, instead of a code screen for a code that is never sent.
 - Trade-off, accepted: the sign-up form shows whether an email is registered (relaxes the "no user enumeration" rule for sign-up only; sign-in and reset still answer alike). Supabase's own reply already differs (`identities: []`).

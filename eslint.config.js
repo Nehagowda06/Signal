@@ -16,7 +16,7 @@ const EGRESS_MODULES = [
 
 export default defineConfig(
   { ignores: ['src/lib/api-types.d.ts', 'public/**', '**/dist/**', '**/node_modules/**', '**/coverage/**', 'vite.config.js',
-    'examples/**', 'apps/api/test/fixtures/**'] }, // Deno code: type-checked by `deno check` in apps/api/test/edge-example*.test.ts and p2-exit.test.ts
+    'examples/**', 'apps/api/test/fixtures/**', 'deploy/**'] }, // Deno code: type-checked by `deno check` in apps/api/test/edge-example*.test.ts and p2-exit.test.ts
   js.configs.recommended,
   {
     files: ['src/**/*.{js,jsx}', 'web-test/**/*.{js,jsx}'],
@@ -82,7 +82,7 @@ export default defineConfig(
   },
   {
     // Real-binary smoke test runs a local fake email provider over HTTP.
-    files: ['apps/worker/test/main.smoke.test.ts', 'apps/worker/test/monitor-main.smoke.test.ts', 'apps/worker/test/fake-smtp.ts'],
+    files: ['apps/worker/test/main.smoke.test.ts', 'apps/worker/test/monitor-main.smoke.test.ts', 'apps/worker/test/fake-smtp.ts', 'apps/worker/test/tick.test.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },
   {

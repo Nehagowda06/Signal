@@ -1,0 +1,2 @@
+# Fake test value in the first commit of PR 32 (apps/worker/test/tick-http.test.ts). Not a credential. The file was fixed in the next commit; history is kept, so this one exact finding is allowed.
+1d0f39c2fe0859fff394679522582781b3a2e0e2:apps/worker/test/tick-http.test.ts:generic-api-key:8

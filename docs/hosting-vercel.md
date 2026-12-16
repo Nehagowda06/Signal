@@ -60,6 +60,10 @@ Look: `select jobid, jobname, schedule from cron.job;` · answers: `select statu
 2. Worker tick by hand (needs the secret, keep it out of shell history): `POST https://<WORKER address>/api` with `Authorization: Bearer <secret>` → 200 `{rounds, jobsStarted, …}`; without it → 401.
 3. Sign in on the dashboard: project list loads.
 
+## How it is built
+- Vercel's own TypeScript build refuses our extensionless imports (first deploy failed on this). Each project instead runs `node ../../../scripts/vercel-bundle.mjs <api|worker|monitor>` (esbuild, a build-only dependency already in the lockfile via tsx): one bundled file per function, written as Vercel Build Output (`.vercel/output`, git-ignored). Every path goes to the one function.
+- Checked locally: all three bundles load; the API bundle answers `/healthz` 200, `/readyz` 503 with no database, unknown paths 404. Not yet seen on Vercel: that the function sees the original path.
+
 ## Known limits
 - Detection, alerts and monitor checks run about once a minute; a monitor's interval rounds up to the next tick.
 - Per-IP limits (`req.ip`) see Vercel's address until `TRUSTED_PROXIES` is set to a range of /8 or narrower; per-key limits still work. Limits are per instance, not shared.

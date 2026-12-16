@@ -3,7 +3,7 @@
 // Usage (cwd = the project's Root Directory): node <repo>/scripts/vercel-bundle.mjs api|worker|monitor
 // Safe to re-run: the output folder is rebuilt from scratch each time.
 import { createRequire } from 'node:module';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,6 +24,13 @@ const repo = resolve(fileURLToPath(import.meta.url), '..', '..');
 // esbuild is a dev dependency of the package the entry lives in, so resolve it from there.
 const esbuild = createRequire(resolve(repo, target.pkg, 'package.json'))('esbuild');
 
+// The readiness check compares applied migrations with this list; the bundle has no migrations folder to read.
+const migrationNames = readdirSync(resolve(repo, 'packages/db/migrations'))
+  .filter((f) => f.endsWith('.sql'))
+  .map((f) => f.slice(0, -4))
+  .sort();
+if (migrationNames.length === 0) throw new Error('no migrations found: refusing to build a bundle that cannot check readiness');
+
 const out = resolve(process.cwd(), '.vercel', 'output');
 const func = resolve(out, 'functions', 'index.func');
 rmSync(out, { recursive: true, force: true });
@@ -36,6 +43,7 @@ await esbuild.build({
   platform: 'node',
   format: 'esm',
   target: 'node22',
+  define: { __SIGNAL_MIGRATION_NAMES__: JSON.stringify(migrationNames) },
   tsconfig: resolve(repo, target.pkg, 'tsconfig.json'),
   // Some bundled CommonJS packages call require(); give them one.
   banner: { js: "import{createRequire as __signalRequire}from'node:module';const require=__signalRequire(import.meta.url);" },

@@ -20,6 +20,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "stripe": "23.3.0",
     "vite": "8.4.2",
     "vitest": "5.1.2",

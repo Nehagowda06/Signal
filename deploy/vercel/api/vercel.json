@@ -1,6 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "pnpm install --frozen-lockfile --filter @signal/api...",
-  "functions": { "api/index.ts": { "maxDuration": 30 } },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
+  "buildCommand": "node ../../../scripts/vercel-bundle.mjs api"
 }

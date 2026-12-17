@@ -9,6 +9,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { RateLimiter } from '../rate-limit';
 import { verifySvix } from '../webhooks/svix';
+import { PAGE_CSP, renderAlertPage, type AlertPage } from './alert-page';
 
 // PUBLIC (no login) endpoints: signed-token links from our emails + OUR inbound provider webhook.
 //  - GET never changes state (mail scanners pre-fetch links); the page's button POSTs. POST also accepts the
@@ -17,21 +18,20 @@ import { verifySvix } from '../webhooks/svix';
 //  - Per-IP rate limit on everything here. Fail closed (503) when the secret is not configured.
 
 export const tokenQuery = z.object({ token: z.string().max(100) });
-const CSP = "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
-
-function page(reply: FastifyReply, status: number, title: string, message: string, button?: string): FastifyReply {
-  // Static text only: nothing from the request or the database is ever interpolated into these pages.
-  const form = button === undefined ? '' : `<form method="post" action=""><button type="submit">${button}</button></form>`;
+function page(reply: FastifyReply, status: number, content: AlertPage): FastifyReply {
   return reply.status(status)
     .header('content-type', 'text/html; charset=utf-8')
     .header('cache-control', 'no-store')
     .header('referrer-policy', 'no-referrer')
     .header('x-content-type-options', 'nosniff')
-    .header('content-security-policy', CSP)
-    .send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body><main><h1>${title}</h1><p>${message}</p>${form}</main></body></html>`);
+    .header('content-security-policy', PAGE_CSP)
+    .send(renderAlertPage(content));
 }
 
-const INVALID = (reply: FastifyReply): FastifyReply => page(reply, 400, 'Link not valid', 'This link is invalid or has expired.');
+const INVALID = (reply: FastifyReply): FastifyReply => page(reply, 400, {
+  kind: 'error', title: 'This link no longer works',
+  message: 'This link is invalid or has expired. Open your dashboard, go to Settings and press Resend next to the address to get a fresh email.',
+});
 
 function tokenOf(req: FastifyRequest): string | null {
   const q = tokenQuery.safeParse(req.query);
@@ -55,6 +55,9 @@ export const webhookEvent = z.object({
 export function alertLinkRoutes(scope: FastifyInstance, deps: { config: Config; pool: Pool; clock: Clock }): void {
   const { config, pool, clock } = deps;
   const byIp = new RateLimiter(config.rateLimitPublicPerMinute, 60_000, config.rateLimitMaxKeys, clock);
+  // Our own dashboard (first allowed origin), for the "what next" link. Absent when none is configured.
+  const dashboard = config.dashboardOrigins[0];
+  const settingsLink = dashboard === undefined ? undefined : { href: `${dashboard.replace(/\/+$/, '')}/app/settings#notifications`, label: 'Open your dashboard' };
   const secret = (): string => {
     if (config.alertTokenSecret === null) throw new TransientError('not_ready');
     return config.alertTokenSecret;
@@ -69,7 +72,7 @@ export function alertLinkRoutes(scope: FastifyInstance, deps: { config: Config; 
 
   scope.get('/v1/alerts/verify', { config: { authz: 'public' } }, (req, reply) => {
     secret();
-    return !wellFormed(req) ? INVALID(reply) : page(reply, 200, 'Confirm email address', 'Confirm that this address may receive alert emails.', 'Confirm');
+    return !wellFormed(req) ? INVALID(reply) : page(reply, 200, { kind: 'confirm', title: 'Confirm this email address', message: 'Press the button to allow alert emails to be sent to this address. Only one step is left.', button: 'Confirm address', note: 'If you did not ask for this, close the page and nothing changes.' });
   });
 
   scope.post('/v1/alerts/verify', { config: { authz: 'public' } }, async (req, reply) => {
@@ -84,12 +87,12 @@ export function alertLinkRoutes(scope: FastifyInstance, deps: { config: Config; 
       if (!st || st.status !== 'pending' || !constantTimeEqual(expected, token)) return false;
       return completeVerification(tx, st.nonce, clock.now());
     });
-    return ok ? page(reply, 200, 'Email confirmed', 'This address will now receive alert emails. You can close this page.') : INVALID(reply);
+    return ok ? page(reply, 200, { kind: 'success', title: 'Email confirmed', message: 'This address will now receive alert emails. You can close this page.', ...(settingsLink === undefined ? {} : { link: settingsLink }) }) : INVALID(reply);
   });
 
   scope.get('/v1/alerts/mute', { config: { authz: 'public' } }, (req, reply) => {
     secret();
-    return !wellFormed(req) ? INVALID(reply) : page(reply, 200, 'Stop alert emails', 'Stop alert emails to this address?', 'Stop emails');
+    return !wellFormed(req) ? INVALID(reply) : page(reply, 200, { kind: 'confirm', title: 'Stop alert emails?', message: 'Press the button to stop all alert emails to this address.', button: 'Stop emails', note: 'You can add the address again later from your dashboard.' });
   });
 
   scope.post('/v1/alerts/mute', { config: { authz: 'public' } }, async (req, reply) => {
@@ -99,7 +102,7 @@ export function alertLinkRoutes(scope: FastifyInstance, deps: { config: Config; 
     if (recipientId === null) return INVALID(reply);
     await withRecipientTx(pool, recipientId, (tx) => muteRecipient(tx, clock.now()));
     // Same answer whether the address was verified, already muted or never confirmed: nothing to learn here.
-    return page(reply, 200, 'Emails stopped', 'This address will not receive alert emails. You can close this page.');
+    return page(reply, 200, { kind: 'success', title: 'Emails stopped', message: 'This address will not receive alert emails. You can close this page.', ...(settingsLink === undefined ? {} : { link: settingsLink }) });
   });
 }
 

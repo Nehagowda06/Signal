@@ -58,7 +58,7 @@ export default function NewProject() {
     </> : step === 2 ? <>
       <div className="creation-heading workflow-choice-heading"><Eyebrow>CHOOSE YOUR SETUP</Eyebrow><h1>How was your app<br/><em>put together?</em></h1><p>Pick the stack closest to your application. We'll tailor the setup instructions to it. You can change this before creating the project.</p></div>
       <div className="workflow-choice-grid">{supportedWorkflows.map(workflow => <button type="button" key={workflow.id} className={`workflow-choice-card ${workflowId === workflow.id ? 'is-selected' : ''}`} onClick={() => { setWorkflowId(workflow.id); setError(''); }} aria-pressed={workflowId === workflow.id}>
-        <div className="workflow-choice-card-top"><span>{workflow.number} / {workflow.phase.toUpperCase()}</span><span className="workflow-choice-radio">{workflowId === workflow.id && <Check size={12}/>}</span></div>
+        <div className="workflow-choice-card-top"><span>PATH {workflow.number}</span><span className="workflow-choice-radio">{workflowId === workflow.id && <Check size={12}/>}</span></div>
         <h2>{workflow.title}</h2><p>{workflow.description}</p>
         <div className="workflow-choice-builders"><small>COMMONLY BUILT WITH</small><div>{workflow.builders.map(builder => <span key={builder}>{builder}</span>)}</div></div>
         <div className="workflow-choice-logos">{workflow.logoKinds.map(kind => <span key={kind}><BrandLogo kind={kind}/></span>)}</div>

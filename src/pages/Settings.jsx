@@ -5,6 +5,7 @@ import { Empty, ErrorState, Loading } from '../components/console/States';
 import { Button, PageHeading, StatusBadge } from '../components/UI';
 import { useAuth, useProjects } from '../context/AppContext';
 import { api } from '../lib/api';
+import { ADDED, alertErrorText, hasConfirmedRecipient, NO_CONFIRMED, RESENT, TEST_QUEUED } from '../lib/alertMessages';
 import { formatTime, label, RULE_TEXT } from '../lib/format';
 import { EMPTY_RULE, RULE_SOURCE_TEXT, ruleBodyOf, ruleText, STEP_RULE_PROVIDERS, toggledBody } from '../lib/stepRuleForm';
 import { useLoad, usePages } from '../lib/useLoad';
@@ -80,24 +81,29 @@ function Keys({ project, env, notify }) {
 function Recipients({ project, env, notify }) {
   const list = usePages(cursor => api.listAlertRecipients({ projectId: project.id, query: { limit: 25, cursor } }), [project.id]);
   const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  // One request at a time: repeated clicks used up the per-minute limit and hid the real result.
   const run = async (action, done) => {
+    if (busy) return;
+    setBusy(true);
     try { await action(); notify(done); list.reload(); }
-    catch (error) { notify(error.message); }
+    catch (error) { notify(alertErrorText(error)); }
+    finally { setBusy(false); }
   };
   const add = event => {
     event.preventDefault();
-    run(async () => { await api.addAlertRecipient({ projectId: project.id, body: { email: email.trim() } }); setEmail(''); }, 'Added. The address must confirm before it receives alerts.');
+    run(async () => { await api.addAlertRecipient({ projectId: project.id, body: { email: email.trim() } }); setEmail(''); }, ADDED);
   };
   return <Card id="notifications" number="03" title="Alert recipients" subtitle="Each address confirms by email before anything is sent to it.">
     <div className="notification-options">{list.items.map(item => <Row key={item.id} title={item.email} detail={item.suppressed ? 'Blocked after a bounce or complaint' : item.status === 'verified' ? 'Confirmed' : item.status === 'muted' ? 'Muted from an alert email' : 'Waiting for confirmation'}>
-      {item.status === 'pending' && <Button onClick={() => run(() => api.resendAlertVerification({ projectId: project.id, recipientId: item.id }), 'Confirmation sent again.')}>Resend</Button>}{' '}
-      <Button onClick={() => run(() => api.removeAlertRecipient({ projectId: project.id, recipientId: item.id }), 'Recipient removed.')}>Remove</Button>
+      {item.status === 'pending' && <Button disabled={busy} onClick={() => run(() => api.resendAlertVerification({ projectId: project.id, recipientId: item.id }), RESENT)}>Resend</Button>}{' '}
+      <Button disabled={busy} onClick={() => run(() => api.removeAlertRecipient({ projectId: project.id, recipientId: item.id }), 'Recipient removed.')}>Remove</Button>
     </Row>)}</div>
     <State state={list} what="recipients"/>
     {!list.loading && !list.error && list.items.length === 0 && <Empty title="No recipients yet">Alerts are not sent until one address is confirmed.</Empty>}
     {list.next && <Button onClick={list.loadMore} disabled={list.loading}>Show more</Button>}
-    <form className="settings-form-grid" onSubmit={add}><label>Email address<input type="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} placeholder="alerts@yourcompany.com"/></label><Button type="submit">Add recipient</Button></form>
-    <Button onClick={() => run(() => api.sendTestAlert({ projectId: project.id, env }), 'Test alert queued.')}>Send a test alert</Button>
+    <form className="settings-form-grid" onSubmit={add}><label>Email address<input type="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} placeholder="alerts@yourcompany.com"/></label><Button type="submit" disabled={busy}>{busy ? 'Working…' : 'Add recipient'}</Button></form>
+    <Button disabled={busy} onClick={() => (hasConfirmedRecipient(list.items) ? run(() => api.sendTestAlert({ projectId: project.id, env }), TEST_QUEUED) : notify(NO_CONFIRMED))}>Send a test alert</Button>
   </Card>;
 }
 
@@ -182,7 +188,7 @@ function Account({ notify }) {
 }
 
 function Body({ project, env }) {
-  const [toast, notify] = useToast();
+  const [toast, notify] = useToast(9000);
   return <>
     <PageHeading eyebrow="PROJECT / CONFIGURATION" title="Settings" subtitle={`${project.name} · credentials are only shown once, when created.`}/>
     <div className="settings-layout">

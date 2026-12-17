@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, Link, useNavigate } from 'react-router-dom';
-import { Activity, AlertTriangle, Blocks, ChevronDown, CircleHelp, Globe2, Menu, Webhook, X, Bell, Search, Command, FolderKanban, Settings, UserRound, LogOut, BookOpen, CreditCard } from 'lucide-react';
+import { Activity, AlertTriangle, Blocks, ChevronDown, CircleHelp, Globe2, Menu, Webhook, X, Bell, FolderKanban, Settings, UserRound, LogOut, BookOpen, CreditCard } from 'lucide-react';
 import { BrandMark } from './UI';
 import { useAuth, useProjects } from '../context/AppContext';
 import ProjectBanners from './console/ProjectBanners';
+import TopSearch from './TopSearch';
 
 const nav = [
   { label: 'Projects', to: '/app/projects', icon: FolderKanban },
@@ -60,7 +61,7 @@ export default function Layout() {
         <button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={18}/></button>
         <div className="crumbs"><Link to="/app/projects">Projects</Link><b>/</b><span>{activeProject?.name || 'Workspace'}</span><b>/</b><strong>{title}</strong></div>
         <div className="topbar-actions">
-          <div className="top-search"><Search size={14}/><span>Search anything</span><kbd><Command size={10}/> K</kbd></div>
+          <TopSearch pages={nav}/>
           <div className="env-select-wrap"><button className="env-select" onClick={() => setEnvOpen(v => !v)}><i/>{environment === 'live' ? 'Live' : 'Test'} environment<ChevronDown size={12}/></button>{envOpen && <div className="env-menu"><button onClick={() => { setEnvironment('test'); setEnvOpen(false); }}><i/>Test <small>isolated</small></button><button onClick={() => { setEnvironment('live'); setEnvOpen(false); }}><span className="env-dot-preview"/>Live <small>production</small></button></div>}</div>
           <button className="top-icon" aria-label="Notifications"><Bell size={16}/></button>
           <button className="top-help" onClick={() => navigate('/docs')}><CircleHelp size={15}/> Help</button>

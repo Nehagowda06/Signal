@@ -8,7 +8,9 @@ import { QuotaBanner, UndeliveredBanner } from './States';
 /** Warnings that belong to the selected project on every signed-in view. Refreshed on navigation. */
 function Banners({ projectId, env }) {
   const { pathname } = useLocation();
-  const overview = useLoad(() => api.getOverview({ projectId, env }), [projectId, env, pathname]);
+  // The Overview page loads the same data and shows the quota warnings itself: no second request there.
+  const onOverview = pathname === '/app/overview';
+  const overview = useLoad(() => (onOverview ? Promise.resolve(null) : api.getOverview({ projectId, env })), [projectId, env, pathname]);
   const undelivered = useLoad(() => api.listUndeliveredAlerts({ projectId, query: { limit: 25 } }), [projectId, pathname]);
   return <>
     <QuotaBanner overview={overview.data}/>

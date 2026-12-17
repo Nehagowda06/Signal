@@ -1,5 +1,4 @@
 import React from 'react';
-import { ArrowUpRight, Copy, Check } from 'lucide-react';
 
 export function BrandMark({ light = false }) {
   return <div className={`brand-mark ${light ? 'brand-mark-light' : ''}`} aria-label="Signal">
@@ -36,15 +35,6 @@ export function Modal({ title, subtitle, onClose, children }) {
   </div>;
 }
 
-export function CopyButton({ text, label = 'Copy' }) {
-  const [copied, setCopied] = React.useState(false);
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(text); } catch { /* clipboard can be unavailable in preview */ }
-    setCopied(true); window.setTimeout(() => setCopied(false), 1400);
-  };
-  return <button className="copy-button" onClick={copy}>{copied ? <Check size={13}/> : <Copy size={13}/>} {copied ? 'Copied' : label}</button>;
-}
-
 export function SectionLabel({ children, meta }) { return <div className="section-label"><span>{children}</span>{meta && <small>{meta}</small>}</div>; }
 
 export function ProviderMark({ name, size = 'md' }) {
@@ -53,4 +43,3 @@ export function ProviderMark({ name, size = 'md' }) {
   return <span className={`provider-mark provider-${name?.toLowerCase().replace(/[^a-z]/g, '')} ${size}`} style={{ '--provider-color': color }}>{mark}</span>;
 }
 
-export function LinkOut({ children }) { return <span className="link-out">{children}<ArrowUpRight size={12}/></span>; }

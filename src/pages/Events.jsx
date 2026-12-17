@@ -69,7 +69,7 @@ function Body({ project, env }) {
             <form className="search-input" onSubmit={event => { event.preventDefault(); setEventType(typed.trim()); }}><Search size={14}/><input value={typed} maxLength={100} onChange={event => setTyped(event.target.value)} placeholder="Exact event type, then Enter" aria-label="Event type"/></form>
             <label className="select-filter"><Filter size={13}/><select value={provider} onChange={event => setProvider(event.target.value)} aria-label="Provider"><option value="">All sources</option><option value="stripe">Stripe</option><option value="resend">Resend</option><option value="github">GitHub</option></select><ChevronDown size={12}/></label>
             <label className="select-filter"><select value={flag} onChange={event => setFlag(event.target.value)} aria-label="Flag">{FLAGS.map(([value, name]) => <option key={name} value={value}>{name}</option>)}</select><ChevronDown size={12}/></label>
-            <button type="button" className="filter-icon-button" onClick={reset} title="Reset filters"><RefreshCw size={14}/></button>
+            <button type="button" className="filter-icon-button" onClick={reset} title="Reset filters" aria-label="Reset filters"><X size={14}/></button>
           </div>
         </div>
         <div className="event-table-scroll">

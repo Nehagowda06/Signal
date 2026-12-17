@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Clock3, Globe2, RefreshCw, Webhook, Zap } from 'lucide-react';
 import ProjectGate from '../components/console/ProjectGate';
-import { Empty, ErrorState, Loading } from '../components/console/States';
+import { Empty, ErrorState, Loading, QuotaBanner } from '../components/console/States';
 import { PageHeading, SectionLabel, StatusBadge } from '../components/UI';
 import { api } from '../lib/api';
 import { ago, label, monitorLabel, outcomeLabel, successRate } from '../lib/format';
@@ -42,20 +42,20 @@ function Body({ project, env }) {
   const incidents = useLoad(() => api.listIncidents({ ...args, query: { status: 'active', limit: 5 } }), deps);
   const refresh = () => { overview.reload(); recent.reload(); monitors.reload(); incidents.reload(); };
   const day = overview.data?.last24h;
-  const down = overview.data?.monitors.down.length ?? 0;
+  const states = overview.data?.monitors.byState ?? {};
 
   return <>
     <PageHeading eyebrow={`PROJECT / ${env.toUpperCase()}`} title={`${project.name} overview`} subtitle="Is your app doing its job? Here is what it reported." actions={<><button type="button" className="button button-secondary" onClick={refresh}><RefreshCw size={14}/> Refresh</button><Link className="button button-blue" to={`/app/projects/${project.id}/setup`}>Setup <ArrowRight size={14}/></Link></>}/>
     {overview.error && <ErrorState error={overview.error} onRetry={overview.reload}/>}
     {!overview.error && !overview.data && <Loading what="overview"/>}
     {overview.data && <>
-      <div className="overview-live-row"><span><i className="pulse-green"/> {env.toUpperCase()} ENVIRONMENT</span><span>LAST EVENT {ago(recent.data?.items[0]?.receivedAt ?? null)}</span></div>
+      <QuotaBanner overview={overview.data}/>
       <Verdict overview={overview.data} projectId={project.id}/>
       <section className="metric-grid">
         <Metric title="EVENTS · 24H" icon={Webhook} value={day.total} foot={`${overview.data.last7d.total} in 7 days`}/>
         <Metric title="NO ERRORS · 24H" icon={Zap} value={successRate(day)} foot={`${day.processed} processed, ${day.duplicate} duplicates handled`}/>
         <Metric title="FAILED · 24H" icon={RefreshCw} value={day.failed} foot={`${day.rejected} failed security checks, ${day.inProgress} unfinished`}/>
-        <Metric title="OPEN INCIDENTS" icon={AlertTriangle} value={overview.data.openIncidents.total} foot={`${overview.data.openIncidents.bySeverity.high} high · ${down} monitors down`}/>
+        <Metric title="API CHECKS UP" icon={Globe2} value={states.up ?? 0} foot={`${states.down ?? 0} down · ${states.unknown ?? 0} not checked yet`}/>
       </section>
     </>}
     <section className="overview-grid-bottom">

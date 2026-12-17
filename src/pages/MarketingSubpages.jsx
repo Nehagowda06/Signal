@@ -28,7 +28,7 @@ const pageContent = {
   docs: {
     eyebrow: 'DOCUMENTATION',
     title: <>Understand the signal.<br/><span>Then connect your app.</span></>,
-    intro: 'Setup guides, SDK references and troubleshooting resources will live here. The workspace currently uses a replaceable preview data source.',
+    intro: 'Full reference pages are not written yet. Until then, everything needed to connect an app is inside the dashboard: guided setup, ready-made code for your stack and a troubleshooting guide.',
     kind: 'docs'
   }
 };
@@ -50,7 +50,7 @@ function PageVisual({ kind }) {
 }
 
 function ContentBlocks({ kind }) {
-  if (kind === 'integrations') return <div className="workflow-directory">{supportedWorkflows.map(workflow => <article className="workflow-directory-card" key={workflow.id}><div className="workflow-directory-top"><span>{workflow.phase.toUpperCase()} / {workflow.number}</span><span>SUPPORTED WORKFLOW</span></div><h2>{workflow.title}</h2><p className="workflow-directory-description">{workflow.description}</p><div className="workflow-builder-list"><small>COMMON BUILDERS</small>{workflow.builders.map(builder => <span key={builder}>{builder}</span>)}</div><div className="workflow-logo-list"><small>STACK</small>{workflow.logoKinds.map(kind => <BrandLogo key={kind} kind={kind} name={workflowLogoNames[kind] || kind}/>) }{workflow.id === 'custom' && <BrandLogo kind="custom" name="External APIs"/>}</div><div className="workflow-coverage"><small>WHAT SIGNAL HELPS CHECK</small>{workflow.coverage.map(item => <span key={item}><Check size={13}/>{item}</span>)}</div><Link to="/auth/sign-up" className="workflow-directory-link">Start with this workflow <ArrowRight size={14}/></Link></article>)}</div>;
+  if (kind === 'integrations') return <div className="workflow-directory">{supportedWorkflows.map(workflow => <article className="workflow-directory-card" key={workflow.id}><div className="workflow-directory-top"><span>PATH {workflow.number}</span><span>SUPPORTED WORKFLOW</span></div><h2>{workflow.title}</h2><p className="workflow-directory-description">{workflow.description}</p><div className="workflow-builder-list"><small>COMMON BUILDERS</small>{workflow.builders.map(builder => <span key={builder}>{builder}</span>)}</div><div className="workflow-logo-list"><small>STACK</small>{workflow.logoKinds.map(kind => <BrandLogo key={kind} kind={kind} name={workflowLogoNames[kind] || kind}/>) }{workflow.id === 'custom' && <BrandLogo kind="custom" name="External APIs"/>}</div><div className="workflow-coverage"><small>WHAT SIGNAL HELPS CHECK</small>{workflow.coverage.map(item => <span key={item}><Check size={13}/>{item}</span>)}</div><Link to="/auth/sign-up" className="workflow-directory-link">Start with this workflow <ArrowRight size={14}/></Link></article>)}</div>;
   const blocks = kind === 'platform' ? [
     { icon: Webhook, title: 'Webhook outcomes', text: 'Capture receipt, signature result, handler steps, duplicate handling and final processing outcome.' },
     { icon: Globe2, title: 'API health checks', text: 'Check public endpoints for status, latency and expected JSON values on a schedule.' },
@@ -60,9 +60,9 @@ function ContentBlocks({ kind }) {
     { icon: GitBranch, title: 'Install with guidance', text: 'Use a small code snippet or a prompt you can hand to your AI coding tool.' },
     { icon: ShieldCheck, title: 'Verify the connection', text: 'Send a synthetic test event and confirm that monitoring receives it.' }
   ] : [
-    { icon: GitBranch, title: 'Quickstarts', text: 'Step-by-step installation guidance for supported application workflows.' },
-    { icon: ShieldCheck, title: 'SDK reference', text: 'Instrumentation concepts, handler outcomes and environment separation.' },
-    { icon: Zap, title: 'Troubleshooting', text: 'Understand common webhook, deployment and API reliability failures.' }
+    { icon: GitBranch, title: 'Guided setup', text: 'Create a project and follow four steps: pick your stack, add one key and one prompt for your AI builder, send a test, run a health check.' },
+    { icon: ShieldCheck, title: 'The SDK', text: 'A small package, @signal-sdk/monitor, reports what happens inside your handler. Setup gives you the exact code for your stack.' },
+    { icon: Zap, title: 'Troubleshooting', text: 'Signed in, the Troubleshooting page lists common webhook and deployment problems and shows what Signal has recorded about each.' }
   ];
   return <div className={`subpage-content-grid subpage-${kind}-grid`}>{blocks.map((block, index) => <article key={block.title}><span className="subpage-block-index">0{index + 1}</span><block.icon size={19}/><h2>{block.title}</h2><p>{block.text}</p></article>)}</div>;
 }
@@ -77,7 +77,7 @@ export default function MarketingSubpage({ page = 'platform' }) {
         <PageVisual kind={content.kind}/>
         <div className="subpage-hero-index">SIGNAL / {content.kind.toUpperCase()} <span>01 — 04</span></div>
       </section>
-      <section className="subpage-content-section"><div className="subpage-section-heading"><Eyebrow>{page === 'integrations' ? 'THREE WAYS TO CONNECT' : 'BUILT FOR REAL APPLICATIONS'}</Eyebrow><h2>{page === 'docs' ? 'Everything needed to get connected.' : page === 'integrations' ? 'Choose the path that matches your stack.' : 'A clearer view of what actually happened.'}</h2></div><ContentBlocks kind={content.kind}/></section>
+      <section className="subpage-content-section"><div className="subpage-section-heading"><Eyebrow>{page === 'integrations' ? 'THREE WAYS TO CONNECT' : 'BUILT FOR REAL APPLICATIONS'}</Eyebrow><h2>{page === 'docs' ? 'Connect your app in four steps.' : page === 'integrations' ? 'Choose the path that matches your stack.' : 'A clearer view of what actually happened.'}</h2></div><ContentBlocks kind={content.kind}/></section>
       <section className="subpage-bottom-cta"><div><Eyebrow>START WITH YOUR PROJECT</Eyebrow><h2>Make reliability part<br/>of the build, not an afterthought.</h2></div><Link to="/auth/sign-up" className="button button-blue button-large">Get started <ArrowRight size={15}/></Link></section>
     </main>
     <footer className="marketing-footer"><div className="marketing-footer-brand"><BrandMark/><p>Integration reliability for the software you ship.</p><small>Observe the event. Verify the outcome.</small></div><div className="marketing-footer-column"><b>PRODUCT</b><Link to="/platform">Platform</Link><Link to="/how-it-works">How it works</Link><Link to="/integrations">Integrations</Link></div><div className="marketing-footer-column"><b>RESOURCES</b><Link to="/docs">Documentation</Link><Link to="/app/projects">Workspace</Link></div><div className="marketing-footer-column"><b>WORKFLOWS</b><span>Supabase</span><span>Vercel</span><span>Custom backend</span></div><div className="marketing-footer-bottom"><span>© 2026 Signal. Built for better-connected software.</span><span>Webhook outcomes · API health · Production readiness</span></div></footer>

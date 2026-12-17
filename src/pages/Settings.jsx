@@ -182,10 +182,9 @@ function Account({ notify }) {
 }
 
 function Body({ project, env }) {
-  const { setEnvironment } = useProjects();
   const [toast, notify] = useToast();
   return <>
-    <PageHeading eyebrow="PROJECT / CONFIGURATION" title="Settings" subtitle={`${project.name} · credentials are only shown once, when created.`} actions={<><Button variant={env === 'test' ? 'blue' : 'secondary'} onClick={() => setEnvironment('test')}>Test</Button><Button variant={env === 'live' ? 'blue' : 'secondary'} onClick={() => setEnvironment('live')}>Live</Button></>}/>
+    <PageHeading eyebrow="PROJECT / CONFIGURATION" title="Settings" subtitle={`${project.name} · credentials are only shown once, when created.`}/>
     <div className="settings-layout">
       <aside className="settings-anchor"><a className="active" href="#general">General</a><a href="#credentials">App keys</a><a href="#notifications">Recipients</a><a href="#rules">Alert rules</a><a href="#steps">Required steps</a><a href="#function-settings">Secrets</a><a href="#activity">Activity</a><a href="#account">Account</a></aside>
       <div className="settings-main-column">

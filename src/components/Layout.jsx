@@ -25,7 +25,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const { activeProject, environment, setEnvironment } = useProjects();
-  const title = nav.find(n => n.to === location.pathname)?.label || (location.pathname.endsWith('/settings') ? 'Settings' : location.pathname.endsWith('/new') ? 'New project' : 'Project setup');
+  const title = nav.find(n => n.to === location.pathname)?.label || (location.pathname.endsWith('/settings') ? 'Settings' : location.pathname.endsWith('/new') ? 'New project' : location.pathname.endsWith('/setup') ? 'Project setup' : 'Workspace');
 
   useEffect(() => {
     const closeOnOutside = event => {
@@ -51,9 +51,6 @@ export default function Layout() {
       <Link className="workspace-select" to="/app/projects"><span className="workspace-cube">{activeProject?.name?.slice(0, 1).toUpperCase() || 'S'}</span><span><b>{activeProject?.name || 'Your projects'}</b><small>Project workspace</small></span><ChevronDown size={14}/></Link>
       <div className="nav-label">WORKSPACE</div>
       <nav className="console-nav" aria-label="Workspace navigation">{nav.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to} onClick={() => setMobileOpen(false)}><Icon size={16}/><span>{label}</span></NavLink>)}</nav>
-      <div className="sidebar-bottom">
-        <div className="sidebar-mini-status"><span className="pulse-green"/><div><b>{environment === 'live' ? 'Live' : 'Test'} environment</b><small>{activeProject?.name || 'No project yet'}</small></div></div>
-      </div>
     </aside>
 
     <main className="console-main">

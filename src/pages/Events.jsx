@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Filter, RefreshCw, Search, X } from 'lucide-react';
 import { DeliveryDetail, DeliveryTable } from '../components/console/Deliveries';
 import { FixPrompt } from '../components/console/FixPrompt';
@@ -49,9 +49,13 @@ function Body({ project, env }) {
   const [typed, setTyped] = useState('');
   const [eventType, setEventType] = useState('');
   const [flag, setFlag] = useState('');
-  const [selected, setSelected] = useState(null);
+  const [params] = useSearchParams();
+  const location = useLocation();
+  const [selected, setSelected] = useState(() => params.get('delivery'));
+  // The top-bar search links here with ?delivery=<id>; the key makes picking the same event again work.
   const query = { ...TABS[tab][1], provider, eventType, ...(flag ? { [flag]: true } : {}), limit: 25 };
   const list = usePages(cursor => api.listDeliveries({ projectId: project.id, env, query: { ...query, cursor } }), [project.id, env, tab, provider, eventType, flag]);
+  useEffect(() => { const id = params.get('delivery'); if (id) setSelected(id); }, [location.key]);
   const filtered = tab !== 0 || provider || eventType || flag;
   const reset = () => { setTab(0); setProvider(''); setTyped(''); setEventType(''); setFlag(''); };
 

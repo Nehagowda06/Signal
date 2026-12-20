@@ -72,3 +72,8 @@
 @media(max-width:760px){.top-search{display:flex;width:34px;min-width:0;padding:0;justify-content:center;cursor:pointer}.top-search kbd{display:none}.top-search input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.top-search.is-open{position:fixed;top:8px;left:13px;right:13px;width:auto;height:36px;padding:0 10px;justify-content:flex-start;background:#fff;z-index:45;box-shadow:0 4px 14px rgba(0,0,0,.12)}.top-search.is-open input{position:static;width:100%;height:auto;opacity:1;pointer-events:auto}.top-search.is-open kbd{display:none}.top-search.is-open .search-menu{left:0;right:0;width:auto;top:42px}}
 /* Longer messages (mail status) wrap instead of running off the screen */
 .toast-message{max-width:min(560px,92vw);line-height:1.5;text-align:center;font-size:12px}
+/* No sidebar until a project is picked */
+.console-shell.no-sidebar{grid-template-columns:minmax(0,1fr)}.console-shell.no-sidebar .console-main{grid-column:1}
+.topbar-brand{display:flex;margin-right:14px}.console-shell.no-sidebar .crumbs{margin-right:auto}
+.choose-list{display:grid;gap:8px;max-width:520px}.choose-list button{display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:5px;padding:12px 14px;cursor:pointer;color:var(--ink)}
+.choose-list button:hover{border-color:var(--blue)}.choose-list button>span:nth-child(2){display:grid;gap:2px;flex:1;font-size:12px}.choose-list small{color:var(--muted);font-size:10px}

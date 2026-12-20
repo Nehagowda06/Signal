@@ -78,6 +78,8 @@ export function ProjectProvider({ children }) {
   const value = {
     projects,
     activeProject,
+    // True only when the person picked this project; `activeProject` alone falls back to the first one.
+    selected: projects.some(project => project.id === selectedId),
     environment,
     setEnvironment,
     selectProject,

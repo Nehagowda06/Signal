@@ -62,6 +62,20 @@ jobs:
       - run: pnpm test:edge
         env:
           DENO_BIN: /tmp/denobin/node_modules/.bin/deno
+  # Workflows B and C: the example apps and the code the dashboard shows, built and run with a stand-in Signal.
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          for app in express-stripe nextjs-stripe; do
+            (cd "examples/$app" && pnpm install --ignore-workspace --frozen-lockfile && pnpm audit --prod --ignore-workspace --audit-level=high && pnpm test)
+          done
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
   gitleaks:
     runs-on: ubuntu-latest
     steps:

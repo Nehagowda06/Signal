@@ -29,7 +29,7 @@ Deferred: P1.0 `migrator` role → deployment (docs/adr/003; kept deferred on us
 | P1.10 Retention + self-health | done: docs/operations.md |
 | P1.11 Readiness | done: six checks, setup step 4 |
 | P1.12 Early-gate smoke | done: runs in CI |
-| P3 / P4 | not (not started) |
+| P3 / P4 | partial: webhook path only, see "Workflows B and C" below |
 
 ## Phase 02 (workflow A: Supabase + Stripe / Resend)
 | Milestone | Status |
@@ -76,6 +76,13 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 - SDK logged ingest timeouts (3 s); every event still arrived (2.8 to 12 s). Likely cause: API in US East, database in Singapore → functions now set to `sin1` (verify after deploy).
 - Fixed: `requireEnv()` ignored `getEnv` when the monitor was disabled (needs a new SDK publish).
 - Settings split into sections; keys and alert emails use dialogs with progress and retry; sidebar only after picking a project. Server has no idempotency key for key creation (client checks the list before retrying).
+
+## Workflows B and C: webhook path (2026-12-20, user choice; Phase 02 kept open, not signed off)
+| Milestone | Status |
+|---|---|
+| P3.3 Next.js + Stripe quickstart | partial: `examples/nextjs-stripe` built and run in CI on the Node runtime with the published SDK; dashboard code, prompt and builder guides updated. Not done: Edge runtime (Next.js now deprecates it), crash-safe idempotency (needs a database in the example), not tried inside v0 or on a Vercel deploy |
+| P4 Express path | partial: `examples/express-stripe` built and run in CI; dashboard code, prompt and guides updated. Not the P4.1 adapter: the existing `webhook()` wrapper is used. Not tried in Cursor, Claude Code or Replit |
+| P3.1, P3.2, P3.4–P3.8, P4.1–P4.8 | not: request tracking, timeout hints, env/URL config checks, preview vs production, CORS, OAuth, auth failures, response shapes, third-party checks, GitHub, adapters, readiness for B/C, guided pages |
 
 ## To finish Phase 02 (needs real services, user)
 1. Stripe: events arrive (above). Still open: replace the doc-based fixtures with sanitized real events (P2.2).

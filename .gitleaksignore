@@ -1,2 +1,6 @@
 # Fake test value in the first commit of PR 32 (apps/worker/test/tick-http.test.ts). Not a credential. The file was fixed in the next commit; history is kept, so this one exact finding is allowed.
 1d0f39c2fe0859fff394679522582781b3a2e0e2:apps/worker/test/tick-http.test.ts:generic-api-key:8
+# Two made-up Stripe-shaped test values (they check that secrets are never sent) in the history of the config and route tracking commits.
+# Not credentials. The files were fixed in a later commit; history is kept, so these exact findings are allowed.
+1053cb0c06166cdcf71bde4dc8b20964a5486426:packages/sdk/test/check-config.test.ts:stripe-access-token:35
+c129c8ee1bb0bac10b61f26e3d532679d732755b:packages/sdk/test/routes.test.ts:stripe-access-token:43

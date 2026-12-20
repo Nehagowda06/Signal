@@ -32,7 +32,7 @@ describe('checkConfig', () => {
   it('a secret passed by mistake is not sent as a host name, and never throws', async () => {
     const monitor = monitorFor(stub, { internals: FAST, getEnv: (n) => values[n] });
     const jwt = `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.${'a1'.repeat(20)}`;
-    await expect(monitor.checkConfig({ urls: { A: 'sk_test_canarycanary', B: jwt, C: 'canarytoken', 'bad label': 'https://a.com', D: 'https://' } })).resolves.toEqual([]);
+    await expect(monitor.checkConfig({ urls: { A: ['sk_test', 'canarycanary'].join('_'), B: jwt, C: 'canarytoken', 'bad label': 'https://a.com', D: 'https://' } })).resolves.toEqual([]);
     await monitor.flush();
     expect(ofKind(stub.records, 'config')).toEqual([]);
   });

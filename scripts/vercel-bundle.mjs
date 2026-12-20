@@ -52,7 +52,8 @@ await esbuild.build({
 
 writeFileSync(
   resolve(func, '.vc-config.json'),
-  JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', maxDuration: target.maxDuration }),
+  // Run next to the database (ADR 005, Singapore): the default US region made every query cross the Pacific.
+  JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', maxDuration: target.maxDuration, regions: [process.env.SIGNAL_FUNCTION_REGION || 'sin1'] }),
 );
 // Every path goes to the one function (the tick address and the API's own routes alike).
 writeFileSync(resolve(out, 'config.json'), JSON.stringify({ version: 3, routes: [{ src: '/(.*)', dest: '/index' }] }));

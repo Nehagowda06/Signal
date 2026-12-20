@@ -111,6 +111,7 @@ This compares what you type: Signal does not check your sign-in provider.
 | K2 | Make the route throw, call it 3+ times | "One of your API routes keeps failing" in Incidents | |
 | K3 | Fix it and call it again after 15 minutes | The incident resolves by itself | |
 | K4 | Call a sign-in protected route with a bad token 10+ times | "Far more requests than usual are refused at sign-in" | |
+| K6 | API monitors page → API routes. Wrap the same route on a preview and on production and call each 20+ times, one of them failing | One line per deployment, and a sentence naming which fails more, with the request counts | |
 | K5 | Put an id or token in the address when calling | It never appears in Signal: only the route template | |
 
 ## E. Privacy

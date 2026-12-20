@@ -153,6 +153,8 @@ describe('responses match the documented schemas', () => {
     expect(checks.items).toHaveLength(1);
     await hit('delete', monitorItem, 204, as({ params: byMonitor }));
 
+    await hit('get', '/v1/projects/{projectId}/environments/{env}/routes', 200, as({ params: inEnv }));
+
     // declared sign-in redirects (P3.7)
     const oauth = '/v1/projects/{projectId}/environments/{env}/oauth-config';
     await hit('put', oauth, 200, as({ params: inEnv, payload: { appOrigin: 'https://a.example.com', redirectUris: ['https://a.example.com/cb'] } }));

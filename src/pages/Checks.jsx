@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Activity, Globe2, Pause, Play, Plus, RefreshCw } from 'lucide-react';
+import ApiRoutes from '../components/console/ApiRoutes';
 import ProjectGate from '../components/console/ProjectGate';
 import { Empty, ErrorState, Loading } from '../components/console/States';
 import { Button, Modal, PageHeading, StatusBadge } from '../components/UI';
@@ -128,6 +129,7 @@ function Body({ project, env }) {
     {list.loading && <Loading what="monitors"/>}
     {!list.loading && !list.error && list.items.length === 0 && <Empty title="No monitors yet">Add your app’s web address and Signal will check it for you.</Empty>}
     {list.next && <div className="table-footer"><Button onClick={list.loadMore} disabled={list.loading}>Load more</Button></div>}
+    <ApiRoutes projectId={project.id} env={env}/>
     <div className="checks-note"><Activity size={15}/><p><b>Checks are synthetic.</b> Signal requests the URL from its own server and records status, latency and your response checks. It cannot see a private network.</p></div>
     {dialog?.kind === 'form' && <MonitorForm monitor={dialog.monitor} onSubmit={save} onClose={() => setDialog(null)}/>}
     {dialog?.kind === 'history' && <History projectId={project.id} monitor={dialog.monitor} onClose={() => setDialog(null)}/>}

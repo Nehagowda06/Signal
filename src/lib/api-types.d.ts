@@ -441,6 +441,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/environments/{env}/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRoutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/environments/{env}/deliveries": {
         parameters: {
             query?: never;
@@ -990,6 +1006,24 @@ export interface components {
                 /** Format: date-time */
                 reportedAt: string;
                 reason: ("local_host" | "tunnel_host" | "preview_host" | "plain_http") | null;
+            }[];
+        };
+        /** @description Route templates the app reported. p95 is an upper bound from a histogram; over=true means slower than the largest bound. */
+        ApiRoutes: {
+            items: {
+                /** @enum {string} */
+                deployEnv: "production" | "preview" | "development" | "unknown";
+                method: string;
+                route: string;
+                requests: number;
+                errors: number;
+                refused: number;
+                unfinished: number;
+                p95: {
+                    ms: number;
+                    over: boolean;
+                } | null;
+                release: string | null;
             }[];
         };
         /** @description Stored strings are untrusted: render as text. */
@@ -4379,6 +4413,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FunctionSettings"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listRoutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                env: "test" | "live";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Route counts of the last 24 hours */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiRoutes"];
                 };
             };
             /** @description Error */

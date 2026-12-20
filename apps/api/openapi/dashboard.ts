@@ -93,6 +93,13 @@ const transition = (operationId: string) => ({
   responses: { '200': json(incidentSchema, 'Current record'), ...resourceErrors() },
 });
 
+const routesSchema = z.strictObject({
+  items: z.array(z.strictObject({
+    deployEnv: z.enum(DEPLOY_ENVS), method: z.string(), route: z.string(), requests: int, errors: int, refused: int, unfinished: int,
+    p95: z.strictObject({ ms: int, over: z.boolean() }).nullable(), release: z.string().nullable(),
+  })),
+}).meta({ id: 'ApiRoutes', description: 'Route templates the app reported. p95 is an upper bound from a histogram; over=true means slower than the largest bound.' });
+
 export const dashboardPaths: ZodOpenApiPathsObject = {
   '/v1/projects/{projectId}/environments/{env}/overview': {
     get: { operationId: 'getOverview', security: session, requestParams: { path: inEnv }, responses: { '200': json(overviewSchema, 'Environment overview'), ...resourceErrors() } },
@@ -106,6 +113,9 @@ export const dashboardPaths: ZodOpenApiPathsObject = {
   },
   '/v1/projects/{projectId}/environments/{env}/function-settings': {
     get: { operationId: 'listFunctionSettings', security: session, requestParams: { path: inEnv }, responses: { '200': json(functionSettings, 'Latest report per name'), ...resourceErrors() } },
+  },
+  '/v1/projects/{projectId}/environments/{env}/routes': {
+    get: { operationId: 'listRoutes', security: session, requestParams: { path: inEnv }, responses: { '200': json(routesSchema, 'Route counts of the last 24 hours'), ...resourceErrors() } },
   },
   '/v1/projects/{projectId}/environments/{env}/deliveries': {
     get: {

@@ -2,7 +2,7 @@ import {
   acknowledgeProjectIncident, DELIVERY_OUTCOME_FILTERS, getDelivery, getOverview, getProjectIncident, getSetupStatus, listDeliveries, listIncidentLinks,
   listIncidents, listReadiness, resolveProjectIncident, runReadiness, withUserTx,
   type DeliveryDetail, type DeliverySummary, type IncidentView, type Pool,
-  listConfigState,
+  listConfigState, listRoutes,
 } from '@signal/db';
 import {
   BUILDER_LABEL, BUILDERS, buildFixPrompt, ENV_KINDS, FIX_CATALOG_VERSION, fixGuide, INCIDENT_KINDS, PermanentError, PROVIDER_RE, readinessView, scrubText,
@@ -175,6 +175,13 @@ export function dashboardRoutes(scope: FastifyInstance, deps: { config: Config; 
     const env = pathEnv(req.params);
     noStore(reply);
     return withUserTx(pool, authOf(req).userId, (tx) => listConfigState(tx, { projectId: projectOf(req).id, env }));
+  });
+
+  // P3.5: route counts of the last 24 hours, per deployment. Bounded by the route cap, so not paged.
+  scope.get(`${base}/environments/:env/routes`, auth, async (req, reply) => {
+    const env = pathEnv(req.params);
+    noStore(reply);
+    return { items: await withUserTx(pool, authOf(req).userId, (tx) => listRoutes(tx, { projectId: projectOf(req).id, env, now: clock.now() })) };
   });
 
   scope.get(`${base}/environments/:env/deliveries`, auth, async (req) => {

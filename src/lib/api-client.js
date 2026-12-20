@@ -42,6 +42,7 @@ export const createApi = (request) => ({
   getReadiness: ({ projectId, env }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/readiness`),
   runReadiness: ({ projectId, env }) => request('POST', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/readiness`),
   listFunctionSettings: ({ projectId, env }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/function-settings`),
+  listRoutes: ({ projectId, env }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/routes`),
   listDeliveries: ({ projectId, env, query }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/deliveries`, { query }),
   getDelivery: ({ projectId, env, deliveryId }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/deliveries/${encodeURIComponent(deliveryId)}`),
   listIncidents: ({ projectId, env, query }) => request('GET', `/v1/projects/${encodeURIComponent(projectId)}/environments/${encodeURIComponent(env)}/incidents`, { query }),

@@ -1,4 +1,4 @@
-import { findIncompleteCandidates, type Pool, type SweepCandidate } from '@signal/db';
+import { findIncompleteCandidates, sweepRequests, type Pool, type SweepCandidate } from '@signal/db';
 import { incompleteDeadlineMs, PROVIDER_POLICIES, type DeadlineSettings, type Logger } from '@signal/shared';
 import type { DetectContext } from './detectors';
 import { processDelivery } from './process';
@@ -59,6 +59,13 @@ export async function sweepIncomplete(pool: Pool, o: SweepOptions): Promise<Swee
       if (page.length < o.batch || !last) break;
       after = { at: last.firstReceivedAt, id: last.rowId };
     }
+  }
+  // Route requests that started and never finished (P3.2): counted here, judged by the `route` job it enqueues.
+  try {
+    await sweepRequests(pool, { now: o.ctx.now, limit: o.batch });
+  } catch (err) {
+    res.failed++;
+    o.logger?.error({ err }, 'sweep: requests failed');
   }
   return res;
 }

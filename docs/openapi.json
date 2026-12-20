@@ -1461,6 +1461,47 @@
                   },
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "cors": {
+                    "type": "object",
+                    "properties": {
+                      "origins": {
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "GET",
+                          "POST",
+                          "PUT",
+                          "PATCH",
+                          "DELETE"
+                        ]
+                      },
+                      "headers": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9-]{1,64}$"
+                        }
+                      },
+                      "credentials": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "origins",
+                      "method",
+                      "headers",
+                      "credentials"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -1821,6 +1862,47 @@
                   },
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "cors": {
+                    "type": "object",
+                    "properties": {
+                      "origins": {
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "GET",
+                          "POST",
+                          "PUT",
+                          "PATCH",
+                          "DELETE"
+                        ]
+                      },
+                      "headers": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9-]{1,64}$"
+                        }
+                      },
+                      "credentials": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "origins",
+                      "method",
+                      "headers",
+                      "credentials"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false
@@ -2555,6 +2637,338 @@
         "responses": {
           "204": {
             "description": "Deleted"
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{projectId}/environments/{env}/oauth-config": {
+      "get": {
+        "operationId": "getOauthConfig",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "env",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Declared settings and the comparison",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OauthConfigState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putOauthConfig",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Creates or replaces the declared redirect settings of one environment.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "env",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "appOrigin": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "redirectUris": {
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "callbackPath": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "pattern": "^\\/[A-Za-z0-9._~\\-/%]*$"
+                  }
+                },
+                "required": [
+                  "appOrigin",
+                  "redirectUris"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OauthConfigState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteOauthConfig",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "env",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed (also when there was nothing)"
           },
           "401": {
             "description": "Error",
@@ -3783,7 +4197,17 @@
                 "monitor_down",
                 "payment_not_applied",
                 "env_var_missing",
-                "email_status_not_applied"
+                "email_status_not_applied",
+                "config_url_suspect",
+                "env_public_secret",
+                "cors_misconfig",
+                "oauth_config_inconsistent",
+                "route_errors",
+                "route_slow",
+                "route_incomplete",
+                "auth_failure_spike",
+                "response_inconsistent",
+                "third_party_unexpected"
               ]
             },
             "required": true
@@ -4486,6 +4910,102 @@
         }
       }
     },
+    "/v1/projects/{projectId}/environments/{env}/routes": {
+      "get": {
+        "operationId": "listRoutes",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "env",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Route counts of the last 24 hours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiRoutes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{projectId}/environments/{env}/deliveries": {
       "get": {
         "operationId": "listDeliveries",
@@ -4895,7 +5415,17 @@
                 "monitor_down",
                 "payment_not_applied",
                 "env_var_missing",
-                "email_status_not_applied"
+                "email_status_not_applied",
+                "config_url_suspect",
+                "env_public_secret",
+                "cors_misconfig",
+                "oauth_config_inconsistent",
+                "route_errors",
+                "route_slow",
+                "route_incomplete",
+                "auth_failure_spike",
+                "response_inconsistent",
+                "third_party_unexpected"
               ]
             }
           }
@@ -5891,7 +6421,6 @@
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             },
                             "checked": {
-                              "minItems": 1,
                               "maxItems": 50,
                               "type": "array",
                               "items": {
@@ -5906,6 +6435,45 @@
                                 "type": "string",
                                 "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
                               }
+                            },
+                            "deploy_env": {
+                              "type": "string",
+                              "enum": [
+                                "production",
+                                "preview",
+                                "development",
+                                "unknown"
+                              ]
+                            },
+                            "urls": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z0-9_]{1,64}$"
+                                  },
+                                  "host": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9.:-]{1,253}$"
+                                  },
+                                  "scheme": {
+                                    "type": "string",
+                                    "enum": [
+                                      "http",
+                                      "https",
+                                      "other"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "host",
+                                  "scheme"
+                                ]
+                              }
                             }
                           },
                           "required": [
@@ -5913,6 +6481,201 @@
                             "sdk_instance",
                             "checked",
                             "missing"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "request"
+                            },
+                            "sdk_instance": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "request_id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "phase": {
+                              "type": "string",
+                              "enum": [
+                                "start",
+                                "end"
+                              ]
+                            },
+                            "route": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_\\-./:[\\]{}*()]{1,100}$"
+                            },
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "GET",
+                                "POST",
+                                "PUT",
+                                "PATCH",
+                                "DELETE",
+                                "HEAD",
+                                "OPTIONS"
+                              ]
+                            },
+                            "status": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 599
+                            },
+                            "ms": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3600000
+                            },
+                            "max_ms": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3600000
+                            },
+                            "error_code": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_.:-]{1,64}$"
+                            },
+                            "deploy_env": {
+                              "type": "string",
+                              "enum": [
+                                "production",
+                                "preview",
+                                "development",
+                                "unknown"
+                              ]
+                            },
+                            "release": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9._\\-+/@:]{1,64}$"
+                            },
+                            "shape": {
+                              "type": "object",
+                              "properties": {
+                                "family": {
+                                  "type": "string",
+                                  "enum": [
+                                    "error_key",
+                                    "message_key",
+                                    "json_other",
+                                    "html",
+                                    "empty",
+                                    "non_json"
+                                  ]
+                                },
+                                "keys": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_*.[\\]:,]{0,1024}$"
+                                }
+                              },
+                              "required": [
+                                "family",
+                                "keys"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "sdk_instance",
+                            "request_id",
+                            "phase",
+                            "route",
+                            "method"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "expect"
+                            },
+                            "sdk_instance": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "check_id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_.:-]{1,64}$"
+                            },
+                            "host": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9.-]{1,253}$"
+                            },
+                            "result": {
+                              "type": "string",
+                              "enum": [
+                                "match",
+                                "mismatch"
+                              ]
+                            },
+                            "status": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 599
+                            },
+                            "content_class": {
+                              "type": "string",
+                              "enum": [
+                                "json",
+                                "text",
+                                "html",
+                                "binary",
+                                "other"
+                              ]
+                            },
+                            "reasons": {
+                              "maxItems": 4,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "status",
+                                  "content_type",
+                                  "shape",
+                                  "network"
+                                ]
+                              }
+                            },
+                            "missing": {
+                              "maxItems": 10,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_*.[\\]]{1,100}$"
+                              }
+                            },
+                            "extra": {
+                              "maxItems": 10,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_*.[\\]]{1,100}$"
+                              }
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "sdk_instance",
+                            "check_id",
+                            "label",
+                            "host",
+                            "result",
+                            "reasons",
+                            "missing",
+                            "extra"
                           ]
                         }
                       ],
@@ -6890,6 +7653,47 @@
               "additionalProperties": false
             }
           },
+          "cors": {
+            "type": "object",
+            "properties": {
+              "origins": {
+                "minItems": 1,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "GET",
+                  "POST",
+                  "PUT",
+                  "PATCH",
+                  "DELETE"
+                ]
+              },
+              "headers": {
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9-]{1,64}$"
+                }
+              },
+              "credentials": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "origins",
+              "method",
+              "headers",
+              "credentials"
+            ],
+            "additionalProperties": false
+          },
           "failThreshold": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -7196,6 +8000,120 @@
         ],
         "additionalProperties": false,
         "description": "A processed delivery of this event type must report every step in `steps` as ok, and one of `anyOf` when it is not empty. `source` auto = switched on by a starter step name; user = set here. `eventType` is exact or a family `prefix.*`."
+      },
+      "OauthConfigState": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "appOrigin": {
+                    "type": "string"
+                  },
+                  "redirectUris": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "callbackPath": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "appOrigin",
+                  "redirectUris",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "consistent": {
+                    "type": "boolean"
+                  },
+                  "originIssue": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "local_host",
+                          "tunnel_host",
+                          "preview_host",
+                          "plain_http"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "uris": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "uri": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "local_host",
+                              "tunnel_host",
+                              "preview_host",
+                              "plain_http",
+                              "other_host",
+                              "trailing_slash",
+                              "other_path"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "uri",
+                        "issues"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "consistent",
+                  "originIssue",
+                  "uris"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "config",
+          "result"
+        ],
+        "additionalProperties": false,
+        "description": "What the user declared and whether it agrees with itself. Signal never reads the sign-in provider: this is not a live verification."
       },
       "Diagnosis": {
         "type": "object",
@@ -7577,7 +8495,17 @@
               "monitor_down",
               "payment_not_applied",
               "env_var_missing",
-              "email_status_not_applied"
+              "email_status_not_applied",
+              "config_url_suspect",
+              "env_public_secret",
+              "cors_misconfig",
+              "oauth_config_inconsistent",
+              "route_errors",
+              "route_slow",
+              "route_incomplete",
+              "auth_failure_spike",
+              "response_inconsistent",
+              "third_party_unexpected"
             ]
           },
           "enabled": {
@@ -8025,7 +8953,13 @@
                     "gateway_open",
                     "writes_allowed",
                     "settings_present",
-                    "applied_once"
+                    "applied_once",
+                    "public_addresses",
+                    "routes_in_time",
+                    "cors_allows_site",
+                    "redirects_consistent",
+                    "sign_in_failures",
+                    "responses_consistent"
                   ]
                 },
                 "title": {
@@ -8103,6 +9037,9 @@
                         "PROC_INCOMPLETE",
                         "PROC_SLOW",
                         "ENV_VAR_MISSING",
+                        "ENV_PUBLIC_PREFIX_SECRET",
+                        "ENV_URL_SUSPECT",
+                        "ENV_OAUTH_MISMATCH",
                         "DUP_DOUBLE_PROCESSED",
                         "ENV_MODE_MISMATCH",
                         "NET_NO_TIMEOUT",
@@ -8119,6 +9056,17 @@
                         "MON_BLOCKED",
                         "MON_INTERNAL",
                         "MON_FAILED",
+                        "NET_UNEXPECTED_REPLY",
+                        "NET_HTML_REPLY",
+                        "NET_CORS_PREFLIGHT",
+                        "NET_CORS_ORIGIN",
+                        "NET_CORS_CREDENTIALS",
+                        "NET_CORS_ALLOW",
+                        "PROC_ROUTE_ERRORS",
+                        "PROC_ROUTE_SLOW",
+                        "PROC_ROUTE_INCOMPLETE",
+                        "PROC_AUTH_SPIKE",
+                        "PROC_RESPONSE_SHAPE",
                         "CFG_NOT_RECEIVING",
                         "CFG_SIGNATURE_UNVERIFIED",
                         "CFG_MODE_MIXED",
@@ -8128,7 +9076,13 @@
                         "CFG_GATEWAY_BLOCKED",
                         "CFG_WRITES_BLOCKED",
                         "CFG_ENV_MISSING",
-                        "CFG_NOT_IDEMPOTENT"
+                        "CFG_NOT_IDEMPOTENT",
+                        "CFG_ADDRESS_NOT_PUBLIC",
+                        "CFG_ROUTE_TOO_SLOW",
+                        "CFG_CORS_BLOCKED",
+                        "CFG_REDIRECT_MISMATCH",
+                        "CFG_SIGNIN_FAILING",
+                        "CFG_RESPONSE_MIXED"
                       ]
                     },
                     {
@@ -8209,6 +9163,15 @@
                       "type": "null"
                     }
                   ]
+                },
+                "deployEnv": {
+                  "type": "string",
+                  "enum": [
+                    "production",
+                    "preview",
+                    "development",
+                    "unknown"
+                  ]
                 }
               },
               "required": [
@@ -8219,13 +9182,171 @@
               ],
               "additionalProperties": false
             }
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "host": {
+                  "type": "string"
+                },
+                "scheme": {
+                  "type": "string",
+                  "enum": [
+                    "http",
+                    "https",
+                    "other"
+                  ]
+                },
+                "deployEnv": {
+                  "type": "string",
+                  "enum": [
+                    "production",
+                    "preview",
+                    "development",
+                    "unknown"
+                  ]
+                },
+                "reportedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "local_host",
+                        "tunnel_host",
+                        "preview_host",
+                        "plain_http"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "host",
+                "scheme",
+                "deployEnv",
+                "reportedAt",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items",
+          "urls"
+        ],
+        "additionalProperties": false,
+        "description": "Setting names and address host names a function reported. Never values or paths. Missing and wrong-looking first."
+      },
+      "ApiRoutes": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "deployEnv": {
+                  "type": "string",
+                  "enum": [
+                    "production",
+                    "preview",
+                    "development",
+                    "unknown"
+                  ]
+                },
+                "method": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                },
+                "requests": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "errors": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "refused": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "unfinished": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "p95": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ms": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "over": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ms",
+                        "over"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "release": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "deployEnv",
+                "method",
+                "route",
+                "requests",
+                "errors",
+                "refused",
+                "unfinished",
+                "p95",
+                "release"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
           "items"
         ],
         "additionalProperties": false,
-        "description": "Environment variable names a function reported. Names only, never values. Missing first."
+        "description": "Route templates the app reported. p95 is an upper bound from a histogram; over=true means slower than the largest bound."
       },
       "Delivery": {
         "type": "object",
@@ -8717,7 +9838,17 @@
                     "monitor_down",
                     "payment_not_applied",
                     "env_var_missing",
-                    "email_status_not_applied"
+                    "email_status_not_applied",
+                    "config_url_suspect",
+                    "env_public_secret",
+                    "cors_misconfig",
+                    "oauth_config_inconsistent",
+                    "route_errors",
+                    "route_slow",
+                    "route_incomplete",
+                    "auth_failure_spike",
+                    "response_inconsistent",
+                    "third_party_unexpected"
                   ]
                 },
                 "status": {
@@ -8809,7 +9940,17 @@
               "monitor_down",
               "payment_not_applied",
               "env_var_missing",
-              "email_status_not_applied"
+              "email_status_not_applied",
+              "config_url_suspect",
+              "env_public_secret",
+              "cors_misconfig",
+              "oauth_config_inconsistent",
+              "route_errors",
+              "route_slow",
+              "route_incomplete",
+              "auth_failure_spike",
+              "response_inconsistent",
+              "third_party_unexpected"
             ]
           },
           "subjectKey": {
@@ -8930,6 +10071,9 @@
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
                   "ENV_VAR_MISSING",
+                  "ENV_PUBLIC_PREFIX_SECRET",
+                  "ENV_URL_SUSPECT",
+                  "ENV_OAUTH_MISMATCH",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",
@@ -8946,6 +10090,17 @@
                   "MON_BLOCKED",
                   "MON_INTERNAL",
                   "MON_FAILED",
+                  "NET_UNEXPECTED_REPLY",
+                  "NET_HTML_REPLY",
+                  "NET_CORS_PREFLIGHT",
+                  "NET_CORS_ORIGIN",
+                  "NET_CORS_CREDENTIALS",
+                  "NET_CORS_ALLOW",
+                  "PROC_ROUTE_ERRORS",
+                  "PROC_ROUTE_SLOW",
+                  "PROC_ROUTE_INCOMPLETE",
+                  "PROC_AUTH_SPIKE",
+                  "PROC_RESPONSE_SHAPE",
                   "CFG_NOT_RECEIVING",
                   "CFG_SIGNATURE_UNVERIFIED",
                   "CFG_MODE_MIXED",
@@ -8955,7 +10110,13 @@
                   "CFG_GATEWAY_BLOCKED",
                   "CFG_WRITES_BLOCKED",
                   "CFG_ENV_MISSING",
-                  "CFG_NOT_IDEMPOTENT"
+                  "CFG_NOT_IDEMPOTENT",
+                  "CFG_ADDRESS_NOT_PUBLIC",
+                  "CFG_ROUTE_TOO_SLOW",
+                  "CFG_CORS_BLOCKED",
+                  "CFG_REDIRECT_MISMATCH",
+                  "CFG_SIGNIN_FAILING",
+                  "CFG_RESPONSE_MIXED"
                 ]
               },
               "title": {
@@ -9025,7 +10186,17 @@
               "monitor_down",
               "payment_not_applied",
               "env_var_missing",
-              "email_status_not_applied"
+              "email_status_not_applied",
+              "config_url_suspect",
+              "env_public_secret",
+              "cors_misconfig",
+              "oauth_config_inconsistent",
+              "route_errors",
+              "route_slow",
+              "route_incomplete",
+              "auth_failure_spike",
+              "response_inconsistent",
+              "third_party_unexpected"
             ]
           },
           "subjectKey": {
@@ -9146,6 +10317,9 @@
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
                   "ENV_VAR_MISSING",
+                  "ENV_PUBLIC_PREFIX_SECRET",
+                  "ENV_URL_SUSPECT",
+                  "ENV_OAUTH_MISMATCH",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",
@@ -9162,6 +10336,17 @@
                   "MON_BLOCKED",
                   "MON_INTERNAL",
                   "MON_FAILED",
+                  "NET_UNEXPECTED_REPLY",
+                  "NET_HTML_REPLY",
+                  "NET_CORS_PREFLIGHT",
+                  "NET_CORS_ORIGIN",
+                  "NET_CORS_CREDENTIALS",
+                  "NET_CORS_ALLOW",
+                  "PROC_ROUTE_ERRORS",
+                  "PROC_ROUTE_SLOW",
+                  "PROC_ROUTE_INCOMPLETE",
+                  "PROC_AUTH_SPIKE",
+                  "PROC_RESPONSE_SHAPE",
                   "CFG_NOT_RECEIVING",
                   "CFG_SIGNATURE_UNVERIFIED",
                   "CFG_MODE_MIXED",
@@ -9171,7 +10356,13 @@
                   "CFG_GATEWAY_BLOCKED",
                   "CFG_WRITES_BLOCKED",
                   "CFG_ENV_MISSING",
-                  "CFG_NOT_IDEMPOTENT"
+                  "CFG_NOT_IDEMPOTENT",
+                  "CFG_ADDRESS_NOT_PUBLIC",
+                  "CFG_ROUTE_TOO_SLOW",
+                  "CFG_CORS_BLOCKED",
+                  "CFG_REDIRECT_MISMATCH",
+                  "CFG_SIGNIN_FAILING",
+                  "CFG_RESPONSE_MIXED"
                 ]
               },
               "title": {
@@ -9212,6 +10403,9 @@
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
                   "ENV_VAR_MISSING",
+                  "ENV_PUBLIC_PREFIX_SECRET",
+                  "ENV_URL_SUSPECT",
+                  "ENV_OAUTH_MISMATCH",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",
@@ -9228,6 +10422,17 @@
                   "MON_BLOCKED",
                   "MON_INTERNAL",
                   "MON_FAILED",
+                  "NET_UNEXPECTED_REPLY",
+                  "NET_HTML_REPLY",
+                  "NET_CORS_PREFLIGHT",
+                  "NET_CORS_ORIGIN",
+                  "NET_CORS_CREDENTIALS",
+                  "NET_CORS_ALLOW",
+                  "PROC_ROUTE_ERRORS",
+                  "PROC_ROUTE_SLOW",
+                  "PROC_ROUTE_INCOMPLETE",
+                  "PROC_AUTH_SPIKE",
+                  "PROC_RESPONSE_SHAPE",
                   "CFG_NOT_RECEIVING",
                   "CFG_SIGNATURE_UNVERIFIED",
                   "CFG_MODE_MIXED",
@@ -9237,7 +10442,13 @@
                   "CFG_GATEWAY_BLOCKED",
                   "CFG_WRITES_BLOCKED",
                   "CFG_ENV_MISSING",
-                  "CFG_NOT_IDEMPOTENT"
+                  "CFG_NOT_IDEMPOTENT",
+                  "CFG_ADDRESS_NOT_PUBLIC",
+                  "CFG_ROUTE_TOO_SLOW",
+                  "CFG_CORS_BLOCKED",
+                  "CFG_REDIRECT_MISMATCH",
+                  "CFG_SIGNIN_FAILING",
+                  "CFG_RESPONSE_MIXED"
                 ]
               },
               "via": {

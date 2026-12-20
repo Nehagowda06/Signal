@@ -101,6 +101,9 @@ const REJECT_CODES: ReadonlyMap<string, FixCode> = new Map<string, FixCode>([
 export function classifyMonitorCheck(i: { result: string | null; error: string | null }): FixCode {
   if (i.result === 'blocked_target') return 'MON_BLOCKED';
   if (i.result === 'internal_error') return 'MON_INTERNAL';
+  // A CORS answer has its own advice; anything else (unreachable, TLS …) is the same as for any monitored address.
+  const cors = CORS_CODE.get(String(i.error));
+  if (cors !== undefined) return cors;
   switch (i.error) {
     case 'status_mismatch': return 'MON_DOWN_STATUS';
     case 'slow': return 'MON_SLOW';
@@ -120,8 +123,12 @@ export function classifyMonitorCheck(i: { result: string | null; error: string |
   }
 }
 
-const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' | 'signature_invalid' | 'payment_not_applied' | 'email_status_not_applied'>, FixCode>> = {
+const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' | 'cors_misconfig' | 'signature_invalid' | 'payment_not_applied' | 'email_status_not_applied' | 'third_party_unexpected'>, FixCode>> = {
   env_var_missing: 'ENV_VAR_MISSING',
+  env_public_secret: 'ENV_PUBLIC_PREFIX_SECRET',
+  config_url_suspect: 'ENV_URL_SUSPECT',
+  oauth_config_inconsistent: 'ENV_OAUTH_MISMATCH',
+  route_errors: 'PROC_ROUTE_ERRORS', route_slow: 'PROC_ROUTE_SLOW', route_incomplete: 'PROC_ROUTE_INCOMPLETE', auth_failure_spike: 'PROC_AUTH_SPIKE', response_inconsistent: 'PROC_RESPONSE_SHAPE',
   unverified: 'SIG_UNVERIFIED',
   double_processed: 'DUP_DOUBLE_PROCESSED',
   incomplete: 'PROC_INCOMPLETE',
@@ -133,15 +140,21 @@ const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' |
   outbound_slow: 'NET_SLOW',
 };
 
+const CORS_CODE: ReadonlyMap<string, FixCode> = new Map<string, FixCode>([
+  ['cors_preflight_failed', 'NET_CORS_PREFLIGHT'], ['cors_no_allow_origin', 'NET_CORS_ORIGIN'], ['cors_origin_mismatch', 'NET_CORS_ORIGIN'],
+  ['cors_wildcard_credentials', 'NET_CORS_CREDENTIALS'], ['cors_no_credentials', 'NET_CORS_CREDENTIALS'], ['cors_method', 'NET_CORS_ALLOW'], ['cors_header', 'NET_CORS_ALLOW'],
+]);
+
 export function classifyIncident(i: { kind: IncidentKind; evidence: Readonly<Record<string, EvidenceValue>> }): Classification {
   if (i.kind === 'failed') return classifyFailure(i.evidence);
+  if (i.kind === 'third_party_unexpected') return { code: i.evidence['content_class'] === 'html' ? 'NET_HTML_REPLY' : 'NET_UNEXPECTED_REPLY', via: 'kind', patternId: null };
   if (i.kind === 'signature_invalid') {
     const reason = i.evidence['reason'];
     return { code: (typeof reason === 'string' ? REJECT_CODES.get(reason) : undefined) ?? 'SIG_INVALID', via: 'kind', patternId: null };
   }
   // A failed ctx.db step is the more specific cause (RLS, zero rows); otherwise the generic missing-step guidance.
   if (i.kind === 'payment_not_applied' || i.kind === 'email_status_not_applied') return dbStepClassification(i.evidence) ?? { code: 'PROC_STEP_MISSING', via: 'kind', patternId: null };
-  if (i.kind === 'monitor_down') {
+  if (i.kind === 'monitor_down' || i.kind === 'cors_misconfig') {
     const str = (v: EvidenceValue | undefined): string | null => (typeof v === 'string' ? scrubText(v, 40) : null);
     return { code: classifyMonitorCheck({ result: str(i.evidence['last_result']), error: str(i.evidence['last_error']) }), via: 'kind', patternId: null };
   }

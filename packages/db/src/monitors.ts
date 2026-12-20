@@ -1,5 +1,5 @@
 import {
-  PermanentError, type Assertion, type EnvKind, type MonitorKind, type MonitorState, type CheckClass, type StatusRange,
+  PermanentError, type Assertion, type CorsSpec, type EnvKind, type MonitorKind, type MonitorState, type CheckClass, type StatusRange,
 } from '@signal/shared';
 import { canonicalJson } from './canon';
 import { clientOf, type UserTx } from './tx';
@@ -19,6 +19,8 @@ export interface MonitorConfig {
   expectedStatus: StatusRange[];
   latencyThresholdMs: number | null;
   assertions: Assertion[];
+  /** Present = a CORS check (P3.6). Fixed at create: a monitor never changes kind. */
+  cors?: CorsSpec | undefined;
   failThreshold: number;
   recoverThreshold: number;
   enabled: boolean;
@@ -43,16 +45,16 @@ interface Row {
   id: string; environment_id: string; env: EnvKind; name: string; url: string; host: string; interval_s: number; timeout_ms: number;
   expected_status: StatusRange[]; latency_threshold_ms: number | null; assertions: Assertion[]; fail_threshold: number; recover_threshold: number;
   enabled: boolean; state: MonitorState; last_checked_at: Date | null; last_class: CheckClass | null; last_status: number | null; last_ms: number | null;
-  last_error_code: string | null; next_run_at: Date; created_at: Date; updated_at: Date;
+  last_error_code: string | null; next_run_at: Date; created_at: Date; updated_at: Date; cors: CorsSpec | null;
 }
 
 const COLS = `m.id, m.environment_id, e.kind AS env, m.name, m.url, m.host, m.interval_s, m.timeout_ms, m.expected_status, m.latency_threshold_ms,
   m.assertions, m.fail_threshold, m.recover_threshold, m.enabled, m.state, m.last_checked_at, m.last_class, m.last_status, m.last_ms,
-  m.last_error_code, m.next_run_at, m.created_at, m.updated_at`;
+  m.last_error_code, m.next_run_at, m.created_at, m.updated_at, m.cors`;
 const FROM = 'FROM monitors m JOIN environments e ON e.id = m.environment_id AND e.project_id = m.project_id';
 
 const toRecord = (r: Row): MonitorRecord => ({
-  id: r.id, environmentId: r.environment_id, env: r.env, name: r.name, url: r.url, host: r.host, intervalSeconds: r.interval_s, timeoutMs: r.timeout_ms,
+  ...(r.cors === null ? {} : { cors: r.cors }), id: r.id, environmentId: r.environment_id, env: r.env, name: r.name, url: r.url, host: r.host, intervalSeconds: r.interval_s, timeoutMs: r.timeout_ms,
   expectedStatus: r.expected_status, latencyThresholdMs: r.latency_threshold_ms, assertions: r.assertions, failThreshold: r.fail_threshold,
   recoverThreshold: r.recover_threshold, enabled: r.enabled, state: r.state, lastCheckedAt: r.last_checked_at, lastClass: r.last_class,
   lastStatus: r.last_status, lastMs: r.last_ms, lastErrorCode: r.last_error_code, nextRunAt: r.next_run_at, createdAt: r.created_at, updatedAt: r.updated_at,
@@ -67,7 +69,7 @@ export async function listMonitors(tx: UserTx, projectId: string, env: EnvKind, 
   const w = window ?? { limit: 200 };
   const r = await clientOf(tx).query<Row & { cur_at: string; cur_id: string }>(
     `SELECT ${COLS}, ${stamp('m.created_at')} AS cur_at, m.id::text AS cur_id ${FROM}
-     WHERE m.project_id = $1 AND e.kind = $2 AND m.kind = 'http' AND ($3::timestamptz IS NULL OR (m.created_at, m.id) > ($3::timestamptz, $4::uuid))
+     WHERE m.project_id = $1 AND e.kind = $2 AND m.kind <> 'endpoint_probe' AND ($3::timestamptz IS NULL OR (m.created_at, m.id) > ($3::timestamptz, $4::uuid))
      ORDER BY m.created_at, m.id LIMIT $5`,
     [projectId, env, w.after?.at ?? null, w.after?.id ?? null, w.limit + 1],
   );
@@ -104,18 +106,19 @@ export async function createMonitor(tx: UserTx, i: CreateMonitorInput): Promise<
   const envId = e.rows[0]?.id;
   if (envId === undefined) throw new PermanentError('not_found');
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 7))', [lockKey(i.projectId)]);
-  const kind = i.kind ?? 'http';
-  if (kind === 'http') {
-    const n = await c.query<{ n: string }>("SELECT count(*) AS n FROM monitors WHERE project_id = $1 AND kind = 'http'", [i.projectId]);
+  const kind = i.kind ?? (i.config.cors === undefined ? 'http' : 'cors_check');
+  if (kind !== 'endpoint_probe') {
+    const n = await c.query<{ n: string }>("SELECT count(*) AS n FROM monitors WHERE project_id = $1 AND kind <> 'endpoint_probe'", [i.projectId]);
     if (Number(n.rows[0]?.n) >= i.maxMonitors) throw new PermanentError('limit_reached');
   }
   const k = i.config;
   const ins = await c.query<{ id: string }>(
     `INSERT INTO monitors (project_id, environment_id, name, url, host, interval_s, timeout_ms, expected_status, latency_threshold_ms, assertions,
-       fail_threshold, recover_threshold, enabled, next_run_at, kind)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10::jsonb, $11, $12, $13, $14, $15) RETURNING id`,
+       fail_threshold, recover_threshold, enabled, next_run_at, kind, cors)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10::jsonb, $11, $12, $13, $14, $15, $16::jsonb) RETURNING id`,
     [i.projectId, envId, k.name, k.url, k.host, k.intervalSeconds, k.timeoutMs, JSON.stringify(k.expectedStatus), k.latencyThresholdMs,
-      JSON.stringify(k.assertions), k.failThreshold, k.recoverThreshold, k.enabled, i.now.toISOString(), kind],
+      JSON.stringify(k.assertions), k.failThreshold, k.recoverThreshold, k.enabled, i.now.toISOString(), kind,
+      k.cors === undefined ? null : JSON.stringify(k.cors)],
   );
   const id = ins.rows[0]?.id;
   if (id === undefined) throw new Error('monitor insert returned no row');
@@ -126,7 +129,7 @@ export async function createMonitor(tx: UserTx, i: CreateMonitorInput): Promise<
 export type MonitorPatch = Partial<MonitorConfig>;
 
 /** Fields whose change invalidates history: state restarts at `unknown`, in-flight results are dropped (config_version). */
-const JUDGING_FIELDS = ['url', 'host', 'timeoutMs', 'expectedStatus', 'latencyThresholdMs', 'assertions', 'failThreshold', 'recoverThreshold'] as const;
+const JUDGING_FIELDS = ['url', 'host', 'timeoutMs', 'expectedStatus', 'latencyThresholdMs', 'assertions', 'failThreshold', 'recoverThreshold', 'cors'] as const;
 
 /**
  * Partial update under a row lock (read → merge → write inside ONE tx, no lost update). Changing anything that judges
@@ -142,12 +145,13 @@ export async function updateMonitor(
   if (!row) throw new PermanentError('not_found');
   const old = toRecord(row);
   const p = i.patch;
+  if (p.cors !== undefined && old.cors === undefined) throw new PermanentError('invalid_request'); // a health monitor cannot become a CORS check
   const next: MonitorConfig = {
     name: p.name ?? old.name, url: p.url ?? old.url, host: p.host ?? old.host, intervalSeconds: p.intervalSeconds ?? old.intervalSeconds,
     timeoutMs: p.timeoutMs ?? old.timeoutMs, expectedStatus: p.expectedStatus ?? old.expectedStatus,
     latencyThresholdMs: p.latencyThresholdMs === undefined ? old.latencyThresholdMs : p.latencyThresholdMs,
     assertions: p.assertions ?? old.assertions, failThreshold: p.failThreshold ?? old.failThreshold,
-    recoverThreshold: p.recoverThreshold ?? old.recoverThreshold, enabled: p.enabled ?? old.enabled,
+    recoverThreshold: p.recoverThreshold ?? old.recoverThreshold, enabled: p.enabled ?? old.enabled, cors: p.cors ?? old.cors,
   };
   // Compared with sorted keys: jsonb hands object keys back in its own order, which is not a change.
   const judging = JUDGING_FIELDS.some((f) => p[f] !== undefined && canonicalJson(p[f]) !== canonicalJson(old[f]));
@@ -163,10 +167,11 @@ export async function updateMonitor(
        next_run_at = CASE WHEN $15::boolean THEN $14::timestamptz ELSE next_run_at END,
        lease_id = CASE WHEN $15::boolean THEN NULL ELSE lease_id END,
        leased_until = CASE WHEN $15::boolean THEN NULL ELSE leased_until END,
-       leased_by = CASE WHEN $15::boolean THEN NULL ELSE leased_by END
+       leased_by = CASE WHEN $15::boolean THEN NULL ELSE leased_by END, cors = $16::jsonb
      WHERE id = $1 AND project_id = $2`,
     [i.id, i.projectId, next.name, next.url, next.host, next.intervalSeconds, next.timeoutMs, JSON.stringify(next.expectedStatus), next.latencyThresholdMs,
-      JSON.stringify(next.assertions), next.failThreshold, next.recoverThreshold, next.enabled, i.now.toISOString(), reset],
+      JSON.stringify(next.assertions), next.failThreshold, next.recoverThreshold, next.enabled, i.now.toISOString(), reset,
+      next.cors === undefined ? null : JSON.stringify(next.cors)],
   );
   await appendAudit(tx, { action: 'monitor.update', requestId: i.requestId, projectId: i.projectId, targetId: i.id });
   return getMonitor(tx, i.projectId, i.id);
@@ -205,7 +210,7 @@ export async function deleteMonitor(tx: UserTx, i: { projectId: string; id: stri
   if (envId === undefined) throw new PermanentError('not_found');
   await c.query(
     `UPDATE incidents SET status = 'resolved', resolved_at = $4, resolved_by = 'user'
-     WHERE project_id = $1 AND environment_id = $2 AND kind = 'monitor_down' AND subject_key = $3 AND status IN ('open', 'acknowledged')`,
+     WHERE project_id = $1 AND environment_id = $2 AND kind IN ('monitor_down', 'cors_misconfig') AND subject_key = $3 AND status IN ('open', 'acknowledged')`,
     [i.projectId, envId, i.id, i.now.toISOString()],
   );
   await c.query('DELETE FROM monitors WHERE id = $1 AND project_id = $2', [i.id, i.projectId]);

@@ -9,10 +9,15 @@ export const READINESS_CHECK_IDS = [
   'receiving_data', 'signature_verified', 'mode_consistent', 'outbound_timeouts', 'outcomes_reported', 'no_incomplete',
   // Workflow A (P2.9).
   'gateway_open', 'writes_allowed', 'settings_present', 'applied_once',
+  // Workflows B and C (P3.8, P4.7).
+  'public_addresses', 'routes_in_time', 'cors_allows_site', 'redirects_consistent', 'sign_in_failures', 'responses_consistent',
 ] as const;
 export type ReadinessCheckId = (typeof READINESS_CHECK_IDS)[number];
 export const READINESS_STATUSES = ['pass', 'fail', 'unknown'] as const;
 export type ReadinessStatus = (typeof READINESS_STATUSES)[number];
+
+/** Fewer route requests than this say nothing about sign-in failures. */
+export const SIGN_IN_SAMPLE = 20;
 
 /** A delivery without an outcome younger than this may simply still be running. */
 export const OUTCOME_SETTLE_MS = 600_000;
@@ -43,6 +48,17 @@ export interface ReadinessFacts {
   settingsMissing: number;
   repeatsSkipped: number;
   openDoubleProcessed: number;
+  urlsChecked: number;
+  openUrlIncidents: number;
+  routeRequests: number;
+  openRouteTimeouts: number;
+  corsPassing: number;
+  corsFailing: number;
+  /** null = no sign-in redirect settings declared. */
+  redirectsInconsistent: boolean | null;
+  openAuthSpikes: number;
+  shapedRoutes: number;
+  openShapeIncidents: number;
 }
 
 export type ReadinessEvidence = Record<string, string | number>;
@@ -139,6 +155,42 @@ export const READINESS_CHECKS: readonly ReadinessCheck[] = [
     whenUnknown: 'Send the same test event twice from your provider and check the second run is reported as skipped.',
     // No double processing alone proves nothing: it takes a repeat that was skipped.
     evaluate: (f) => verdict(f.openDoubleProcessed > 0, f.repeatsSkipped > 0, { repeats_skipped: f.repeatsSkipped, open_incidents: f.openDoubleProcessed }),
+  },
+  {
+    id: 'public_addresses', title: 'No local or preview address is configured', severity: 'high', code: 'CFG_ADDRESS_NOT_PUBLIC',
+    cannotKnow: 'Addresses your code does not list in checkConfig(), and the webhook addresses registered at your providers.',
+    whenUnknown: 'List your public addresses with monitor.checkConfig({ urls: { APP_URL: ... } }) and deploy.',
+    evaluate: (f) => verdict(f.openUrlIncidents > 0, f.urlsChecked > 0, { checked: f.urlsChecked, open_incidents: f.openUrlIncidents }),
+  },
+  {
+    id: 'routes_in_time', title: 'API routes finish in time', severity: 'medium', code: 'CFG_ROUTE_TOO_SLOW',
+    cannotKnow: 'Routes you have not wrapped, and requests that never reached your code.',
+    whenUnknown: 'Wrap your API routes with monitor.route(), monitor.express() or monitor.fastify() and use the app.',
+    evaluate: (f) => verdict(f.openRouteTimeouts > 0, f.routeRequests > 0, { requests: f.routeRequests, open_incidents: f.openRouteTimeouts }),
+  },
+  {
+    id: 'cors_allows_site', title: 'Your website is allowed to call your API', severity: 'high', code: 'CFG_CORS_BLOCKED',
+    cannotKnow: 'What a real browser does with cached answers, and addresses you have not set up a CORS check for.',
+    whenUnknown: 'Add a CORS check on the API monitors page.',
+    evaluate: (f) => verdict(f.corsFailing > 0, f.corsPassing > 0, { passing: f.corsPassing, failing: f.corsFailing }),
+  },
+  {
+    id: 'redirects_consistent', title: 'Sign-in redirect settings match', severity: 'medium', code: 'CFG_REDIRECT_MISMATCH',
+    cannotKnow: 'What is actually registered at your sign-in provider: Signal compares only what you entered.',
+    whenUnknown: 'Enter your website address and redirect addresses under Settings → Sign-in redirects.',
+    evaluate: (f) => verdict(f.redirectsInconsistent === true, f.redirectsInconsistent === false, {}),
+  },
+  {
+    id: 'sign_in_failures', title: 'Sign-ins are not being refused more than usual', severity: 'high', code: 'CFG_SIGNIN_FAILING',
+    cannotKnow: 'Whether a refused request should have been allowed, and routes you have not wrapped.',
+    whenUnknown: 'Wrap your protected routes and let them receive at least 20 requests.',
+    evaluate: (f) => verdict(f.openAuthSpikes > 0, f.routeRequests >= SIGN_IN_SAMPLE, { requests: f.routeRequests, open_incidents: f.openAuthSpikes }),
+  },
+  {
+    id: 'responses_consistent', title: 'API routes answer in one shape', severity: 'low', code: 'CFG_RESPONSE_MIXED',
+    cannotKnow: 'Routes without response checking, and whether the shape is the right one.',
+    whenUnknown: 'Turn on shape: true for your API routes and use the app.',
+    evaluate: (f) => verdict(f.openShapeIncidents > 0, f.shapedRoutes > 0, { routes: f.shapedRoutes, open_incidents: f.openShapeIncidents }),
   },
 ];
 

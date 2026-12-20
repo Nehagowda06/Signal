@@ -22,6 +22,32 @@ export const TROUBLES = [
     checks: ['Set each secret in Supabase (dashboard, or supabase secrets set NAME=value). A local .env file is not deployed.', 'Compare the names character by character with what the code reads.', 'List the names your function needs with monitor.requireEnv([...]), so Signal reports a missing one.'] },
 ];
 
+// Workflows B and C (P3.8, P4.8). Same rule: advice says what to check, never what is wrong.
+export const APP_TROUBLES = [
+  { id: 'api-500', title: 'API route returning 500', symptom: 'A page or request fails with a server error.', kinds: ['route_errors'],
+    checks: ['Open your host’s logs at the time of the failure and read the first error, not the last.', 'Check every variable the route reads is set for that deployment: preview and production are separate.', 'Check calls to a database or outside service have their errors handled and a timeout.'] },
+  { id: 'timeouts', title: 'Requests time out in production', symptom: 'Fine locally; deployed, the request hangs or the platform stops it (Vercel answers 504).', kinds: ['route_incomplete', 'route_slow', 'outbound_timeout', 'outbound_slow', 'outbound_no_timeout'],
+    checks: ['Find the slowest call the route makes and give it a timeout.', 'Move work the caller does not wait for after the response (Next.js: after()) or into a background job.', 'Compare the route’s time limit on your host with how long it really takes.'] },
+  { id: 'cors', title: 'CORS error after deployment', symptom: 'The browser console says the request was blocked by CORS.', kinds: ['cors_misconfig'],
+    checks: ['The API must answer with your website’s exact address: scheme, host and port, no trailing slash.', 'The preflight (OPTIONS) request must succeed without sign-in.', 'List every header your page sends, and allow cookies only for a named address, never *.', 'Add a CORS check on the API monitors page to watch it.'] },
+  { id: 'redirect-mismatch', title: 'Sign-in redirect does not match', symptom: 'The sign-in provider refuses with a redirect URI mismatch.', kinds: ['oauth_config_inconsistent'],
+    checks: ['The address registered at the provider must match the one your app sends, character for character.', 'Register the production address: preview and localhost addresses differ.', 'Enter both under Settings → Sign-in redirects. Signal compares what you enter; it cannot see the provider.'] },
+  { id: 'works-locally', title: 'It works locally but not in production', symptom: 'The same code behaves differently once deployed.', kinds: ['env_var_missing', 'config_url_suspect', 'env_public_secret'],
+    checks: ['A local .env file is not deployed: set each variable on the host, then deploy again.', 'Look for localhost or preview addresses in the deployed settings.', 'Anything named NEXT_PUBLIC_ is visible in the browser and fixed when the app is built.', 'With Supabase, check the project address and key belong to the production project.'] },
+  { id: 'sign-in-failing', title: 'Users suddenly cannot sign in', symptom: 'Requests answer 401 or 403 more than before.', kinds: ['auth_failure_spike'],
+    checks: ['Check the sign-in secret, issuer and audience of that deployment.', 'Check the cookie’s domain, SameSite and Secure settings on the real address.', 'If the call comes from another address, check CORS allows credentials.', 'Check what changed in the release shown on the incident.'] },
+  { id: 'outside-api', title: 'An outside API stopped answering as expected', symptom: 'A feature that depends on another service breaks without an error of yours.', kinds: ['third_party_unexpected', 'outbound_http_error'],
+    checks: ['Make the same call by hand with a test key and read the status and reply.', 'Check the service’s status page and whether a key expired or a limit was reached.', 'Check the content type before reading the reply as JSON.'] },
+  { id: 'watch-api', title: 'See failed API requests', symptom: 'You want to know when your API fails before a user tells you.', kinds: ['route_errors', 'route_incomplete', 'monitor_down'],
+    checks: ['Wrap your routes with monitor.route(), monitor.express() or monitor.fastify(): they appear on the API monitors page.', 'Add a monitor for your public address, so you hear about it when nothing answers at all.', 'Turn on email for those incidents under Settings.'] },
+  { id: 'watch-webhooks', title: 'Watch webhook processing', symptom: 'You want to know each webhook was received and finished.', kinds: ['failed', 'incomplete', 'slow'],
+    checks: ['Wrap the handler with monitor.webhook() so a start and an end are reported.', 'Name the step that applies the change, and add it under Settings → Required steps.', 'Every run is listed under Events.'] },
+  { id: 'duplicate-requests', title: 'The same action happens twice', symptom: 'A record or charge appears more than once.', kinds: ['double_processed'],
+    checks: ['For webhooks, Signal reports an event that was applied twice: see “Duplicate webhook events”.', 'Signal does not yet detect repeated calls from your own users to your API.', 'Protect such an action with a unique key in the database, not by checking first and then writing.'] },
+  { id: 'ready', title: 'Is my app ready for real users?', symptom: 'You are about to launch.', kinds: [],
+    checks: ['Open your project’s setup and run the health check (step 04).', '“Not sure” means Signal has not seen enough: it is not a pass.', 'Make one test payment and one failing request on the deployed app and confirm both show up.'] },
+];
+
 /** What the page asks the server for, next to the open incidents. Test events sent from Setup are left out. */
 export const RUN_QUERIES = {
   latest: {},

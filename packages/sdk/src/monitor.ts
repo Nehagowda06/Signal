@@ -1,11 +1,13 @@
 import { rejectReasonFor } from '@signal/shared/sig-patterns';
+import { judge } from './expect';
+import { expressMiddleware, fastifyPlugin, fetchRoute, nodeRoute, type RouteDeps } from './routes';
 import { Transport } from './transport';
 import type {
-  DbOptions, EnvGetter, EventMeta, FetchOptions, FlushResult, Internals, Monitor, MonitorOptions, MonitorStats, PingResult, TestEventResult, VerifyOptions,
-  WebhookContext, WebhookOptions,
+  DbOptions, ConfigSpec, EnvGetter, EventMeta, FetchOptions, FlushResult, Internals, Monitor, MonitorOptions, MonitorStats, PingResult, TestEventResult, VerifyOptions,
+  WebhookContext, WebhookOptions, ProviderAdapter,
 } from './types';
 import {
-  ENV_NAMES_MAX, ENV_NAME_RE, ENV_PREFIX, KEY_RE, LIMITS, PROVIDER_RE, VERSION, clampMs, contentClass, detectRuntime, errorInfo, g, hostOf, isBrowser, isThenable, judgeDbResult, safeId, safeSeconds, safeType, slug,
+  ENV_NAMES_MAX, ENV_NAME_RE, ENV_PREFIX, URL_LABELS_MAX, urlReport, KEY_RE, LIMITS, PROVIDER_RE, VERSION, clampMs, contentClass, detectRuntime, errorInfo, g, hostOf, isBrowser, isThenable, judgeDbResult, safeId, safeSeconds, safeType, slug,
 } from './util';
 
 const DEPLOY_ENVS = new Set(['production', 'preview', 'development', 'unknown']);
@@ -108,8 +110,14 @@ function disabledMonitor(getEnv?: EnvGetter): Monitor {
     enabled: false,
     webhook: (_o, handler) => passthrough(handler),
     edge: (_o, handler) => async (request, ...rest) => handler(request, NOOP_CTX, ...rest),
+    route: (_o, handler) => async (request, ...rest) => handler(request, ...rest),
+    fetch: (_label, input, init) => globalThis.fetch(input, init),
+    nodeRoute: (_o, handler) => (req, res) => handler(req, res),
+    express: () => (_req, _res, next) => { next(); },
+    fastify: () => Object.assign((_app: unknown, _opts: unknown, done: () => void) => { done(); }, { [Symbol.for('skip-override')]: true }),
     // Not sending, but still answering locally: a missing variable is worth knowing about even when reporting is off.
     requireEnv: (names, getter) => Promise.resolve(checkEnv(names, getter ?? getEnv, (_c, message) => { warnRaw(undefined, message); }).missing),
+    checkConfig: (spec, getter) => Promise.resolve(checkEnv((spec as ConfigSpec | undefined)?.env ?? [], getter ?? getEnv, (_c, message) => { warnRaw(undefined, message); }).missing),
     ping: () => Promise.resolve({ ok: false, error: 'disabled' }),
     sendTestEvent: () => Promise.resolve({ ok: false, deliveryId: '' }),
     flush: () => Promise.resolve({ pending: 0, dropped: 0 }),
@@ -166,7 +174,8 @@ function build(options: MonitorOptions): Monitor {
   const instance = guard(() => internals.uuid(), '');
   const releaseRaw = options.release ?? env('RELEASE');
   const release = releaseRaw !== undefined && /^[A-Za-z0-9._\-+/@:]{1,64}$/.test(releaseRaw) ? releaseRaw : undefined;
-  const deployRaw = options.deployEnv ?? env('DEPLOY_ENV');
+  // Vercel says which deployment this is in VERCEL_ENV (production | preview | development).
+  const deployRaw = options.deployEnv ?? env('DEPLOY_ENV') ?? guard(() => options.getEnv?.('VERCEL_ENV'), undefined);
   const deployEnv = deployRaw !== undefined && DEPLOY_ENVS.has(deployRaw) ? deployRaw : undefined;
   const runtime = detectRuntime();
   const requestMs = pos(options.timeouts?.requestMs, 3000, 100, 30_000);
@@ -226,14 +235,15 @@ function build(options: MonitorOptions): Monitor {
   }
 
   function webhook<A extends unknown[], R>(opts: WebhookOptions, handler: Handler<A, R>): (...args: A) => Promise<R> {
-    const provider = (PROVIDER_RE.test(opts.provider) ? opts.provider : undefined) as string | undefined;
+    const wanted = guard(() => opts.adapter?.id ?? opts.provider, undefined) as string | undefined;
+    const provider = wanted !== undefined && PROVIDER_RE.test(wanted) ? wanted : undefined;
     if (provider === undefined) warn('config', 'webhook(): invalid provider (stripe|resend|github|custom:<slug>); this handler is not monitored');
     return declaring(async (...args: A): Promise<R> => {
       // Providers deliver with POST. A GET/HEAD/OPTIONS (uptime check, Signal's own address check, CORS preflight) is not a
       // delivery: recording it would report a bad signature the customer does not have. The handler still runs.
       const method = guard(() => (args[0] as { method?: unknown } | undefined)?.method, undefined);
       const delivery = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
-      const run = provider !== undefined && !closed && delivery ? guard(() => beginRun(provider), undefined) : undefined;
+      const run = provider !== undefined && !closed && delivery ? guard(() => beginRun(provider, opts.adapter), undefined) : undefined;
       let result: R;
       try {
         result = await handler(run ? run.ctx : NOOP_CTX, ...args);
@@ -251,11 +261,18 @@ function build(options: MonitorOptions): Monitor {
     return (request, ...rest) => wrapped(request, ...rest);
   }
 
-  async function requireEnv(names: readonly string[], getter?: EnvGetter): Promise<string[]> {
+  async function checkConfig(spec: ConfigSpec, getter?: EnvGetter): Promise<string[]> {
     try {
-      const { checked, missing } = checkEnv(names, getter ?? options.getEnv, warn);
-      if (checked.length > 0 && !closed) {
-        transport.enqueue({ kind: 'config', sdk_instance: instance, checked, missing });
+      const names = (spec as ConfigSpec | undefined)?.env ?? [];
+      const { checked, missing } = names.length > 0 ? checkEnv(names, getter ?? options.getEnv, warn) : { checked: [], missing: [] };
+      const given = Object.entries((spec as ConfigSpec | undefined)?.urls ?? {}).filter(([, value]) => value !== undefined && value !== '');
+      const urls = given.map(([label, value]) => urlReport(label, value)).filter((u) => u !== undefined).slice(0, URL_LABELS_MAX);
+      if (urls.length < given.length) warn('config', `checkConfig(): ${given.length - urls.length} address(es) ignored (not an address, a label other than letters, digits and _, or over ${URL_LABELS_MAX})`);
+      if ((checked.length > 0 || urls.length > 0) && !closed) {
+        transport.enqueue({
+          kind: 'config', sdk_instance: instance, checked, missing,
+          ...(deployEnv === undefined ? {} : { deploy_env: deployEnv }), ...(urls.length === 0 ? {} : { urls }),
+        });
         await deliver();
       }
       return missing;
@@ -265,6 +282,8 @@ function build(options: MonitorOptions): Monitor {
     }
   }
 
+  const requireEnv = (names: readonly string[], getter?: EnvGetter): Promise<string[]> => checkConfig({ env: Array.isArray(names) ? names : [] }, getter);
+
   async function guardAsync(fn: () => Promise<void>): Promise<void> {
     try {
       await fn();
@@ -273,7 +292,7 @@ function build(options: MonitorOptions): Monitor {
     }
   }
 
-  function beginRun(provider: string): { ctx: WebhookContext; finish: (o: { threw: boolean; err?: unknown; result?: unknown }) => Promise<void> } {
+  function beginRun(provider: string, adapter?: ProviderAdapter): { ctx: WebhookContext; finish: (o: { threw: boolean; err?: unknown; result?: unknown }) => Promise<void> } {
     const deliveryId = internals.uuid();
     const startedAt = now();
     const steps: { name: string; ok: boolean; ms: number; rows?: number; code?: string }[] = [];
@@ -340,7 +359,7 @@ function build(options: MonitorOptions): Monitor {
         signature = 'valid';
         let meta: EventMeta | undefined;
         try {
-          meta = extract ? (extract as (v: unknown) => EventMeta | undefined)(verified) : stripeShape(verified);
+          meta = extract ? (extract as (v: unknown) => EventMeta | undefined)(verified) : adapter ? adapter.extractMeta(verified) : stripeShape(verified);
         } catch (err) {
           fault(err); // user extractor threw: verification still counts as valid, identity unknown
         }
@@ -498,11 +517,13 @@ function build(options: MonitorOptions): Monitor {
           const res = await internals.fetch(input, callInit);
           cleanup?.();
           report(res.status >= 400 ? 'http_error' : 'ok', res);
-          return res; // untouched: body never read here
+          await checkReply(label, input, res, fo);
+          return res; // untouched: only a clone is read, and only when `expect` is given
         } catch (err) {
           cleanup?.();
           const name = guard(() => (err as { name?: unknown }).name, undefined);
           report(state.timedOut || name === 'TimeoutError' ? 'timeout' : name === 'AbortError' ? 'aborted' : 'network');
+          if (name !== 'AbortError' || state.timedOut) await checkReply(label, input, undefined, fo);
           throw err;
         }
       },
@@ -527,6 +548,52 @@ function build(options: MonitorOptions): Monitor {
     }
 
     return { ctx, finish };
+  }
+
+  /** Enqueues the verdict on a reply. Never throws; does nothing without `expect`. */
+  async function checkReply(label: string, input: string | URL | Request, res: Response | undefined, fo: FetchOptions | undefined): Promise<void> {
+    const expected = fo?.expect;
+    if (expected === undefined || closed) return;
+    try {
+      const host = hostOf(input);
+      const verdict = await judge(res, expected);
+      if (host === undefined || verdict === undefined) return;
+      const type = res ? contentClass(res.headers.get('content-type')) : undefined;
+      transport.enqueue({
+        kind: 'expect', sdk_instance: instance, check_id: internals.uuid(), label: slug(label, 64), host, ...verdict,
+        ...(res ? { status: res.status } : {}), ...(type === undefined ? {} : { content_class: type }),
+      });
+    } catch (err) {
+      fault(err);
+    }
+  }
+
+  /** fetch() outside a handler run: same timeout option and the same reply check. */
+  async function checkedFetch(label: string, input: string | URL | Request, init?: RequestInit, fo?: FetchOptions): Promise<Response> {
+    const ms = fo?.timeoutMs !== undefined && fo.timeoutMs >= 1 && fo.timeoutMs <= 120_000 ? Math.floor(fo.timeoutMs) : undefined;
+    // Opt-in timeout, combined with the caller's signal (AbortSignal.any is not in every runtime).
+    const ctrl = ms === undefined ? undefined : new AbortController();
+    const theirs = init?.signal;
+    const abort = (): void => { ctrl?.abort(theirs?.reason); };
+    if (ctrl && theirs?.aborted) abort();
+    else if (ctrl) theirs?.addEventListener('abort', abort, { once: true });
+    const timer = ctrl ? setTimeout(() => { ctrl.abort(); }, ms) : undefined;
+    const settled = (): void => { clearTimeout(timer); theirs?.removeEventListener('abort', abort); };
+    let res: Response;
+    try {
+      res = await internals.fetch(input, ctrl ? { ...init, signal: ctrl.signal } : init);
+      settled();
+    } catch (err) {
+      settled();
+      if (theirs?.aborted !== true) { // the caller cancelling is not the API's fault
+        await checkReply(label, input, undefined, fo);
+        if (fo?.expect) await guardAsync(deliver);
+      }
+      throw err; // ORIGINAL error
+    }
+    await checkReply(label, input, res, fo);
+    if (fo?.expect) await guardAsync(deliver);
+    return res;
   }
 
   async function ping(): Promise<PingResult> {
@@ -575,11 +642,27 @@ function build(options: MonitorOptions): Monitor {
     return { pending: transport.pending, dropped: transport.stats.dropped };
   }
 
+  const routes: RouteDeps = {
+    enqueue: (record) => { transport.enqueue(record); },
+    kick: () => { transport.kick(); },
+    deliver, instance, deployEnv, release, now,
+    uuid: () => internals.uuid(),
+    earlyStartMs,
+    closed: () => closed,
+    guard,
+  };
+
   return {
     enabled: true,
     webhook,
     edge,
+    route: (o, handler) => fetchRoute(routes, o, handler),
+    fetch: checkedFetch,
+    nodeRoute: (o, handler) => nodeRoute(routes, o, handler),
+    express: (o = {}) => expressMiddleware(routes, o),
+    fastify: (o = {}) => fastifyPlugin(routes, o),
     requireEnv,
+    checkConfig,
     ping,
     sendTestEvent,
     flush,

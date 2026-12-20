@@ -2,7 +2,7 @@ import { Resolver } from 'node:dns';
 import { request as httpRequest, type ClientRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import type { Socket } from 'node:net';
-import { isPublicAddress, validateTargetUrl, type FetchErrorCode } from '@signal/shared';
+import { CORS_LIMITS, CORS_METHODS, HEADER_NAME_RE, isOrigin, isPublicAddress, validateTargetUrl, type CorsHeaders, type CorsMethod, type FetchErrorCode } from '@signal/shared';
 
 // safeFetch = the ONLY egress for customer-supplied URLs (I9). Lint forbids every other http client outside the SDK.
 // Per hop (initial URL and each redirect): parse + validate the URL → resolve A+AAAA ONCE → ALL addresses must be public
@@ -15,7 +15,7 @@ import { isPublicAddress, validateTargetUrl, type FetchErrorCode } from '@signal
 export type FetchFailure = FetchErrorCode | 'dns_unavailable';
 
 export type FetchOutcome =
-  | { ok: true; status: number; ms: number; bytes: number; redirects: number; body: Buffer | null; encoded: boolean }
+  | { ok: true; status: number; ms: number; bytes: number; redirects: number; body: Buffer | null; encoded: boolean; cors?: CorsHeaders }
   | { ok: false; code: FetchFailure; ms: number; status: number | null };
 
 export interface DnsResolver {
@@ -50,6 +50,11 @@ export interface FetchRequest {
   readBody: boolean;
   /** Total deadline: DNS + connect + TLS + first byte + body + redirects. */
   totalMs: number;
+  /**
+   * P3.6 CORS check: ask as a browser on `origin` would. Only GET and OPTIONS exist, only these three headers can be added,
+   * no body is sent or read and a redirect is NOT followed (browsers refuse a redirected preflight). Returns the CORS headers.
+   */
+  cors?: { method: 'GET' | 'OPTIONS'; origin: string; requestMethod: CorsMethod; requestHeaders: readonly string[] } | undefined;
 }
 
 export type SafeFetch = (req: FetchRequest) => Promise<FetchOutcome>;
@@ -104,7 +109,7 @@ export function createSafeFetch(o: SafeFetchOptions): SafeFetch {
   }
 
   /** One request to ONE pinned address. Resolves with the response (body not yet read) or throws Stop. */
-  function connectOnce(target: { url: URL; hostname: string; port: number; literal: boolean }, ip: string, deadline: number): Promise<{ res: IncomingMessage; req: ClientRequest }> {
+  function connectOnce(target: { url: URL; hostname: string; port: number; literal: boolean }, ip: string, deadline: number, cors: FetchRequest['cors']): Promise<{ res: IncomingMessage; req: ClientRequest }> {
     return new Promise((ok, fail) => {
       const https = target.url.protocol === 'https:';
       const defaultPort = https ? 443 : 80;
@@ -118,9 +123,16 @@ export function createSafeFetch(o: SafeFetchOptions): SafeFetch {
         clearTimeout(timer.total);
         fn();
       };
-      const headers = { Host: hostHeader, 'User-Agent': o.userAgent, Accept: 'application/json', 'Accept-Encoding': 'identity', Connection: 'close' };
+      const headers = {
+        Host: hostHeader, 'User-Agent': o.userAgent, Accept: 'application/json', 'Accept-Encoding': 'identity', Connection: 'close',
+        ...(cors === undefined ? {} : { Origin: cors.origin }),
+        ...(cors?.method === 'OPTIONS' ? {
+          'Access-Control-Request-Method': cors.requestMethod,
+          ...(cors.requestHeaders.length === 0 ? {} : { 'Access-Control-Request-Headers': cors.requestHeaders.map((h) => h.toLowerCase()).sort().join(',') }),
+        } : {}),
+      };
       const opts = {
-        host: ip, port: target.port, method: 'GET', path: `${target.url.pathname}${target.url.search}`, headers, agent: false, setHost: false,
+        host: ip, port: target.port, method: cors?.method === 'OPTIONS' ? 'OPTIONS' : 'GET', path: `${target.url.pathname}${target.url.search}`, headers, agent: false, setHost: false,
         ...(https ? { servername: target.literal ? undefined : target.hostname, minVersion: 'TLSv1.2' as const, ...(o.ca === undefined ? {} : { ca: o.ca }) } : {}),
       };
       const req = (https ? httpsRequest : httpRequest)(opts);
@@ -168,7 +180,24 @@ export function createSafeFetch(o: SafeFetchOptions): SafeFetch {
     });
   }
 
+  // Header values are checked here again: nothing but a well-formed origin, method and header names can reach the wire.
+  const validCors = (c: NonNullable<FetchRequest['cors']>): boolean =>
+    isOrigin(c.origin) && (CORS_METHODS as readonly string[]).includes(c.requestMethod) &&
+    c.requestHeaders.length <= CORS_LIMITS.headersMax && c.requestHeaders.every((h) => HEADER_NAME_RE.test(h));
+
+  const corsHeaders = (res: IncomingMessage): CorsHeaders => {
+    const one = (name: string): string | null => {
+      const v = res.headers[name];
+      return typeof v === 'string' ? v.slice(0, CORS_LIMITS.valueMax) : null;
+    };
+    return {
+      allowOrigin: one('access-control-allow-origin'), allowCredentials: one('access-control-allow-credentials'),
+      allowMethods: one('access-control-allow-methods'), allowHeaders: one('access-control-allow-headers'),
+    };
+  };
+
   async function run(req: FetchRequest, started: number): Promise<FetchOutcome> {
+    if (req.cors !== undefined && !validCors(req.cors)) throw new Stop('blocked_target');
     const deadline = Date.now() + req.totalMs;
     let current = req.url;
     let redirects = 0;
@@ -183,7 +212,7 @@ export function createSafeFetch(o: SafeFetchOptions): SafeFetch {
       let last: Stop | undefined;
       for (const ip of addrs) {
         try {
-          hop = await connectOnce(target, ip, deadline);
+          hop = await connectOnce(target, ip, deadline, req.cors);
           break;
         } catch (err) {
           if (!(err instanceof Stop)) throw err;
@@ -194,6 +223,10 @@ export function createSafeFetch(o: SafeFetchOptions): SafeFetch {
       if (!hop) throw last ?? new Stop('connect_fail');
       const { res } = hop;
       const status = res.statusCode ?? 0;
+      if (req.cors !== undefined) {
+        res.destroy();
+        return { ok: true, status, ms: Math.round(performance.now() - started), bytes: 0, redirects, body: null, encoded: false, cors: corsHeaders(res) };
+      }
       if (REDIRECT.has(status) && typeof res.headers.location === 'string') {
         res.destroy();
         if (redirects >= o.maxRedirects) throw new Stop('too_many_redirects', status);

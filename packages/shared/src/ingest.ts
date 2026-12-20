@@ -1,11 +1,13 @@
 import { z } from 'zod';
+import { DEPLOY_ENVS, URL_SCHEMES } from './config-checks';
+import { expectRecord, requestRecord } from './requests';
 
 // Ingest = ALLOWLIST schema (I3). Unknown fields are STRIPPED (zod default) and counted, never rejected:
 // old SDK copies live forever in pasted code. Every string is pattern-bound: nothing free-form except error.message.
 export const PROVIDER_RE = /^(stripe|resend|github|custom:[a-z0-9][a-z0-9_-]{0,39})$/;
 export const INGEST_LIMITS = { maxBatch: 25, maxSteps: 20, maxCalls: 50, maxErrorMessage: 500, maxMs: 3_600_000 } as const;
 /** Environment-variable NAMES a function checks (P2.5): per report, and distinct names kept per environment. Values never travel. */
-export const CONFIG_LIMITS = { maxNamesPerReport: 50, maxNamesPerEnvironment: 200, nameMax: 100 } as const;
+export const CONFIG_LIMITS = { maxNamesPerReport: 50, maxNamesPerEnvironment: 200, nameMax: 100, maxUrlsPerReport: 20, maxUrlsPerEnvironment: 100 } as const;
 export const CONFIG_NAME_RE = new RegExp(`^[A-Za-z_][A-Za-z0-9_]{0,${CONFIG_LIMITS.nameMax - 1}}$`);
 
 const id = z.string().regex(/^[A-Za-z0-9_\-:.]{1,100}$/);
@@ -36,7 +38,7 @@ export const startRecord = z.object({
   started_at: z.iso.datetime({ offset: true }).optional(),
   sdk: sdk.optional(),
   release: z.string().regex(/^[A-Za-z0-9._\-+/@:]{1,64}$/).optional(),
-  deploy_env: z.enum(['production', 'preview', 'development', 'unknown']).optional(),
+  deploy_env: z.enum(DEPLOY_ENVS).optional(),
   synthetic: z.boolean().optional(),
 });
 export const verifiedRecord = z.object({
@@ -72,13 +74,19 @@ export const sdkHealthRecord = z.object({
 // P2.5: which of the environment variables the function needs were not set when it started. NAMES only (I3): a name that is
 // not in `checked` cannot be "missing", so the server never accepts a claim about a name the report did not list.
 const configName = z.string().regex(CONFIG_NAME_RE);
+// P3.4 adds the deployment kind and addresses: LABEL + host name + scheme only, never a path, query or credentials.
+const configUrl = z.object({
+  label: z.string().regex(/^[A-Za-z0-9_]{1,64}$/), host: z.string().regex(/^[a-z0-9.:-]{1,253}$/), scheme: z.enum(URL_SCHEMES),
+});
 export const configRecord = z.object({
   kind: z.literal('config'), sdk_instance: uuid,
-  checked: z.array(configName).min(1).max(CONFIG_LIMITS.maxNamesPerReport),
+  checked: z.array(configName).max(CONFIG_LIMITS.maxNamesPerReport),
   missing: z.array(configName).max(CONFIG_LIMITS.maxNamesPerReport),
-}).refine((r) => r.missing.every((n) => r.checked.includes(n)));
+  deploy_env: z.enum(DEPLOY_ENVS).optional(),
+  urls: z.array(configUrl).max(CONFIG_LIMITS.maxUrlsPerReport).optional(),
+}).refine((r) => r.missing.every((n) => r.checked.includes(n))).refine((r) => r.checked.length > 0 || (r.urls?.length ?? 0) > 0);
 
-export const ingestRecord = z.discriminatedUnion('kind', [startRecord, verifiedRecord, rejectRecord, finishRecord, callRecord, sdkHealthRecord, configRecord]);
+export const ingestRecord = z.discriminatedUnion('kind', [startRecord, verifiedRecord, rejectRecord, finishRecord, callRecord, sdkHealthRecord, configRecord, requestRecord, expectRecord]);
 export type IngestRecord = z.infer<typeof ingestRecord>;
 export type StartRecord = z.infer<typeof startRecord>;
 export type VerifiedRecord = z.infer<typeof verifiedRecord>;

@@ -1,6 +1,43 @@
 import type { CheckOutcome, DueMonitor } from '@signal/db';
-import { evaluateAssertions, statusMatches } from '@signal/shared';
-import type { SafeFetch } from './safe-fetch';
+import { evaluateAssertions, preflightError, receivedOrigin, responseError, statusMatches, type AssertionResult, type CorsErrorCode, type CorsSpec } from '@signal/shared';
+import type { FetchFailure, SafeFetch } from './safe-fetch';
+
+const fetchFailed = (r: { code: FetchFailure; status: number | null; ms: number }): CheckOutcome => {
+  if (r.code === 'blocked_target') return { class: 'blocked_target', status: r.status, ms: r.ms, errorCode: 'blocked_target', bytes: null, assertions: [] };
+  if (r.code === 'dns_unavailable') return { class: 'internal_error', status: null, ms: r.ms, errorCode: 'dns_unavailable', bytes: null, assertions: [] };
+  return { class: 'fail', status: r.status, ms: r.ms, errorCode: r.code, bytes: null, assertions: [] };
+};
+
+/**
+ * P3.6: for each declared origin, the preflight and (for GET) the real request. One result row per origin (`i` = its index,
+ * `actual` = the Allow-Origin the server sent). The first problem is the check's error. Status is judged on the preflight only.
+ */
+async function runCorsCheck(m: DueMonitor, spec: CorsSpec, fetcher: SafeFetch): Promise<CheckOutcome> {
+  const results: AssertionResult[] = [];
+  let first: { code: CorsErrorCode; status: number } | undefined;
+  let status = 0;
+  let ms = 0;
+  for (const [i, origin] of spec.origins.entries()) {
+    const ask = (method: 'GET' | 'OPTIONS') =>
+      fetcher({ url: m.url, readBody: false, totalMs: m.timeoutMs, cors: { method, origin, requestMethod: spec.method, requestHeaders: spec.headers } });
+    const pre = await ask('OPTIONS');
+    if (!pre.ok) return fetchFailed(pre);
+    status = pre.status;
+    ms = Math.max(ms, pre.ms);
+    let headers = pre.cors ?? { allowOrigin: null, allowCredentials: null, allowMethods: null, allowHeaders: null };
+    let code = preflightError(spec, origin, pre.status, headers);
+    if (code === null && spec.method === 'GET') {
+      const real = await ask('GET');
+      if (!real.ok) return fetchFailed(real);
+      headers = real.cors ?? headers;
+      code = responseError(spec, origin, headers);
+    }
+    results.push(code === null ? { i, ok: true } : { i, ok: false, actual: receivedOrigin(headers) });
+    if (code !== null) first ??= { code, status };
+  }
+  const base = { ms, bytes: 0, assertions: results };
+  return first === undefined ? { class: 'pass', status, errorCode: null, ...base } : { class: 'fail', status: first.status, errorCode: first.code, ...base };
+}
 
 /**
  * ONE check = one safeFetch + the judgement. Pure apart from the fetch. Result classes (I11):
@@ -10,13 +47,10 @@ import type { SafeFetch } from './safe-fetch';
  * The body is only fetched when assertions need it, parsed in memory, and never stored (only small scrubbed `actual`s).
  */
 export async function runCheck(m: DueMonitor, fetcher: SafeFetch): Promise<CheckOutcome> {
+  if (m.cors !== undefined) return runCorsCheck(m, m.cors, fetcher);
   const needBody = m.assertions.length > 0;
   const r = await fetcher({ url: m.url, readBody: needBody, totalMs: m.timeoutMs });
-  if (!r.ok) {
-    if (r.code === 'blocked_target') return { class: 'blocked_target', status: r.status, ms: r.ms, errorCode: 'blocked_target', bytes: null, assertions: [] };
-    if (r.code === 'dns_unavailable') return { class: 'internal_error', status: null, ms: r.ms, errorCode: 'dns_unavailable', bytes: null, assertions: [] };
-    return { class: 'fail', status: r.status, ms: r.ms, errorCode: r.code, bytes: null, assertions: [] };
-  }
+  if (!r.ok) return fetchFailed(r);
   const base = { status: r.status, ms: r.ms, bytes: r.bytes };
   if (!statusMatches(r.status, m.expectedStatus)) return { class: 'fail', errorCode: 'status_mismatch', assertions: [], ...base };
   if (needBody) {

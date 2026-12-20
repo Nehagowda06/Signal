@@ -197,6 +197,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/environments/{env}/oauth-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOauthConfig"];
+        /** @description Creates or replaces the declared redirect settings of one environment. */
+        put: operations["putOauthConfig"];
+        post?: never;
+        delete: operations["deleteOauthConfig"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/environments/{env}/diagnosis": {
         parameters: {
             query?: never;
@@ -416,6 +433,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listFunctionSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/environments/{env}/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRoutes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -709,6 +742,13 @@ export interface components {
                 op: "eq" | "neq" | "exists" | "absent" | "gt" | "gte" | "lt" | "lte" | "contains" | "type";
                 value?: string | number | boolean | null;
             }[];
+            cors?: {
+                origins: string[];
+                /** @enum {string} */
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+                headers: string[];
+                credentials: boolean;
+            };
             failThreshold: number;
             recoverThreshold: number;
             enabled: boolean;
@@ -762,6 +802,24 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description What the user declared and whether it agrees with itself. Signal never reads the sign-in provider: this is not a live verification. */
+        OauthConfigState: {
+            config: {
+                appOrigin: string;
+                redirectUris: string[];
+                callbackPath?: string;
+                /** Format: date-time */
+                updatedAt: string;
+            } | null;
+            result: {
+                consistent: boolean;
+                originIssue: ("local_host" | "tunnel_host" | "preview_host" | "plain_http") | null;
+                uris: {
+                    uri: string;
+                    issues: ("local_host" | "tunnel_host" | "preview_host" | "plain_http" | "other_host" | "trailing_slash" | "other_path")[];
+                }[];
+            } | null;
         };
         /** @description `observed` is evidence (counted by Signal); `hypotheses` are ranked guesses, best first, each with one next action. */
         Diagnosis: {
@@ -832,7 +890,7 @@ export interface components {
         };
         AlertRule: {
             /** @enum {string} */
-            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
+            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied" | "config_url_suspect" | "env_public_secret" | "cors_misconfig" | "oauth_config_inconsistent" | "route_errors" | "route_slow" | "route_incomplete" | "auth_failure_spike" | "response_inconsistent" | "third_party_unexpected";
             enabled: boolean;
             default: boolean;
             overridden: boolean;
@@ -908,7 +966,7 @@ export interface components {
             };
             checks: {
                 /** @enum {string} */
-                id: "receiving_data" | "signature_verified" | "mode_consistent" | "outbound_timeouts" | "outcomes_reported" | "no_incomplete" | "gateway_open" | "writes_allowed" | "settings_present" | "applied_once";
+                id: "receiving_data" | "signature_verified" | "mode_consistent" | "outbound_timeouts" | "outcomes_reported" | "no_incomplete" | "gateway_open" | "writes_allowed" | "settings_present" | "applied_once" | "public_addresses" | "routes_in_time" | "cors_allows_site" | "redirects_consistent" | "sign_in_failures" | "responses_consistent";
                 title: string;
                 /** @enum {string} */
                 severity: "low" | "medium" | "high";
@@ -921,13 +979,13 @@ export interface components {
                     value: string;
                 }[];
                 cannotKnow: string;
-                code: ("SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "ENV_VAR_MISSING" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE" | "CFG_GATEWAY_BLOCKED" | "CFG_WRITES_BLOCKED" | "CFG_ENV_MISSING" | "CFG_NOT_IDEMPOTENT") | null;
+                code: ("SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "ENV_VAR_MISSING" | "ENV_PUBLIC_PREFIX_SECRET" | "ENV_URL_SUSPECT" | "ENV_OAUTH_MISMATCH" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "NET_UNEXPECTED_REPLY" | "NET_HTML_REPLY" | "NET_CORS_PREFLIGHT" | "NET_CORS_ORIGIN" | "NET_CORS_CREDENTIALS" | "NET_CORS_ALLOW" | "PROC_ROUTE_ERRORS" | "PROC_ROUTE_SLOW" | "PROC_ROUTE_INCOMPLETE" | "PROC_AUTH_SPIKE" | "PROC_RESPONSE_SHAPE" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE" | "CFG_GATEWAY_BLOCKED" | "CFG_WRITES_BLOCKED" | "CFG_ENV_MISSING" | "CFG_NOT_IDEMPOTENT" | "CFG_ADDRESS_NOT_PUBLIC" | "CFG_ROUTE_TOO_SLOW" | "CFG_CORS_BLOCKED" | "CFG_REDIRECT_MISMATCH" | "CFG_SIGNIN_FAILING" | "CFG_RESPONSE_MIXED") | null;
                 observed: string | null;
                 causes: string[];
                 steps: string[];
             }[];
         };
-        /** @description Environment variable names a function reported. Names only, never values. Missing first. */
+        /** @description Setting names and address host names a function reported. Never values or paths. Missing and wrong-looking first. */
         FunctionSettings: {
             items: {
                 name: string;
@@ -935,6 +993,37 @@ export interface components {
                 /** Format: date-time */
                 reportedAt: string;
                 missingSince: string | null;
+                /** @enum {string} */
+                deployEnv?: "production" | "preview" | "development" | "unknown";
+            }[];
+            urls: {
+                label: string;
+                host: string;
+                /** @enum {string} */
+                scheme: "http" | "https" | "other";
+                /** @enum {string} */
+                deployEnv: "production" | "preview" | "development" | "unknown";
+                /** Format: date-time */
+                reportedAt: string;
+                reason: ("local_host" | "tunnel_host" | "preview_host" | "plain_http") | null;
+            }[];
+        };
+        /** @description Route templates the app reported. p95 is an upper bound from a histogram; over=true means slower than the largest bound. */
+        ApiRoutes: {
+            items: {
+                /** @enum {string} */
+                deployEnv: "production" | "preview" | "development" | "unknown";
+                method: string;
+                route: string;
+                requests: number;
+                errors: number;
+                refused: number;
+                unfinished: number;
+                p95: {
+                    ms: number;
+                    over: boolean;
+                } | null;
+                release: string | null;
             }[];
         };
         /** @description Stored strings are untrusted: render as text. */
@@ -1022,7 +1111,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
-                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
+                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied" | "config_url_suspect" | "env_public_secret" | "cors_misconfig" | "oauth_config_inconsistent" | "route_errors" | "route_slow" | "route_incomplete" | "auth_failure_spike" | "response_inconsistent" | "third_party_unexpected";
                 /** @enum {string} */
                 status: "open" | "acknowledged" | "resolved";
                 /** @enum {string} */
@@ -1035,7 +1124,7 @@ export interface components {
             /** @enum {string} */
             env: "test" | "live";
             /** @enum {string} */
-            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
+            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied" | "config_url_suspect" | "env_public_secret" | "cors_misconfig" | "oauth_config_inconsistent" | "route_errors" | "route_slow" | "route_incomplete" | "auth_failure_spike" | "response_inconsistent" | "third_party_unexpected";
             subjectKey: string;
             /** @enum {string} */
             severity: "low" | "medium" | "high";
@@ -1056,7 +1145,7 @@ export interface components {
             previousIncidentId: string | null;
             fix: {
                 /** @enum {string} */
-                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "ENV_VAR_MISSING" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE" | "CFG_GATEWAY_BLOCKED" | "CFG_WRITES_BLOCKED" | "CFG_ENV_MISSING" | "CFG_NOT_IDEMPOTENT";
+                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "ENV_VAR_MISSING" | "ENV_PUBLIC_PREFIX_SECRET" | "ENV_URL_SUSPECT" | "ENV_OAUTH_MISMATCH" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "NET_UNEXPECTED_REPLY" | "NET_HTML_REPLY" | "NET_CORS_PREFLIGHT" | "NET_CORS_ORIGIN" | "NET_CORS_CREDENTIALS" | "NET_CORS_ALLOW" | "PROC_ROUTE_ERRORS" | "PROC_ROUTE_SLOW" | "PROC_ROUTE_INCOMPLETE" | "PROC_AUTH_SPIKE" | "PROC_RESPONSE_SHAPE" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE" | "CFG_GATEWAY_BLOCKED" | "CFG_WRITES_BLOCKED" | "CFG_ENV_MISSING" | "CFG_NOT_IDEMPOTENT" | "CFG_ADDRESS_NOT_PUBLIC" | "CFG_ROUTE_TOO_SLOW" | "CFG_CORS_BLOCKED" | "CFG_REDIRECT_MISMATCH" | "CFG_SIGNIN_FAILING" | "CFG_RESPONSE_MIXED";
                 title: string;
                 generic: boolean;
             };
@@ -1068,7 +1157,7 @@ export interface components {
             /** @enum {string} */
             env: "test" | "live";
             /** @enum {string} */
-            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
+            kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied" | "config_url_suspect" | "env_public_secret" | "cors_misconfig" | "oauth_config_inconsistent" | "route_errors" | "route_slow" | "route_incomplete" | "auth_failure_spike" | "response_inconsistent" | "third_party_unexpected";
             subjectKey: string;
             /** @enum {string} */
             severity: "low" | "medium" | "high";
@@ -1089,14 +1178,14 @@ export interface components {
             previousIncidentId: string | null;
             fix: {
                 /** @enum {string} */
-                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "ENV_VAR_MISSING" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE" | "CFG_GATEWAY_BLOCKED" | "CFG_WRITES_BLOCKED" | "CFG_ENV_MISSING" | "CFG_NOT_IDEMPOTENT";
+                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "ENV_VAR_MISSING" | "ENV_PUBLIC_PREFIX_SECRET" | "ENV_URL_SUSPECT" | "ENV_OAUTH_MISMATCH" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "NET_UNEXPECTED_REPLY" | "NET_HTML_REPLY" | "NET_CORS_PREFLIGHT" | "NET_CORS_ORIGIN" | "NET_CORS_CREDENTIALS" | "NET_CORS_ALLOW" | "PROC_ROUTE_ERRORS" | "PROC_ROUTE_SLOW" | "PROC_ROUTE_INCOMPLETE" | "PROC_AUTH_SPIKE" | "PROC_RESPONSE_SHAPE" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE" | "CFG_GATEWAY_BLOCKED" | "CFG_WRITES_BLOCKED" | "CFG_ENV_MISSING" | "CFG_NOT_IDEMPOTENT" | "CFG_ADDRESS_NOT_PUBLIC" | "CFG_ROUTE_TOO_SLOW" | "CFG_CORS_BLOCKED" | "CFG_REDIRECT_MISMATCH" | "CFG_SIGNIN_FAILING" | "CFG_RESPONSE_MIXED";
                 title: string;
                 generic: boolean;
             };
             guide: {
                 catalogVersion: number;
                 /** @enum {string} */
-                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "ENV_VAR_MISSING" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE" | "CFG_GATEWAY_BLOCKED" | "CFG_WRITES_BLOCKED" | "CFG_ENV_MISSING" | "CFG_NOT_IDEMPOTENT";
+                code: "SIG_INVALID" | "SIG_MISSING_HEADER" | "SIG_BODY_NOT_RAW" | "SIG_TIMESTAMP_TOLERANCE" | "SIG_UNVERIFIED" | "PROC_UNHANDLED" | "PROC_STEP_FAILED" | "PROC_DB_ERROR" | "PROC_DB_ZERO_ROWS" | "PROC_STEP_MISSING" | "PROC_INCOMPLETE" | "PROC_SLOW" | "ENV_VAR_MISSING" | "ENV_PUBLIC_PREFIX_SECRET" | "ENV_URL_SUSPECT" | "ENV_OAUTH_MISMATCH" | "DUP_DOUBLE_PROCESSED" | "ENV_MODE_MISMATCH" | "NET_NO_TIMEOUT" | "NET_TIMEOUT" | "NET_HTTP_ERROR" | "NET_SLOW" | "MON_DOWN_STATUS" | "MON_SLOW" | "MON_ASSERT_FAIL" | "MON_DNS" | "MON_TLS" | "MON_UNREACHABLE" | "MON_RESPONSE" | "MON_BLOCKED" | "MON_INTERNAL" | "MON_FAILED" | "NET_UNEXPECTED_REPLY" | "NET_HTML_REPLY" | "NET_CORS_PREFLIGHT" | "NET_CORS_ORIGIN" | "NET_CORS_CREDENTIALS" | "NET_CORS_ALLOW" | "PROC_ROUTE_ERRORS" | "PROC_ROUTE_SLOW" | "PROC_ROUTE_INCOMPLETE" | "PROC_AUTH_SPIKE" | "PROC_RESPONSE_SHAPE" | "CFG_NOT_RECEIVING" | "CFG_SIGNATURE_UNVERIFIED" | "CFG_MODE_MIXED" | "CFG_NO_TIMEOUT" | "CFG_OUTCOME_MISSING" | "CFG_INCOMPLETE" | "CFG_GATEWAY_BLOCKED" | "CFG_WRITES_BLOCKED" | "CFG_ENV_MISSING" | "CFG_NOT_IDEMPOTENT" | "CFG_ADDRESS_NOT_PUBLIC" | "CFG_ROUTE_TOO_SLOW" | "CFG_CORS_BLOCKED" | "CFG_REDIRECT_MISMATCH" | "CFG_SIGNIN_FAILING" | "CFG_RESPONSE_MIXED";
                 /** @enum {string} */
                 via: "pattern" | "kind";
                 generic: boolean;
@@ -2107,6 +2196,13 @@ export interface operations {
                     failThreshold?: number;
                     recoverThreshold?: number;
                     enabled?: boolean;
+                    cors?: {
+                        origins: string[];
+                        /** @enum {string} */
+                        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+                        headers: string[];
+                        credentials: boolean;
+                    };
                 };
             };
         };
@@ -2359,6 +2455,13 @@ export interface operations {
                     failThreshold?: number;
                     recoverThreshold?: number;
                     enabled?: boolean;
+                    cors?: {
+                        origins: string[];
+                        /** @enum {string} */
+                        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+                        headers: string[];
+                        credentials: boolean;
+                    };
                 };
             };
         };
@@ -2785,6 +2888,234 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOauthConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                env: "test" | "live";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Declared settings and the comparison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OauthConfigState"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putOauthConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                env: "test" | "live";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    appOrigin: string;
+                    redirectUris: string[];
+                    callbackPath?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OauthConfigState"];
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteOauthConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                env: "test" | "live";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (also when there was nothing) */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -3625,7 +3956,7 @@ export interface operations {
             path: {
                 projectId: string;
                 env: "test" | "live";
-                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
+                kind: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied" | "config_url_suspect" | "env_public_secret" | "cors_misconfig" | "oauth_config_inconsistent" | "route_errors" | "route_slow" | "route_incomplete" | "auth_failure_spike" | "response_inconsistent" | "third_party_unexpected";
             };
             cookie?: never;
         };
@@ -4131,6 +4462,74 @@ export interface operations {
             };
         };
     };
+    listRoutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                env: "test" | "live";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Route counts of the last 24 hours */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiRoutes"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listDeliveries: {
         parameters: {
             query?: {
@@ -4296,7 +4695,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
                 status?: "open" | "acknowledged" | "resolved" | "active";
-                kind?: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied";
+                kind?: "failed" | "signature_invalid" | "unverified" | "double_processed" | "incomplete" | "slow" | "env_mismatch" | "outbound_no_timeout" | "outbound_timeout" | "outbound_http_error" | "outbound_slow" | "monitor_down" | "payment_not_applied" | "env_var_missing" | "email_status_not_applied" | "config_url_suspect" | "env_public_secret" | "cors_misconfig" | "oauth_config_inconsistent" | "route_errors" | "route_slow" | "route_incomplete" | "auth_failure_spike" | "response_inconsistent" | "third_party_unexpected";
             };
             header?: never;
             path: {
@@ -4825,6 +5224,55 @@ export interface operations {
                         sdk_instance: string;
                         checked: string[];
                         missing: string[];
+                        /** @enum {string} */
+                        deploy_env?: "production" | "preview" | "development" | "unknown";
+                        urls?: {
+                            label: string;
+                            host: string;
+                            /** @enum {string} */
+                            scheme: "http" | "https" | "other";
+                        }[];
+                    } | {
+                        /** @constant */
+                        kind: "request";
+                        /** Format: uuid */
+                        sdk_instance: string;
+                        /** Format: uuid */
+                        request_id: string;
+                        /** @enum {string} */
+                        phase: "start" | "end";
+                        route: string;
+                        /** @enum {string} */
+                        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                        status?: number;
+                        ms?: number;
+                        max_ms?: number;
+                        error_code?: string;
+                        /** @enum {string} */
+                        deploy_env?: "production" | "preview" | "development" | "unknown";
+                        release?: string;
+                        shape?: {
+                            /** @enum {string} */
+                            family: "error_key" | "message_key" | "json_other" | "html" | "empty" | "non_json";
+                            keys: string;
+                        };
+                    } | {
+                        /** @constant */
+                        kind: "expect";
+                        /** Format: uuid */
+                        sdk_instance: string;
+                        /** Format: uuid */
+                        check_id: string;
+                        label: string;
+                        host: string;
+                        /** @enum {string} */
+                        result: "match" | "mismatch";
+                        status?: number;
+                        /** @enum {string} */
+                        content_class?: "json" | "text" | "html" | "binary" | "other";
+                        reasons: ("status" | "content_type" | "shape" | "network")[];
+                        missing: string[];
+                        extra: string[];
                     })[];
                 };
             };

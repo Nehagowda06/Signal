@@ -22,3 +22,5 @@ export * from './readiness';
 export * from './diagnosis';
 export { withRecipientTx, type RecipientTx } from './tx';
 export * from './config-reports';
+export * from './oauth';
+export * from './requests';

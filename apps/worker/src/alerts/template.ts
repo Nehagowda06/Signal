@@ -51,6 +51,16 @@ const LABEL: Record<IncidentKind, string> = {
   monitor_down: 'API monitor reports your API as down',
   payment_not_applied: 'Webhook finished but a required step did not run',
   env_var_missing: 'A setting your function needs is not set',
+  env_public_secret: 'A secret may be visible in the browser',
+  config_url_suspect: 'An address in your settings looks wrong',
+  cors_misconfig: 'Your API would refuse calls from your site (CORS)',
+  oauth_config_inconsistent: 'Your sign-in redirect settings do not match',
+  route_errors: 'One of your API routes is failing',
+  route_slow: 'An API route is close to its time limit',
+  route_incomplete: 'An API request started and never finished',
+  auth_failure_spike: 'Sign-in is being refused far more than usual',
+  response_inconsistent: 'An API route answers in two different shapes',
+  third_party_unexpected: 'An outside API is answering unexpectedly',
   email_status_not_applied: 'An email status was reported but not recorded',
 };
 

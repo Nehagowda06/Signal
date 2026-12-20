@@ -12,7 +12,7 @@ import { useProjects } from '../context/AppContext';
 import { api } from '../lib/api';
 import { config, isLocalAddress } from '../lib/config';
 import { formatTime } from '../lib/format';
-import { CHECK_SNIPPET, GITHUB_SNIPPET, installPrompt, RESEND_SNIPPET, SDK_INSTALL, SNIPPETS } from '../lib/snippets';
+import { CHECK_SNIPPET, GITHUB_SNIPPET, installPrompt, RESEND_SNIPPET, ROUTE_SNIPPETS, routePrompt, SDK_INSTALL, SNIPPETS } from '../lib/snippets';
 import { useLoad } from '../lib/useLoad';
 import { useToast } from '../lib/useToast';
 
@@ -88,6 +88,7 @@ function SetupFlow({ project }) {
   const snippet = SNIPPETS[project.workflow] ?? SNIPPETS.custom;
   const isSupabase = project.workflow === 'supabase'; // Deno imports from npm: by URL, everything else installs it
   const received = Boolean(status.data?.firstTestEventAt || status.data?.firstEventAt);
+  const routes = ROUTE_SNIPPETS[project.workflow]; // workflows B and C only
 
   useEffect(() => { setSecret(null); setPolls(0); }, [environment]);
   // Bounded polling while the verify step is open.
@@ -149,6 +150,12 @@ function SetupFlow({ project }) {
               <pre className="setup-code-block"><code>{RESEND_SNIPPET.code}</code></pre>
             </>}
           </details>
+          {routes && <details className="setup-guidance"><summary>Also watch your API routes (optional)</summary>
+            <p>Shows failing and slow routes, refused sign-ins and unexpected answers from outside APIs. It needs <a href="/signal-sdk.mjs" download="signal-sdk.mjs">signal-sdk.mjs</a> in your project: the npm package does not have this yet.</p>
+            <button type="button" onClick={() => copy(routePrompt(project.workflow, builder), 'Prompt')}>Copy route prompt for your AI builder <Clipboard size={12}/></button>
+            <div className="setup-code-head"><span><Terminal size={13}/> {routes.file}</span><button onClick={() => copy(routes.code, 'Route code')}><Clipboard size={13}/>Copy code</button></div>
+            <pre className="setup-code-block"><code>{routes.code}</code></pre>
+          </details>}
           <div className="setup-panel-actions"><span>Publish your app, then test it.</span><button className="button button-blue" onClick={() => setStep(2)}>Test it <ArrowRight size={14}/></button></div>
         </>}
         {step === 2 && <>

@@ -69,10 +69,72 @@ Setup step 2 → "See the code" has the GitHub code (or use `examples/express-st
 | D3 | Add `http://localhost` or a private address | Refused | |
 | D4 | Pause, edit, delete a check | Each takes effect | |
 
+## H. Settings and address checks
+Needs `checkConfig()`, which the npm package does not have yet: use the downloaded `signal-sdk.mjs` (Setup → "Cannot install packages?"). Example:
+
+```js
+await monitor.checkConfig({
+  env: ['STRIPE_WEBHOOK_SECRET', 'NEXT_PUBLIC_FAKE_SECRET'],
+  urls: { APP_URL: process.env.APP_URL },
+}, (name) => process.env[name]);
+```
+Use a test key and start the app with `SIGNAL_DEPLOY_ENV=production` (on Vercel this is picked up by itself).
+
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| H1 | Set `APP_URL=http://localhost:3000` and start | Incident "An address in your settings looks wrong"; Settings → Secrets lists `APP_URL: localhost` with a warning | |
+| H2 | Set `APP_URL` to your real https address, start again | The incident resolves by itself | |
+| H3 | Set any value in `NEXT_PUBLIC_FAKE_SECRET` | Incident "A secret may be visible in the browser"; the value appears nowhere | |
+| H4 | Leave one listed variable unset | Incident for the missing setting, naming the deployment | |
+| H5 | Look at every new screen and email | No URL path, query or value anywhere, only host names | |
+
+## I. CORS check (API monitors)
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| I1 | API monitors → Add monitor → "My website may call this API (CORS)", with your API address and your site address | Check passes if your API allows your site | |
+| I2 | Give a site address your API does not allow | After two checks: incident "Your API would refuse calls from your site", naming the origin and what the server sent | |
+| I3 | Allow it, wait for the next check | The incident resolves by itself | |
+
+## J. Sign-in redirects (Settings)
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| J1 | Settings → Sign-in redirects. Enter your site address and the redirect address you registered | "These settings fit your app" | |
+| J2 | Change the redirect to a localhost address, save | Warning with the reason, and a problem in Incidents within a minute or two | |
+| J3 | Put the right address back | The problem resolves by itself | |
+
+This compares what you type: Signal does not check your sign-in provider.
+
+## K. API route tracking (needs the downloaded SDK file; npm 0.1.0 does not have it)
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| K1 | Wrap one API route: `export const POST = monitor.route({ name: "/api/test" }, handler)` (Express: `app.use(monitor.express())`), deploy, call it a few times | Calls appear under API routes within a minute | |
+| K2 | Make the route throw, call it 3+ times | "One of your API routes keeps failing" in Incidents | |
+| K3 | Fix it and call it again after 15 minutes | The incident resolves by itself | |
+| K4 | Call a sign-in protected route with a bad token 10+ times | "Far more requests than usual are refused at sign-in" | |
+| K6 | API monitors page → API routes. Wrap the same route on a preview and on production and call each 20+ times, one of them failing | One line per deployment, and a sentence naming which fails more, with the request counts | |
+| K5 | Put an id or token in the address when calling | It never appears in Signal: only the route template | |
+
+## L. Outside API replies (downloaded SDK file)
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| L1 | Call an outside API with `monitor.fetch("rates", url, {}, { expect: { shape: { rate: "number" } } })` against an address that answers that way | Nothing in Incidents | |
+| L2 | Point it at a web page instead, call twice | "An outside API is answering unexpectedly", saying a web page came back | |
+| L3 | Point it back, call once | The incident resolves by itself | |
+
+## M. Health check, guides and setup (workflows B and C)
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| M1 | Project setup → step 04, on a new project | Nothing claims GOOD without data: unknown rows say what to do | |
+| M2 | After I2 (failing CORS), J2 (wrong redirect) or K2, run the health check again | The matching row says FIX THIS, with why and what to do | |
+| M3 | Fix the fault, wait for the incident to resolve, run again | The row turns GOOD | |
+| M4 | Vercel or custom project → setup step 02 → "Also watch your API routes" | A prompt and code are there; the prompt carries no key | |
+| M5 | Give that prompt to your builder, with signal-sdk.mjs added to the project | It uses the file, routes show under API monitors, the app behaves as before | |
+| M6 | Troubleshooting → open the new topics (CORS, timeouts, sign-in…) | Advice reads clearly; recorded incidents are listed under the matching topic | |
+
 ## E. Privacy
 | ID | Do | Expect | P/F |
 |---|---|---|---|
 | E1 | Trigger events, then read every page | No names, emails, amounts or card data from your events anywhere | |
 
 ## Not built yet (do not mark as fail)
-Route and error-rate tracking, sign-in failure spikes, CORS and redirect checks, preview vs production, response-shape and third-party API checks.
+Route and error-rate tracking, sign-in failure spikes,  preview vs production error rates, response-shape and third-party API checks.

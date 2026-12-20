@@ -169,6 +169,66 @@ app.post('/webhooks/github', express.raw({ type: 'application/json' }), async (r
 });`,
 };
 
+// Optional: watch ordinary API routes, outside APIs and public addresses (workflows B and C). These are newer than the npm
+// package ${SDK_PACKAGE} 0.1.0, so the code imports the downloaded file. Switch to the package once a newer version is published.
+const FILE_IMPORT = "import { createMonitor } from './signal-sdk.mjs'; // the downloaded file, in the same folder";
+const OUTSIDE_CALL = `  // An outside API your app calls: say what a good answer looks like. Only key names are ever reported.
+  const res = await monitor.fetch('rates', 'https://api.example.com/rates', {}, { timeoutMs: 5000, expect: { shape: { rate: 'number' } } });`;
+
+export const ROUTE_SNIPPETS = {
+  vercel: {
+    file: 'app/api/rates/route.ts',
+    code: `import { after } from 'next/server';
+${FILE_IMPORT}
+
+const monitor = createMonitor({ getEnv: (name) => process.env[name], waitUntil: (promise) => after(promise) });
+let addressCheck: Promise<string[]> | undefined;
+
+// name = the route as you declared it, never a real address with ids in it.
+export const GET = monitor.route({ name: '/api/rates', shape: true }, async () => {
+  addressCheck ??= monitor.checkConfig({ urls: { APP_URL: process.env.APP_URL } });
+  await addressCheck;
+${OUTSIDE_CALL}
+  return Response.json(await res.json());
+});`,
+  },
+  custom: {
+    file: 'server.js (Express shown)',
+    code: `import express from 'express';
+${FILE_IMPORT}
+
+const app = express(); // use your existing app
+const monitor = createMonitor({ getEnv: (name) => process.env[name] });
+await monitor.checkConfig({ urls: { APP_URL: process.env.APP_URL } });
+
+app.use(monitor.express({ shape: true })); // BEFORE your routes
+// Fastify instead: await app.register(monitor.fastify({ shape: true }));
+
+app.get('/api/rates', async (req, response) => {
+${OUTSIDE_CALL}
+  response.status(res.ok ? 200 : 502).json(await res.json());
+});`,
+  },
+};
+
+export function routePrompt(workflow, builder) {
+  const vercel = workflow === 'vercel';
+  return [
+    'Add Signal API route monitoring using the file signal-sdk.mjs that I added to this project. Do not swap in another package and do not write the library yourself. If the file is missing, stop and ask me for it.',
+    vercel
+      ? "Wrap each API route handler with monitor.route({ name, shape: true }, handler). name is the declared route template, never a real path. Pass waitUntil: (promise) => after(promise), with after imported from 'next/server'."
+      : 'Add app.use(monitor.express({ shape: true })) before the routes (Fastify: await app.register(monitor.fastify({ shape: true }))).',
+    'For calls to outside APIs use monitor.fetch(label, url, init, { timeoutMs, expect }) and describe only the keys the app really reads.',
+    'List the public addresses the app uses with monitor.checkConfig({ urls: { APP_URL: ... } }).',
+    'Do not change business logic, responses or error handling. Never log or send request bodies or keys.',
+    'Read SIGNAL_API_KEY and SIGNAL_INGEST_URL from server-side environment variables. Never use them in browser code.',
+    BUILDER_NOTE[builder] ?? '',
+    '',
+    'Pattern to follow:',
+    (ROUTE_SNIPPETS[workflow] ?? ROUTE_SNIPPETS.custom).code,
+  ].join('\n');
+}
+
 export const CHECK_SNIPPET = `// Run once from server code (a temporary route or script), then remove it.
 console.log(await monitor.ping());          // key and URL work
 console.log(await monitor.sendTestEvent()); // one test delivery`;

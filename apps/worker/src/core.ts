@@ -4,7 +4,7 @@ import { CircuitBreaker } from './alerts/breaker';
 import { mailHandler } from './alerts/send';
 import { createEmailSender } from './alerts/sender';
 import type { DetectContext } from './detectors';
-import { alertHandler, configHandler, detectHandler, monitorHandler, readinessHandler } from './handlers';
+import { alertHandler, configHandler, detectHandler, monitorHandler, readinessHandler, routeHandler } from './handlers';
 import type { QueueSpec } from './runner';
 
 /**
@@ -22,6 +22,7 @@ export function createCoreWiring(o: { config: WorkerConfig; pool: Pool; logger: 
     detect: { handler: detectHandler(pool, detectCtx, config.readiness.debounceMs), concurrency: config.detectConcurrency },
     readiness: { handler: readinessHandler(pool, { clock: systemClock, windowMs: config.readiness.windowMs }), concurrency: 1 },
     config: { handler: configHandler(pool, { clock: systemClock, logger }), concurrency: 1 },
+    route: { handler: routeHandler(pool, { clock: systemClock, logger }), concurrency: 1 },
     alert: { handler: alertHandler(pool, { clock: systemClock, settings: config.alerts, logger }), concurrency: config.alertConcurrency },
     monitor: { handler: monitorHandler(pool, { clock: systemClock, logger }), concurrency: config.monitorConcurrency },
   };

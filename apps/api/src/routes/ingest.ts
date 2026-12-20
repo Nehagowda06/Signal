@@ -98,6 +98,7 @@ export function ingestRoutes(scope: FastifyInstance, deps: IngestDeps): void {
 
     const now = clock.now();
     let configOverflow: number;
+    let requestOverflow: number;
     try {
       // 202 only AFTER commit (I7): any throw below → no 2xx, nothing persisted.
       const applied = await withIngestTx(pool, identity, (tx) =>
@@ -110,6 +111,7 @@ export function ingestRoutes(scope: FastifyInstance, deps: IngestDeps): void {
         }),
       );
       configOverflow = applied.configOverflow;
+      requestOverflow = applied.requestOverflow;
     } catch (err) {
       if ((err as { code?: unknown }).code === 'quota_exceeded') {
         try {
@@ -123,6 +125,7 @@ export function ingestRoutes(scope: FastifyInstance, deps: IngestDeps): void {
       throw err;
     }
     if (configOverflow > 0) metrics.rejected('config_name_overflow', configOverflow); // I14: over the per-environment cap, visible not silent
+    if (requestOverflow > 0) metrics.rejected('request_quota', requestOverflow); // I14: route telemetry over the daily cap
     metrics.accepted(valid.length);
     metrics.rejected('invalid_record', rejected);
     return reply.status(202).send({ accepted: valid.length, rejected, results });

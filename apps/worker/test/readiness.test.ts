@@ -58,7 +58,17 @@ describe('readiness after relevant events', () => {
       receiving_data: 'pass', signature_verified: 'pass', mode_consistent: 'pass',
       outbound_timeouts: 'unknown', outcomes_reported: 'pass', no_incomplete: 'pass', gateway_open: 'pass',
       writes_allowed: 'unknown', settings_present: 'unknown', applied_once: 'unknown',
+      public_addresses: 'unknown', routes_in_time: 'unknown', cors_allows_site: 'unknown', redirects_consistent: 'unknown', sign_in_failures: 'unknown', responses_consistent: 'unknown',
     });
+  });
+
+  it('workflow B and C checks read the owner\'s own rows: redirect settings and route counts', async () => {
+    const t = await createTestTenant(env.api, 'live');
+    await env.q("INSERT INTO oauth_configs (project_id, environment_id, app_origin, redirect_uris, updated_at) VALUES ($1, $2, 'https://app.example.com', ARRAY['http://localhost:3000/cb'], $3)", [t.projectId, t.environmentId, NOW.toISOString()]);
+    await env.q("INSERT INTO route_stats (project_id, environment_id, deploy_env, route, method, bucket, total, ok) VALUES ($1, $2, 'production', '/a', 'GET', $3, 25, 25)", [t.projectId, t.environmentId, NOW.toISOString()]);
+    await env.q("INSERT INTO route_shapes (project_id, environment_id, deploy_env, route, method, status_class, family, keys, total, first_seen_at, last_seen_at) VALUES ($1, $2, 'production', '/a', 'GET', 2, 'json_other', 'a:string', 1, $3, $3)", [t.projectId, t.environmentId, NOW.toISOString()]);
+    const run = await withUserTx(env.api, t.userId, (tx) => runReadiness(tx, { projectId: t.projectId, env: 'live', now: at(1000), windowMs: WINDOW }));
+    expect(Object.fromEntries(run.map((r) => [r.checkId, r.status]))).toMatchObject({ redirects_consistent: 'fail', routes_in_time: 'pass', sign_in_failures: 'pass', responses_consistent: 'pass' });
   });
 
   it('on demand: rejected signature fails the check; another user reads nothing; older data leaves the window', async () => {

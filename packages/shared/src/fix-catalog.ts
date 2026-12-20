@@ -9,14 +9,18 @@ export const FIX_CATALOG_VERSION = 2;
 export const FIX_CODES = [
   'SIG_INVALID', 'SIG_MISSING_HEADER', 'SIG_BODY_NOT_RAW', 'SIG_TIMESTAMP_TOLERANCE', 'SIG_UNVERIFIED',
   'PROC_UNHANDLED', 'PROC_STEP_FAILED', 'PROC_DB_ERROR', 'PROC_DB_ZERO_ROWS', 'PROC_STEP_MISSING', 'PROC_INCOMPLETE', 'PROC_SLOW',
-  'ENV_VAR_MISSING',
+  'ENV_VAR_MISSING', 'ENV_PUBLIC_PREFIX_SECRET', 'ENV_URL_SUSPECT', 'ENV_OAUTH_MISMATCH',
   'DUP_DOUBLE_PROCESSED',
   'ENV_MODE_MISMATCH',
   'NET_NO_TIMEOUT', 'NET_TIMEOUT', 'NET_HTTP_ERROR', 'NET_SLOW',
   'MON_DOWN_STATUS', 'MON_SLOW', 'MON_ASSERT_FAIL', 'MON_DNS', 'MON_TLS', 'MON_UNREACHABLE', 'MON_RESPONSE', 'MON_BLOCKED', 'MON_INTERNAL', 'MON_FAILED',
+  // CORS checks (P3.6).
+  'NET_UNEXPECTED_REPLY', 'NET_HTML_REPLY', 'NET_CORS_PREFLIGHT', 'NET_CORS_ORIGIN', 'NET_CORS_CREDENTIALS', 'NET_CORS_ALLOW',
+  // API routes (P3.1, P4.2, P4.3).
+  'PROC_ROUTE_ERRORS', 'PROC_ROUTE_SLOW', 'PROC_ROUTE_INCOMPLETE', 'PROC_AUTH_SPIKE', 'PROC_RESPONSE_SHAPE',
   // Readiness checks (P1.11).
   'CFG_NOT_RECEIVING', 'CFG_SIGNATURE_UNVERIFIED', 'CFG_MODE_MIXED', 'CFG_NO_TIMEOUT', 'CFG_OUTCOME_MISSING', 'CFG_INCOMPLETE',
-  'CFG_GATEWAY_BLOCKED', 'CFG_WRITES_BLOCKED', 'CFG_ENV_MISSING', 'CFG_NOT_IDEMPOTENT',
+  'CFG_GATEWAY_BLOCKED', 'CFG_WRITES_BLOCKED', 'CFG_ENV_MISSING', 'CFG_NOT_IDEMPOTENT', 'CFG_ADDRESS_NOT_PUBLIC', 'CFG_ROUTE_TOO_SLOW', 'CFG_CORS_BLOCKED', 'CFG_REDIRECT_MISMATCH', 'CFG_SIGNIN_FAILING', 'CFG_RESPONSE_MIXED',
 ] as const;
 export type FixCode = (typeof FIX_CODES)[number];
 
@@ -41,6 +45,12 @@ export interface Hint {
   /** The classifier could not name a specific cause: the text stays general on purpose. */
   generic?: boolean;
 }
+
+const CORS_FIELDS: Hint['fields'] = [
+  ['monitor', 'Monitor'], ['target_host', 'Host'], ['origin', 'Your site (origin)'], ['received', 'Server sent'], ['last_status', 'Status'], ['consecutive_failures', 'Failed checks in a row'],
+];
+
+const ROUTE_FIELDS: Hint['fields'] = [['route', 'Route'], ['deploy_env', 'Deployment'], ['requests', 'Requests'], ['window_minutes', 'In minutes'], ['release', 'Release']];
 
 const WEBHOOK_FIELDS = [['provider', 'Provider'], ['event_type', 'Event type']] as const;
 const ERROR_FIELDS = [['error_class', 'Error type'], ['error_code', 'Error code'], ['error_message', 'Error message']] as const;
@@ -260,8 +270,52 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
       'Check the spelling and case against the name in the code.',
       'Call the function again (or wait for its next start) and check that this incident clears.',
     ],
-    fields: [['name', 'Variable name'], ['reported_at', 'Reported at']],
+    fields: [['name', 'Variable name'], ['deploy_env', 'Reported by'], ['reported_at', 'Reported at']],
     notes: SECRET_NOTES,
+  },
+  ENV_PUBLIC_PREFIX_SECRET: {
+    title: 'A secret may be visible to everyone who opens your site',
+    observed: 'Your app reported a setting whose name starts with a browser-visible prefix and reads like a secret. Only the name was sent.',
+    causes: [
+      'The variable was given a public prefix (NEXT_PUBLIC_, VITE_ or similar) so that code in the browser could read it, which also publishes its value.',
+      'The value behind the name may be harmless: Signal judges the name only and never sees the value.',
+    ],
+    steps: [
+      'Look at what the value is. If it is a secret, treat it as leaked: create a new one at the provider and revoke the old one.',
+      'Rename the variable without the public prefix and use it only in server code (a route handler or server function).',
+      'Deploy again, then close this incident.',
+    ],
+    fields: [['name', 'Variable name'], ['deploy_env', 'Reported by'], ['reported_at', 'Reported at']],
+  },
+  ENV_URL_SUSPECT: {
+    title: 'A web address in your settings looks wrong for where the app runs',
+    observed: 'Your app reported the host name and scheme of an address in its settings. Signal never sees the path or the value, and cannot see the address registered at your payment or email provider.',
+    causes: [
+      'A local or tunnel address was left over from development.',
+      'A preview address was used where the published address belongs.',
+      'The address uses http where https is needed.',
+    ],
+    steps: [
+      'Change the setting with the label shown to your published https address, for this deployment.',
+      'Check the matching address at the provider by hand (webhook endpoint, redirect address): Signal cannot read it.',
+      'Deploy or restart, so the app reports the new address and this incident clears.',
+    ],
+    fields: [['label', 'Setting'], ['host', 'Host name'], ['reason', 'Why it looks wrong'], ['deploy_env', 'Reported by'], ['reported_at', 'Reported at']],
+  },
+  ENV_OAUTH_MISMATCH: {
+    title: 'Your sign-in redirect settings do not match each other',
+    observed: 'The redirect addresses you entered in Signal include none that fits the app address you entered. This compares your entries only: Signal has not looked at your sign-in provider.',
+    causes: [
+      'The redirect address at the provider still points at a development or preview address.',
+      'http was registered where the app uses https, or www is present on one side only.',
+      'The path differs, sometimes only by a slash at the end.',
+    ],
+    steps: [
+      'At your sign-in provider, add the exact redirect address your app sends: scheme, host and path.',
+      'Set the same address in your app’s settings for the published site, then deploy.',
+      'Update the entries in Signal to match, and try signing in yourself.',
+    ],
+    fields: [['app_origin', 'Your app'], ['registered', 'Registered address'], ['reason', 'What does not match']],
   },
   PROC_INCOMPLETE: {
     title: 'A webhook started processing and never finished',
@@ -370,6 +424,127 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     ],
     fields: [...WEBHOOK_FIELDS, ...HOST_FIELD, ['ms', 'Time (ms)'], ['threshold_ms', 'Slow threshold (ms)']],
     notes: BACKGROUND_NOTES,
+  },
+  NET_CORS_PREFLIGHT: {
+    title: 'Your API refused the browser’s permission request',
+    observed: 'Signal sent the preflight (OPTIONS) request a browser sends before calling your API, and it was not answered with success.',
+    causes: [
+      'A sign-in check or middleware also runs for OPTIONS requests and answers 401 or 403.',
+      'The route has no OPTIONS handler and answers 404 or 405.',
+      'A redirect answers the preflight, which browsers refuse.',
+    ],
+    steps: [
+      'Let OPTIONS requests through before any sign-in check.',
+      'Answer OPTIONS on this route with status 204 and the Access-Control-Allow-* headers.',
+      'Run the check again. This is a check from Signal’s server: also try it in the browser.',
+    ],
+    fields: CORS_FIELDS,
+  },
+  NET_CORS_ORIGIN: {
+    title: 'Your API does not allow your site’s address',
+    observed: 'The answer had no Access-Control-Allow-Origin header for your origin, or a different value.',
+    causes: [
+      'CORS is not set up on this route, or only for the development address.',
+      'The allowed value differs in a small way: a trailing slash, http for https, or www missing.',
+    ],
+    steps: [
+      'Return Access-Control-Allow-Origin with exactly the origin shown, without a trailing slash.',
+      'If you allow several origins, pick the matching one per request and send Vary: Origin.',
+      'Run the check again.',
+    ],
+    fields: CORS_FIELDS,
+  },
+  NET_CORS_CREDENTIALS: {
+    title: 'Your API refuses requests that carry sign-in cookies',
+    observed: 'The monitor says your page sends credentials, and the answer does not permit that.',
+    causes: [
+      'Access-Control-Allow-Origin is * , which browsers refuse together with credentials.',
+      'Access-Control-Allow-Credentials: true is missing.',
+    ],
+    steps: ['Name the exact origin instead of * and send Access-Control-Allow-Credentials: true.', 'Run the check again.'],
+    fields: CORS_FIELDS,
+  },
+  NET_CORS_ALLOW: {
+    title: 'Your API does not allow this method or header',
+    observed: 'The preflight answer did not list the method or a header your page sends.',
+    causes: ['Access-Control-Allow-Methods or Access-Control-Allow-Headers is missing an entry, often authorization or content-type.'],
+    steps: ['List the method and every header your page sends in those two response headers.', 'Run the check again.'],
+    fields: CORS_FIELDS,
+  },
+  PROC_ROUTE_ERRORS: {
+    title: 'One of your API routes is failing',
+    observed: 'Your app reported that this route answered with a server error (5xx), or threw, several times in a short period.',
+    causes: [
+      'An error your code does not catch, often from a missing setting or a failed database write.',
+      'A change in the latest deployment.',
+      'A service the route calls is failing.',
+    ],
+    steps: [
+      'Open your host’s logs for this route at the time shown and read the first error.',
+      'Catch the error, log it, and answer with a clear status.',
+      'Deploy and repeat the request. The problem closes once the route answers without server errors.',
+    ],
+    fields: [...ROUTE_FIELDS, ['errors', 'Server errors'], ['error_code', 'Last error']],
+  },
+  PROC_ROUTE_SLOW: {
+    title: 'An API route is close to its time limit',
+    observed: 'Requests to this route took at least 80% of the maximum time you declared for it.',
+    causes: ['Slow calls made one after another.', 'A database query without an index.', 'Work that should run after the answer is sent.'],
+    steps: ['Time each step of the route and find the slow one.', 'Run independent calls in parallel, or move later work to the background.', 'Raise the time limit only if the work is really needed before answering.'],
+    fields: [...ROUTE_FIELDS, ['near_timeout', 'Close to the limit']],
+  },
+  PROC_ROUTE_INCOMPLETE: {
+    title: 'An API request started and never finished',
+    observed: 'Your app reported that a request started, and no end was reported within its time limit.',
+    causes: [
+      'Possibly the platform stopped the function at its time limit.',
+      'Possibly the process crashed or restarted.',
+      'Possibly only the report was lost on the way to Signal.',
+    ],
+    steps: ['Look in your host’s logs for a timeout or crash at this time.', 'Set a timeout on every call the route makes.', 'Declare the route’s maximum duration so Signal waits the right time.'],
+    fields: [...ROUTE_FIELDS, ['unfinished', 'Never finished']],
+  },
+  PROC_AUTH_SPIKE: {
+    title: 'Sign-in is being refused far more than usual',
+    observed: 'The share of requests answered 401 or 403 on this route is far above what it was before.',
+    causes: [
+      'Possibly a secret or key is missing or different in this deployment.',
+      'Possibly the token issuer or audience does not match this address.',
+      'Possibly cookies are not sent: check domain, SameSite and Secure, or CORS credentials.',
+      'Possibly the server clock differs from the one that issued the token.',
+      'Or someone is simply trying wrong credentials.',
+    ],
+    steps: ['Try to sign in on the deployed app yourself.', 'Compare the sign-in settings of this deployment with the one that works.', 'Read the refusal reason in your host’s logs.'],
+    fields: [...ROUTE_FIELDS, ['refused', 'Refused'], ['usual_percent', 'Usual share %']],
+  },
+  PROC_RESPONSE_SHAPE: {
+    title: 'An API route answers in two different shapes',
+    observed: 'Answers with the same status class from this route had different structures.',
+    causes: ['Two code paths build the answer differently.', 'An error page (HTML) is returned where JSON is expected.', 'Errors are sometimes { error } and sometimes { message }.'],
+    steps: ['Build every answer of this route through one helper.', 'Return JSON with the same keys for success, and one error shape for failures.', 'Deploy and call the route again.'],
+    fields: [['route', 'Route'], ['deploy_env', 'Deployment'], ['status_class', 'Status class'], ['shapes', 'Shapes seen']],
+  },
+  NET_UNEXPECTED_REPLY: {
+    title: 'An outside API did not answer as your app expects',
+    observed: 'Your app compared the reply with what it expects, and they differed twice in a row. Only the status, content type and key names were reported.',
+    causes: [
+      'The API changed a field, or answers differently for this account or API version.',
+      'The call is being refused: an expired key, a limit reached or a wrong address.',
+      'The service has a problem of its own.',
+    ],
+    steps: [
+      'Make the same call by hand with a test key and read the reply.',
+      'Check the status and the missing key names shown against the API’s current documentation.',
+      'Handle the unexpected reply in code, so a change there cannot break your app silently.',
+    ],
+    fields: [['label', 'Call'], ['host', 'Host'], ['status', 'Status'], ['content_class', 'Reply type'], ['missing', 'Missing keys'], ['extra', 'Unexpected keys'], ['reasons', 'What differed']],
+  },
+  NET_HTML_REPLY: {
+    title: 'An outside API sent a web page where your app expects data',
+    observed: 'The reply was HTML, not JSON. Only the status, content type and key names were reported.',
+    causes: ['The address is wrong and leads to a website or a sign-in page.', 'An error or maintenance page from the service or a proxy in front of it.', 'A firewall or bot check is answering instead of the API.'],
+    steps: ['Open the exact address your app calls (with a test key) and see what the page says.', 'Check the base URL setting for this deployment.', 'Check the content type before parsing the reply, and report a clear error when it is not JSON.'],
+    fields: [['label', 'Call'], ['host', 'Host'], ['status', 'Status'], ['content_class', 'Reply type']],
   },
   MON_DOWN_STATUS: {
     title: 'Your web address answered with an error',
@@ -544,5 +719,47 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     causes: ['The handler does not remember which events it already applied.'],
     steps: ['Save the event id and make the change in one transaction, and skip ids already saved.', 'Open the incident, correct what was applied twice and resolve it.'],
     fields: [['open_incidents', 'Open incidents'], ['repeats_skipped', 'Repeats skipped']],
+  },
+  CFG_ADDRESS_NOT_PUBLIC: {
+    title: 'A deployed setting points at a local or preview address',
+    observed: 'At least one open incident says an address your deployed app reported is not a public production address.',
+    causes: ['A value copied from a local .env file.', 'A preview deployment’s address used in production.'],
+    steps: ['Open the incident to see the setting name and host.', 'Set the public address for that deployment and deploy again.'],
+    fields: [['checked', 'Addresses checked'], ['open_incidents', 'Open incidents']],
+  },
+  CFG_ROUTE_TOO_SLOW: {
+    title: 'An API route is slow or does not finish',
+    observed: 'At least one open incident says a route keeps running close to its time limit, or started and never reported an end.',
+    causes: ['A call to a database or outside service with no timeout.', 'Work that should run after the response or in a background job.'],
+    steps: ['Open the incident to see the route.', 'Add timeouts to the calls it makes, or move slow work out of the request.'],
+    fields: [['requests', 'Requests in the window'], ['open_incidents', 'Open incidents']],
+  },
+  CFG_CORS_BLOCKED: {
+    title: 'A browser would refuse your website’s calls to your API',
+    observed: 'A CORS check of this environment is failing.',
+    causes: ['Your website’s address is not in the API’s allowed list.', 'The preflight (OPTIONS) request is stopped by sign-in middleware.'],
+    steps: ['Open the CORS check on the API monitors page and read what differed.', 'Change the API’s CORS settings and deploy again.'],
+    fields: [['passing', 'Checks passing'], ['failing', 'Checks failing']],
+  },
+  CFG_REDIRECT_MISMATCH: {
+    title: 'Your sign-in redirect settings do not match your website',
+    observed: 'None of the redirect addresses you entered fits your production website address.',
+    causes: ['A local or preview address registered instead of the production one.', 'A different host, http instead of https, or a changed path.'],
+    steps: ['Compare the addresses under Settings → Sign-in redirects with your provider’s settings.', 'Register the production address at the provider, then update Signal.'],
+    fields: [],
+  },
+  CFG_SIGNIN_FAILING: {
+    title: 'More requests than usual are refused at sign-in',
+    observed: 'At least one open incident reports a jump in 401 or 403 answers.',
+    causes: ['A secret, issuer or audience that differs on the deployed app (hypothesis).', 'Cookie domain, SameSite or Secure settings, or CORS without credentials (hypothesis).'],
+    steps: ['Open the incident to see the route and the release.', 'Compare the sign-in settings of that deployment with the one that works.'],
+    fields: [['requests', 'Requests in the window'], ['open_incidents', 'Open incidents']],
+  },
+  CFG_RESPONSE_MIXED: {
+    title: 'An API route answers in more than one shape',
+    observed: 'At least one open incident says one route answers successful or failed requests in different forms.',
+    causes: ['Different code paths build the answer differently.', 'An error page from a framework or proxy instead of your JSON.'],
+    steps: ['Open the incident to see the route and shapes.', 'Return one form for success and one for errors.'],
+    fields: [['routes', 'Routes checked'], ['open_incidents', 'Open incidents']],
   },
 };

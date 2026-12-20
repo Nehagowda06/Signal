@@ -5,11 +5,14 @@ const NONE: ReadinessFacts = {
   lastPingAt: null, lastEventAt: null, recentEvents: 0, validSignatures: 0, invalidSignatures: 0, uncheckedSignatures: 0, livemodeReported: 0,
   envMismatches: 0, calls: 0, callsWithoutTimeout: 0, finished: 0, unfinishedSettled: 0, openIncomplete: 0,
   probe: null, lastVerifiedAt: null, blockedWrites: 0, confirmedWrites: 0, settingsChecked: 0, settingsMissing: 0, repeatsSkipped: 0, openDoubleProcessed: 0,
+  urlsChecked: 0, openUrlIncidents: 0, routeRequests: 0, openRouteTimeouts: 0, corsPassing: 0, corsFailing: 0, redirectsInconsistent: null,
+  openAuthSpikes: 0, shapedRoutes: 0, openShapeIncidents: 0,
 };
 const T = '2026-06-01T12:00:00.000Z';
 const GOOD: ReadinessFacts = {
   ...NONE, lastPingAt: T, lastEventAt: T, recentEvents: 3, validSignatures: 3, livemodeReported: 3, calls: 2, finished: 3,
   lastVerifiedAt: T, confirmedWrites: 2, settingsChecked: 3, repeatsSkipped: 1,
+  urlsChecked: 2, routeRequests: 40, corsPassing: 1, redirectsInconsistent: false, shapedRoutes: 2,
 };
 const probe = (status: number, checkedAt = T) => ({ checkedAt, class: 'pass' as const, status, errorCode: null });
 const statuses = (f: ReadinessFacts): Record<string, ReadinessStatus> => Object.fromEntries(evaluateReadiness(f).map((r) => [r.id, r.status]));
@@ -23,6 +26,7 @@ describe('readiness checks (P1.11)', () => {
     expect(statuses(NONE)).toEqual({
       receiving_data: 'fail', signature_verified: 'unknown', mode_consistent: 'unknown', outbound_timeouts: 'unknown', outcomes_reported: 'unknown', no_incomplete: 'unknown',
       gateway_open: 'unknown', writes_allowed: 'unknown', settings_present: 'unknown', applied_once: 'unknown',
+      public_addresses: 'unknown', routes_in_time: 'unknown', cors_allows_site: 'unknown', redirects_consistent: 'unknown', sign_in_failures: 'unknown', responses_consistent: 'unknown',
     });
   });
 
@@ -46,6 +50,13 @@ describe('readiness checks (P1.11)', () => {
     ['settings_present', { ...GOOD, settingsMissing: 1 }, 'fail'],
     ['applied_once', { ...GOOD, openDoubleProcessed: 1 }, 'fail'],
     ['applied_once', { ...GOOD, repeatsSkipped: 0 }, 'unknown'], // never saw a repeat: no claim
+    ['public_addresses', { ...GOOD, openUrlIncidents: 1 }, 'fail'],
+    ['routes_in_time', { ...GOOD, openRouteTimeouts: 1 }, 'fail'],
+    ['cors_allows_site', { ...GOOD, corsFailing: 1 }, 'fail'],
+    ['redirects_consistent', { ...GOOD, redirectsInconsistent: true }, 'fail'],
+    ['sign_in_failures', { ...GOOD, openAuthSpikes: 1 }, 'fail'],
+    ['sign_in_failures', { ...GOOD, routeRequests: 19 }, 'unknown'],
+    ['responses_consistent', { ...GOOD, openShapeIncidents: 1 }, 'fail'],
   ] as const)('%s with %o → %s', (id, patch, expected) => {
     expect(statuses({ ...NONE, ...patch })[id]).toBe(expected);
   });

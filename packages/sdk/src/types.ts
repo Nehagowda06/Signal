@@ -54,6 +54,15 @@ export interface Internals {
 
 export interface WebhookOptions {
   provider: Provider;
+  /** Reads event identity for a provider whose events are not Stripe-shaped. Its `id` replaces `provider`. */
+  adapter?: ProviderAdapter;
+}
+
+/** A provider plugged in from outside (P4.6): no change to the SDK is needed to add one. */
+export interface ProviderAdapter {
+  id: Provider;
+  /** Identity from what YOUR verifier returned. Return undefined when there is none. */
+  extractMeta: (verified: unknown) => EventMeta | undefined;
 }
 
 export interface VerifyOptions<T = unknown> {
@@ -75,9 +84,20 @@ export interface EventMeta {
   synthetic?: boolean;
 }
 
+/** What your app needs an outside API to answer. Judged in your app; only the verdict and key names are reported. */
+export interface Expectation {
+  /** Accepted statuses. Default: any 2xx. */
+  status?: readonly number[];
+  contentType?: 'json';
+  /** Keys that must be there, with their type: `{ id: 'string', 'data.items[].price': 'number' }`. */
+  shape?: Readonly<Record<string, 'string' | 'number' | 'boolean' | 'object' | 'array' | 'null'>>;
+}
+
 export interface FetchOptions {
   /** Opt-in: abort after N ms (the SDK never changes your timeouts unless you ask). */
   timeoutMs?: number;
+  /** Report when the reply is not what your app expects. */
+  expect?: Expectation;
 }
 
 export interface DbOptions {
@@ -106,6 +126,49 @@ export interface WebhookContext {
 
 /** Reads one environment variable: `(n) => Deno.env.get(n)` / `(n) => process.env[n]`. May throw (e.g. a runtime without permission): that name is then not judged. */
 export type EnvGetter = (name: string) => string | undefined;
+
+export interface ConfigSpec {
+  /** Names of environment variables the app needs. */
+  env?: readonly string[];
+  /** Addresses from your settings, keyed by a label you choose. Only the host name and scheme are sent. */
+  urls?: Readonly<Record<string, string | undefined>>;
+}
+
+export interface RouteAdapterOptions {
+  /** Also report the STRUCTURE of JSON answers (key names and types, never values), to spot mixed response shapes. Default false. */
+  shape?: boolean;
+  /** Your platform's time limit for one request, in seconds. Lets Signal warn when you get close and notice killed requests. */
+  maxDurationSeconds?: number;
+}
+
+export interface RouteOptions extends RouteAdapterOptions {
+  /** The route as declared, e.g. `/api/users/[id]` or `/users/:id`. Never a real path with ids in it. */
+  name: string;
+}
+
+/** What the Fastify hooks read from its request and reply. */
+export interface FastifyRequestLike extends NodeRequestLike {
+  routeOptions?: { url?: string } | undefined;
+  routerPath?: string | undefined;
+}
+
+/** The parts of a Node / Express request and response the adapters read. Duck-typed: the SDK imports nothing. */
+export interface NodeRequestLike {
+  method?: string | undefined;
+  baseUrl?: string | undefined;
+  route?: { path?: unknown } | undefined;
+}
+export interface NodeResponseLike {
+  statusCode?: number | undefined;
+  once(event: string, listener: () => void): unknown;
+  getHeader?(name: string): unknown;
+  /** Express's and Next's `res.json`: only watched when `shape` is on. */
+  json?: unknown;
+}
+export interface FastifyLike {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- hook signatures differ per hook name
+  addHook(name: string, hook: (...args: any[]) => void): unknown;
+}
 
 export interface FlushResult {
   /** Records still buffered or in flight when flush returned. */
@@ -148,11 +211,34 @@ export interface Monitor {
    */
   edge<A extends unknown[], R>(options: WebhookOptions, handler: (request: Request, ctx: WebhookContext, ...rest: A) => R | Promise<R>): (request: Request, ...rest: A) => Promise<R>;
   /**
+   * Track an API route that takes a `Request` and returns a `Response` (Next.js App Router, Edge, Hono):
+   * `export const POST = monitor.route({ name: '/api/pay' }, handler)`. Reports route, method, status and time. Never the path, query or body.
+   * Your Response and your errors pass through untouched. On serverless, pass `waitUntil` so reporting does not delay answers.
+   */
+  route<A extends unknown[], R>(options: RouteOptions, handler: (request: Request, ...rest: A) => R | Promise<R>): (request: Request, ...rest: A) => Promise<R>;
+  /** Same for a plain Node handler `(req, res)`, e.g. a Next.js Pages Router API route. */
+  nodeRoute<Q extends NodeRequestLike, S extends NodeResponseLike, R>(options: RouteOptions, handler: (req: Q, res: S) => R): (req: Q, res: S) => R;
+  /** Express middleware for every route: `app.use(monitor.express())` before your routes. Uses the route template Express matched. */
+  express(options?: RouteAdapterOptions): (req: NodeRequestLike, res: NodeResponseLike, next: (err?: unknown) => void) => void;
+  /** Fastify plugin for every route: `await app.register(monitor.fastify())`. */
+  fastify(options?: RouteAdapterOptions): (app: FastifyLike, opts: unknown, done: () => void) => void;
+  /**
    * Checks that these environment variables have a value (not undefined, not empty) and reports which do not: NAMES only, never values.
    * Call it once when your function starts: `const missing = await monitor.requireEnv(['STRIPE_SECRET_KEY'], (n) => Deno.env.get(n))`.
    * Without `getter` it uses the `getEnv` option. A name the getter throws on is not judged. Returns the missing names; never throws.
    */
   requireEnv(names: readonly string[], getter?: EnvGetter): Promise<string[]>;
+  /**
+   * Like requireEnv, and also checks addresses: Signal flags a localhost, tunnel, preview or http address where the app is deployed.
+   * Sends names, labels, host names and schemes: never a value, path, query or credential. Returns the missing names; never throws.
+   * `await monitor.checkConfig({ env: ['STRIPE_SECRET_KEY'], urls: { APP_URL: process.env.APP_URL } })`
+   */
+  checkConfig(spec: ConfigSpec, getter?: EnvGetter): Promise<string[]>;
+  /**
+   * fetch() for calls outside a webhook handler that you want checked: `await monitor.fetch('rates', url, {}, { expect: { shape: { rate: 'number' } } })`.
+   * The Response and errors are returned untouched.
+   */
+  fetch(label: string, input: string | URL | Request, init?: RequestInit, options?: FetchOptions): Promise<Response>;
   /** Proves the key + URL work and which environment the key feeds. Never throws. */
   ping(): Promise<PingResult>;
   /** Sends one synthetic delivery (ignored by detectors) and waits for the server to accept it. Never throws. */

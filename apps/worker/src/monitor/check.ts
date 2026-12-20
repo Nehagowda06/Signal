@@ -1,5 +1,5 @@
 import type { CheckOutcome, DueMonitor } from '@signal/db';
-import { evaluateAssertions, preflightError, receivedOrigin, responseError, statusMatches, type AssertionResult, type CorsErrorCode, type CorsSpec } from '@signal/shared';
+import { evaluateAssertions, needsPreflight, preflightError, receivedOrigin, responseError, statusMatches, type AssertionResult, type CorsErrorCode, type CorsSpec } from '@signal/shared';
 import type { FetchFailure, SafeFetch } from './safe-fetch';
 
 const fetchFailed = (r: { code: FetchFailure; status: number | null; ms: number }): CheckOutcome => {
@@ -9,10 +9,13 @@ const fetchFailed = (r: { code: FetchFailure; status: number | null; ms: number 
 };
 
 /**
- * P3.6: for each declared origin, the preflight and (for GET) the real request. One result row per origin (`i` = its index,
- * `actual` = the Allow-Origin the server sent). The first problem is the check's error. Status is judged on the preflight only.
+ * P3.6: for each declared origin, the preflight when a browser would send one, and (for GET) the real request. One result row per origin (`i` = its index,
+ * `actual` = the Allow-Origin the server sent). The first problem is the check's error. Status is judged on the
+ * preflight only (without one: on the real answer). A GET with no special headers is sent without a preflight, as a browser does,
+ * so an API that answers OPTIONS with an error is not reported for calls that never ask it.
  */
 async function runCorsCheck(m: DueMonitor, spec: CorsSpec, fetcher: SafeFetch): Promise<CheckOutcome> {
+  const preflight = needsPreflight(spec);
   const results: AssertionResult[] = [];
   let first: { code: CorsErrorCode; status: number } | undefined;
   let status = 0;
@@ -20,15 +23,21 @@ async function runCorsCheck(m: DueMonitor, spec: CorsSpec, fetcher: SafeFetch): 
   for (const [i, origin] of spec.origins.entries()) {
     const ask = (method: 'GET' | 'OPTIONS') =>
       fetcher({ url: m.url, readBody: false, totalMs: m.timeoutMs, cors: { method, origin, requestMethod: spec.method, requestHeaders: spec.headers } });
-    const pre = await ask('OPTIONS');
-    if (!pre.ok) return fetchFailed(pre);
-    status = pre.status;
-    ms = Math.max(ms, pre.ms);
-    let headers = pre.cors ?? { allowOrigin: null, allowCredentials: null, allowMethods: null, allowHeaders: null };
-    let code = preflightError(spec, origin, pre.status, headers);
+    let headers = { allowOrigin: null, allowCredentials: null, allowMethods: null, allowHeaders: null } as NonNullable<Extract<Awaited<ReturnType<SafeFetch>>, { ok: true }>['cors']>;
+    let code: CorsErrorCode | null = null;
+    if (preflight) {
+      const pre = await ask('OPTIONS');
+      if (!pre.ok) return fetchFailed(pre);
+      status = pre.status;
+      ms = Math.max(ms, pre.ms);
+      headers = pre.cors ?? headers;
+      code = preflightError(spec, origin, pre.status, headers);
+    }
     if (code === null && spec.method === 'GET') {
       const real = await ask('GET');
       if (!real.ok) return fetchFailed(real);
+      if (!preflight) status = real.status;
+      ms = Math.max(ms, real.ms);
       headers = real.cors ?? headers;
       code = responseError(spec, origin, headers);
     }

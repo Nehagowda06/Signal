@@ -67,6 +67,15 @@ describe('preflight', () => {
     expect(await runCheck(monitor(port, spec({ method: 'GET' })), fetcherFor(port))).toMatchObject({ class: 'fail', errorCode: 'cors_no_allow_origin' });
     expect(seen.map((r) => r.method)).toEqual(['OPTIONS', 'GET']);
   });
+  it('a plain GET is asked without a preflight, as a browser does: an OPTIONS that fails is not reported', async () => {
+    const port = await serve((req, res) => { res.writeHead(req.method === 'OPTIONS' ? 404 : 401, req.method === 'OPTIONS' ? {} : { 'access-control-allow-origin': ORIGIN }).end(); });
+    expect(await runCheck(monitor(port, spec({ method: 'GET', headers: [] })), fetcherFor(port))).toMatchObject({ class: 'pass', status: 401, errorCode: null });
+    expect(seen.map((r) => r.method)).toEqual(['GET']);
+  });
+  it('a plain GET still needs the answer to allow the origin', async () => {
+    const port = await serve((_q, res) => { res.writeHead(200).end(); });
+    expect(await runCheck(monitor(port, spec({ method: 'GET', headers: ['Accept'] })), fetcherFor(port))).toMatchObject({ class: 'fail', errorCode: 'cors_no_allow_origin', status: 200 });
+  });
   it('each origin is asked; the first that fails names the error', async () => {
     const port = await serve((req, res) => { res.writeHead(204, req.headers.origin === ORIGIN ? GOOD : {}).end(); });
     const out = await runCheck(monitor(port, spec({ origins: [ORIGIN, 'https://www.shop.example.com'] })), fetcherFor(port));

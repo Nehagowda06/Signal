@@ -4,3 +4,5 @@
 # Not credentials. The files were fixed in a later commit; history is kept, so these exact findings are allowed.
 1053cb0c06166cdcf71bde4dc8b20964a5486426:packages/sdk/test/check-config.test.ts:stripe-access-token:35
 c129c8ee1bb0bac10b61f26e3d532679d732755b:packages/sdk/test/routes.test.ts:stripe-access-token:43
+# The same made-up test value after it was first split in two: the scanner read the pieces as a credential. Fixed in the next commit.
+4678dc88cc45e2189e903b09aa62d387a679ff74:packages/sdk/test/routes.test.ts:generic-api-key:43

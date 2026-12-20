@@ -3,11 +3,11 @@
 // Step names Signal knows: it warns when a webhook of the matching event finished without them (expected-step rules).
 // Pasted into customer code: never rename. Kept in step with STARTER in packages/shared (web test pins the parity).
 // The SDK on npm, for Supabase Edge Functions: no file to add. Exact version on purpose; change it only AFTER that version is published.
-export const SDK_IMPORT = 'npm:@signal-sdk/monitor@0.1.0';
+export const SDK_IMPORT = 'npm:@signal-sdk/monitor@0.2.0';
 
 // Vercel and Node apps install the same package with npm (their code imports it by name).
 export const SDK_PACKAGE = '@signal-sdk/monitor';
-export const SDK_INSTALL = 'npm install @signal-sdk/monitor@0.1.0';
+export const SDK_INSTALL = 'npm install @signal-sdk/monitor@0.2.0';
 
 export const STEP_NAMES = ['apply_payment', 'sync_subscription', 'revoke_access', 'apply_refund', 'flag_payment_failed', 'email_status_update'];
 
@@ -169,8 +169,8 @@ app.post('/webhooks/github', express.raw({ type: 'application/json' }), async (r
 });`,
 };
 
-// Optional: watch ordinary API routes, outside APIs and public addresses (workflows B and C). These are newer than the npm
-// package ${SDK_PACKAGE} 0.1.0, so the code imports the downloaded file. Switch to the package once a newer version is published.
+// Optional: watch ordinary API routes, outside APIs and public addresses (workflows B and C). The code imports the downloaded
+// file; the npm package has the same calls from 0.2.0.
 const FILE_IMPORT = "import { createMonitor } from './signal-sdk.mjs'; // the downloaded file, in the same folder";
 const OUTSIDE_CALL = `  // An outside API your app calls: say what a good answer looks like. Only key names are ever reported.
   const res = await monitor.fetch('rates', 'https://api.example.com/rates', {}, { timeoutMs: 5000, expect: { shape: { rate: 'number' } } });`;

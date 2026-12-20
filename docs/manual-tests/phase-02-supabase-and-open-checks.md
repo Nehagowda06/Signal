@@ -22,7 +22,7 @@ New tunnel address each restart → update `SIGNAL_INGEST_URL` secret.
 | U1 | Supabase project → Setup step 2 | No "add this file" step; 1 secrets, 2 prompt | |
 | U2 | Read `SIGNAL_INGEST_URL` | Tunnel address, no "this computer only" warning | |
 | U3 | Pick Lovable, Bolt, Claude Code | Guide changes for each; source links open | |
-| U4 | Copy prompt | Has `npm:@signal-sdk/monitor@0.1.0`; no key | |
+| U4 | Copy prompt | Has `npm:@signal-sdk/monitor@0.2.0`; no key | |
 | U5 | "See the code" | Same import; Resend code too | |
 | U6 | Download fallback link | Gets `signal-sdk.mjs` | |
 | U7 | Vercel or custom project → Setup | No file step; "See the code" shows the npm install line | |
@@ -98,7 +98,7 @@ Setup → Resend code. Table: `emails (resend_id text, status text)`.
 | O1 | Live site: home, platform, how it works, integrations, docs | Load; links work | |
 | O2 | Live site: sign up, sign in, reset | Work; project data says not available (API not hosted) | |
 | O3 | Live site `/signal-sdk.mjs` | Downloads a JavaScript file | |
-| O4 | npmjs.com/package/@signal-sdk/monitor | 0.1.0, MIT, README readable | |
+| O4 | npmjs.com/package/@signal-sdk/monitor | 0.2.0, MIT, README readable | |
 | O5 | npm account | Two-factor on; recovery codes saved | |
 | O6 | Supabase settings | "Confirm email" on; custom SMTP works | |
 | O7 | Close tunnel while function runs | App unaffected; those reports are lost (known) | |

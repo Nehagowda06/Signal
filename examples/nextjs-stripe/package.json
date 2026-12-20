@@ -10,7 +10,7 @@
     "test": "node scripts/write-dashboard-snippet.mjs && next build && node --test"
   },
   "dependencies": {
-    "@signal-sdk/monitor": "0.1.0",
+    "@signal-sdk/monitor": "0.2.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

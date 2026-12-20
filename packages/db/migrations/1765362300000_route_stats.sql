@@ -116,6 +116,9 @@ BEGIN
 END $$;
 CREATE POLICY route_stats_owner_select ON route_stats FOR SELECT TO api USING (project_id IN (SELECT id FROM projects WHERE owner_id = app_user_id()));
 
+-- The health check counts these for the project owner too.
+CREATE POLICY route_shapes_owner_select ON route_shapes FOR SELECT TO api USING (project_id IN (SELECT id FROM projects WHERE owner_id = app_user_id()));
+
 CREATE POLICY route_stats_worker_select ON route_stats FOR SELECT TO worker_core USING (project_id = app_project_id());
 CREATE POLICY route_stats_worker_insert ON route_stats FOR INSERT TO worker_core WITH CHECK (project_id = app_project_id());
 CREATE POLICY route_stats_worker_update ON route_stats FOR UPDATE TO worker_core USING (project_id = app_project_id()) WITH CHECK (project_id = app_project_id());

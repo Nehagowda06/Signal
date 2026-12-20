@@ -1,6 +1,6 @@
 // Readiness storage (P1.11): facts for one environment in one query, results upserted. Callers are the dashboard
 // (user tx, ownership checked first) and the core worker (project tx). Evaluation itself is pure (packages/shared).
-import { evaluateReadiness, OUTCOME_SETTLE_MS, PermanentError, type CheckClass, type EnvKind, type ReadinessEvidence, type ReadinessFacts, type ReadinessStatus } from '@signal/shared';
+import { evaluateOauth, evaluateReadiness, OUTCOME_SETTLE_MS, PermanentError, type CheckClass, type EnvKind, type ReadinessEvidence, type ReadinessFacts, type ReadinessStatus } from '@signal/shared';
 import type { PoolClient } from 'pg';
 import { clientOf, type UserTx, type WorkerTx } from './tx';
 
@@ -49,7 +49,30 @@ async function facts(c: PoolClient, environmentId: string, now: Date, windowMs: 
   const probe = (await c.query<{ checked_at: Date | null; last_class: CheckClass | null; last_status: number | null; last_error_code: string | null }>(
     `SELECT last_checked_at AS checked_at, last_class, last_status, last_error_code FROM monitors WHERE environment_id = $1 AND kind = 'endpoint_probe'`,
     [environmentId])).rows[0];
+  // The checks of workflows B and C: counts of what is open and whether anything was looked at.
+  const y = (await c.query<Record<string, number>>(
+    `WITH open AS (SELECT kind FROM incidents WHERE environment_id = $1 AND status IN ('open', 'acknowledged'))
+     SELECT
+       (SELECT count(*)::int FROM config_url_reports WHERE environment_id = $1) AS urls_checked,
+       (SELECT count(*)::int FROM open WHERE kind = 'config_url_suspect') AS open_url,
+       (SELECT coalesce(sum(total), 0)::int FROM route_stats WHERE environment_id = $1 AND bucket >= $2) AS route_requests,
+       (SELECT count(*)::int FROM open WHERE kind IN ('route_slow', 'route_incomplete')) AS open_timeouts,
+       (SELECT count(*)::int FROM monitors WHERE environment_id = $1 AND kind = 'cors_check' AND last_class = 'pass') AS cors_passing,
+       (SELECT count(*)::int FROM monitors WHERE environment_id = $1 AND kind = 'cors_check' AND last_class = 'fail') AS cors_failing,
+       (SELECT count(*)::int FROM open WHERE kind = 'auth_failure_spike') AS open_auth,
+       (SELECT count(DISTINCT (method, route))::int FROM route_shapes WHERE environment_id = $1 AND last_seen_at >= $2) AS shaped_routes,
+       (SELECT count(*)::int FROM open WHERE kind = 'response_inconsistent') AS open_shapes`,
+    [environmentId, new Date(now.getTime() - windowMs).toISOString()])).rows[0];
+  if (!y) throw new Error('readiness query returned no row');
+  const oauth = (await c.query<{ app_origin: string; redirect_uris: string[]; callback_path: string | null; kind: EnvKind }>(
+    `SELECT o.app_origin, o.redirect_uris, o.callback_path, e.kind FROM oauth_configs o JOIN environments e ON e.id = o.environment_id WHERE o.environment_id = $1`,
+    [environmentId])).rows[0];
+  const redirectsInconsistent = oauth === undefined ? null
+    : !evaluateOauth({ appOrigin: oauth.app_origin, redirectUris: oauth.redirect_uris, ...(oauth.callback_path === null ? {} : { callbackPath: oauth.callback_path }) }, oauth.kind).consistent;
   return {
+    urlsChecked: Number(y.urls_checked), openUrlIncidents: Number(y.open_url), routeRequests: Number(y.route_requests), openRouteTimeouts: Number(y.open_timeouts),
+    corsPassing: Number(y.cors_passing), corsFailing: Number(y.cors_failing), redirectsInconsistent, openAuthSpikes: Number(y.open_auth),
+    shapedRoutes: Number(y.shaped_routes), openShapeIncidents: Number(y.open_shapes),
     lastPingAt: iso(x.last_ping_at as Date | null), lastEventAt: iso(x.last_event_at as Date | null), recentEvents: n('recent_events'),
     validSignatures: n('valid_signatures'), invalidSignatures: n('invalid_signatures'), uncheckedSignatures: n('unchecked_signatures'),
     livemodeReported: n('livemode_reported'), envMismatches: n('env_mismatches'), calls: n('calls'), callsWithoutTimeout: n('calls_without_timeout'),

@@ -8953,7 +8953,13 @@
                     "gateway_open",
                     "writes_allowed",
                     "settings_present",
-                    "applied_once"
+                    "applied_once",
+                    "public_addresses",
+                    "routes_in_time",
+                    "cors_allows_site",
+                    "redirects_consistent",
+                    "sign_in_failures",
+                    "responses_consistent"
                   ]
                 },
                 "title": {
@@ -9070,7 +9076,13 @@
                         "CFG_GATEWAY_BLOCKED",
                         "CFG_WRITES_BLOCKED",
                         "CFG_ENV_MISSING",
-                        "CFG_NOT_IDEMPOTENT"
+                        "CFG_NOT_IDEMPOTENT",
+                        "CFG_ADDRESS_NOT_PUBLIC",
+                        "CFG_ROUTE_TOO_SLOW",
+                        "CFG_CORS_BLOCKED",
+                        "CFG_REDIRECT_MISMATCH",
+                        "CFG_SIGNIN_FAILING",
+                        "CFG_RESPONSE_MIXED"
                       ]
                     },
                     {
@@ -10098,7 +10110,13 @@
                   "CFG_GATEWAY_BLOCKED",
                   "CFG_WRITES_BLOCKED",
                   "CFG_ENV_MISSING",
-                  "CFG_NOT_IDEMPOTENT"
+                  "CFG_NOT_IDEMPOTENT",
+                  "CFG_ADDRESS_NOT_PUBLIC",
+                  "CFG_ROUTE_TOO_SLOW",
+                  "CFG_CORS_BLOCKED",
+                  "CFG_REDIRECT_MISMATCH",
+                  "CFG_SIGNIN_FAILING",
+                  "CFG_RESPONSE_MIXED"
                 ]
               },
               "title": {
@@ -10338,7 +10356,13 @@
                   "CFG_GATEWAY_BLOCKED",
                   "CFG_WRITES_BLOCKED",
                   "CFG_ENV_MISSING",
-                  "CFG_NOT_IDEMPOTENT"
+                  "CFG_NOT_IDEMPOTENT",
+                  "CFG_ADDRESS_NOT_PUBLIC",
+                  "CFG_ROUTE_TOO_SLOW",
+                  "CFG_CORS_BLOCKED",
+                  "CFG_REDIRECT_MISMATCH",
+                  "CFG_SIGNIN_FAILING",
+                  "CFG_RESPONSE_MIXED"
                 ]
               },
               "title": {
@@ -10418,7 +10442,13 @@
                   "CFG_GATEWAY_BLOCKED",
                   "CFG_WRITES_BLOCKED",
                   "CFG_ENV_MISSING",
-                  "CFG_NOT_IDEMPOTENT"
+                  "CFG_NOT_IDEMPOTENT",
+                  "CFG_ADDRESS_NOT_PUBLIC",
+                  "CFG_ROUTE_TOO_SLOW",
+                  "CFG_CORS_BLOCKED",
+                  "CFG_REDIRECT_MISMATCH",
+                  "CFG_SIGNIN_FAILING",
+                  "CFG_RESPONSE_MIXED"
                 ]
               },
               "via": {

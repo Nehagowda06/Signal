@@ -20,7 +20,7 @@ export const FIX_CODES = [
   'PROC_ROUTE_ERRORS', 'PROC_ROUTE_SLOW', 'PROC_ROUTE_INCOMPLETE', 'PROC_AUTH_SPIKE', 'PROC_RESPONSE_SHAPE',
   // Readiness checks (P1.11).
   'CFG_NOT_RECEIVING', 'CFG_SIGNATURE_UNVERIFIED', 'CFG_MODE_MIXED', 'CFG_NO_TIMEOUT', 'CFG_OUTCOME_MISSING', 'CFG_INCOMPLETE',
-  'CFG_GATEWAY_BLOCKED', 'CFG_WRITES_BLOCKED', 'CFG_ENV_MISSING', 'CFG_NOT_IDEMPOTENT',
+  'CFG_GATEWAY_BLOCKED', 'CFG_WRITES_BLOCKED', 'CFG_ENV_MISSING', 'CFG_NOT_IDEMPOTENT', 'CFG_ADDRESS_NOT_PUBLIC', 'CFG_ROUTE_TOO_SLOW', 'CFG_CORS_BLOCKED', 'CFG_REDIRECT_MISMATCH', 'CFG_SIGNIN_FAILING', 'CFG_RESPONSE_MIXED',
 ] as const;
 export type FixCode = (typeof FIX_CODES)[number];
 
@@ -719,5 +719,47 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     causes: ['The handler does not remember which events it already applied.'],
     steps: ['Save the event id and make the change in one transaction, and skip ids already saved.', 'Open the incident, correct what was applied twice and resolve it.'],
     fields: [['open_incidents', 'Open incidents'], ['repeats_skipped', 'Repeats skipped']],
+  },
+  CFG_ADDRESS_NOT_PUBLIC: {
+    title: 'A deployed setting points at a local or preview address',
+    observed: 'At least one open incident says an address your deployed app reported is not a public production address.',
+    causes: ['A value copied from a local .env file.', 'A preview deployment’s address used in production.'],
+    steps: ['Open the incident to see the setting name and host.', 'Set the public address for that deployment and deploy again.'],
+    fields: [['checked', 'Addresses checked'], ['open_incidents', 'Open incidents']],
+  },
+  CFG_ROUTE_TOO_SLOW: {
+    title: 'An API route is slow or does not finish',
+    observed: 'At least one open incident says a route keeps running close to its time limit, or started and never reported an end.',
+    causes: ['A call to a database or outside service with no timeout.', 'Work that should run after the response or in a background job.'],
+    steps: ['Open the incident to see the route.', 'Add timeouts to the calls it makes, or move slow work out of the request.'],
+    fields: [['requests', 'Requests in the window'], ['open_incidents', 'Open incidents']],
+  },
+  CFG_CORS_BLOCKED: {
+    title: 'A browser would refuse your website’s calls to your API',
+    observed: 'A CORS check of this environment is failing.',
+    causes: ['Your website’s address is not in the API’s allowed list.', 'The preflight (OPTIONS) request is stopped by sign-in middleware.'],
+    steps: ['Open the CORS check on the API monitors page and read what differed.', 'Change the API’s CORS settings and deploy again.'],
+    fields: [['passing', 'Checks passing'], ['failing', 'Checks failing']],
+  },
+  CFG_REDIRECT_MISMATCH: {
+    title: 'Your sign-in redirect settings do not match your website',
+    observed: 'None of the redirect addresses you entered fits your production website address.',
+    causes: ['A local or preview address registered instead of the production one.', 'A different host, http instead of https, or a changed path.'],
+    steps: ['Compare the addresses under Settings → Sign-in redirects with your provider’s settings.', 'Register the production address at the provider, then update Signal.'],
+    fields: [],
+  },
+  CFG_SIGNIN_FAILING: {
+    title: 'More requests than usual are refused at sign-in',
+    observed: 'At least one open incident reports a jump in 401 or 403 answers.',
+    causes: ['A secret, issuer or audience that differs on the deployed app (hypothesis).', 'Cookie domain, SameSite or Secure settings, or CORS without credentials (hypothesis).'],
+    steps: ['Open the incident to see the route and the release.', 'Compare the sign-in settings of that deployment with the one that works.'],
+    fields: [['requests', 'Requests in the window'], ['open_incidents', 'Open incidents']],
+  },
+  CFG_RESPONSE_MIXED: {
+    title: 'An API route answers in more than one shape',
+    observed: 'At least one open incident says one route answers successful or failed requests in different forms.',
+    causes: ['Different code paths build the answer differently.', 'An error page from a framework or proxy instead of your JSON.'],
+    steps: ['Open the incident to see the route and shapes.', 'Return one form for success and one for errors.'],
+    fields: [['routes', 'Routes checked'], ['open_incidents', 'Open incidents']],
   },
 };

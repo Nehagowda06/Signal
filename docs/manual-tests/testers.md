@@ -70,7 +70,7 @@ Setup step 2 → "See the code" has the GitHub code (or use `examples/express-st
 | D4 | Pause, edit, delete a check | Each takes effect | |
 
 ## H. Settings and address checks
-Needs `checkConfig()`, which the npm package does not have yet: use the downloaded `signal-sdk.mjs` (Setup → "Cannot install packages?"). Example:
+Needs `checkConfig()`: in npm `@signal-sdk/monitor` 0.2.0, or the downloaded `signal-sdk.mjs` (Setup → "Cannot install packages?"). Example:
 
 ```js
 await monitor.checkConfig({
@@ -137,4 +137,4 @@ This compares what you type: Signal does not check your sign-in provider.
 | E1 | Trigger events, then read every page | No names, emails, amounts or card data from your events anywhere | |
 
 ## Not built yet (do not mark as fail)
-Route and error-rate tracking, sign-in failure spikes,  preview vs production error rates, response-shape and third-party API checks.
+A check run right after each deploy, cron job heartbeats, SMS or chat alerts, team accounts.

@@ -9,7 +9,7 @@ export const FIX_CATALOG_VERSION = 2;
 export const FIX_CODES = [
   'SIG_INVALID', 'SIG_MISSING_HEADER', 'SIG_BODY_NOT_RAW', 'SIG_TIMESTAMP_TOLERANCE', 'SIG_UNVERIFIED',
   'PROC_UNHANDLED', 'PROC_STEP_FAILED', 'PROC_DB_ERROR', 'PROC_DB_ZERO_ROWS', 'PROC_STEP_MISSING', 'PROC_INCOMPLETE', 'PROC_SLOW',
-  'ENV_VAR_MISSING', 'ENV_PUBLIC_PREFIX_SECRET', 'ENV_URL_SUSPECT',
+  'ENV_VAR_MISSING', 'ENV_PUBLIC_PREFIX_SECRET', 'ENV_URL_SUSPECT', 'ENV_OAUTH_MISMATCH',
   'DUP_DOUBLE_PROCESSED',
   'ENV_MODE_MISMATCH',
   'NET_NO_TIMEOUT', 'NET_TIMEOUT', 'NET_HTTP_ERROR', 'NET_SLOW',
@@ -297,6 +297,21 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
       'Deploy or restart, so the app reports the new address and this incident clears.',
     ],
     fields: [['label', 'Setting'], ['host', 'Host name'], ['reason', 'Why it looks wrong'], ['deploy_env', 'Reported by'], ['reported_at', 'Reported at']],
+  },
+  ENV_OAUTH_MISMATCH: {
+    title: 'Your sign-in redirect settings do not match each other',
+    observed: 'The redirect addresses you entered in Signal include none that fits the app address you entered. This compares your entries only: Signal has not looked at your sign-in provider.',
+    causes: [
+      'The redirect address at the provider still points at a development or preview address.',
+      'http was registered where the app uses https, or www is present on one side only.',
+      'The path differs, sometimes only by a slash at the end.',
+    ],
+    steps: [
+      'At your sign-in provider, add the exact redirect address your app sends: scheme, host and path.',
+      'Set the same address in your app’s settings for the published site, then deploy.',
+      'Update the entries in Signal to match, and try signing in yourself.',
+    ],
+    fields: [['app_origin', 'Your app'], ['registered', 'Registered address'], ['reason', 'What does not match']],
   },
   PROC_INCOMPLETE: {
     title: 'A webhook started processing and never finished',

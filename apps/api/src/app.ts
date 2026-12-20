@@ -11,6 +11,7 @@ import { alertRoutes } from './routes/alerts';
 import { dashboardRoutes } from './routes/dashboard';
 import { diagnosisRoutes } from './routes/diagnosis';
 import { monitorRoutes } from './routes/monitors';
+import { oauthRoutes } from './routes/oauth';
 import { stepRuleRoutes } from './routes/step-rules';
 import { ingestRoutes } from './routes/ingest';
 import { internalRoutes } from './routes/internal';
@@ -146,6 +147,7 @@ export function buildApp(deps: AppDeps): App {
     alertRoutes(scope, { config, pool, clock });
     monitorRoutes(scope, { config, pool, clock });
     stepRuleRoutes(scope, { config, pool, clock });
+    oauthRoutes(scope, { config, pool, clock });
     diagnosisRoutes(scope, { config, pool, clock });
     dashboardRoutes(scope, { config, pool, clock });
     done();

@@ -2691,6 +2691,338 @@
         }
       }
     },
+    "/v1/projects/{projectId}/environments/{env}/oauth-config": {
+      "get": {
+        "operationId": "getOauthConfig",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "env",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Declared settings and the comparison",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OauthConfigState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putOauthConfig",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Creates or replaces the declared redirect settings of one environment.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "env",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "appOrigin": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "redirectUris": {
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "callbackPath": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "pattern": "^\\/[A-Za-z0-9._~\\-/%]*$"
+                  }
+                },
+                "required": [
+                  "appOrigin",
+                  "redirectUris"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OauthConfigState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteOauthConfig",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "env",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed (also when there was nothing)"
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{projectId}/environments/{env}/diagnosis": {
       "get": {
         "operationId": "getDiagnosis",
@@ -3868,7 +4200,8 @@
                 "email_status_not_applied",
                 "config_url_suspect",
                 "env_public_secret",
-                "cors_misconfig"
+                "cors_misconfig",
+                "oauth_config_inconsistent"
               ]
             },
             "required": true
@@ -4983,7 +5316,8 @@
                 "email_status_not_applied",
                 "config_url_suspect",
                 "env_public_secret",
-                "cors_misconfig"
+                "cors_misconfig",
+                "oauth_config_inconsistent"
               ]
             }
           }
@@ -7364,6 +7698,120 @@
         "additionalProperties": false,
         "description": "A processed delivery of this event type must report every step in `steps` as ok, and one of `anyOf` when it is not empty. `source` auto = switched on by a starter step name; user = set here. `eventType` is exact or a family `prefix.*`."
       },
+      "OauthConfigState": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "appOrigin": {
+                    "type": "string"
+                  },
+                  "redirectUris": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "callbackPath": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "appOrigin",
+                  "redirectUris",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "consistent": {
+                    "type": "boolean"
+                  },
+                  "originIssue": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "local_host",
+                          "tunnel_host",
+                          "preview_host",
+                          "plain_http"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "uris": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "uri": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "local_host",
+                              "tunnel_host",
+                              "preview_host",
+                              "plain_http",
+                              "other_host",
+                              "trailing_slash",
+                              "other_path"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "uri",
+                        "issues"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "consistent",
+                  "originIssue",
+                  "uris"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "config",
+          "result"
+        ],
+        "additionalProperties": false,
+        "description": "What the user declared and whether it agrees with itself. Signal never reads the sign-in provider: this is not a live verification."
+      },
       "Diagnosis": {
         "type": "object",
         "properties": {
@@ -7747,7 +8195,8 @@
               "email_status_not_applied",
               "config_url_suspect",
               "env_public_secret",
-              "cors_misconfig"
+              "cors_misconfig",
+              "oauth_config_inconsistent"
             ]
           },
           "enabled": {
@@ -8275,6 +8724,7 @@
                         "ENV_VAR_MISSING",
                         "ENV_PUBLIC_PREFIX_SECRET",
                         "ENV_URL_SUSPECT",
+                        "ENV_OAUTH_MISMATCH",
                         "DUP_DOUBLE_PROCESSED",
                         "ENV_MODE_MISMATCH",
                         "NET_NO_TIMEOUT",
@@ -8967,7 +9417,8 @@
                     "email_status_not_applied",
                     "config_url_suspect",
                     "env_public_secret",
-                    "cors_misconfig"
+                    "cors_misconfig",
+                    "oauth_config_inconsistent"
                   ]
                 },
                 "status": {
@@ -9062,7 +9513,8 @@
               "email_status_not_applied",
               "config_url_suspect",
               "env_public_secret",
-              "cors_misconfig"
+              "cors_misconfig",
+              "oauth_config_inconsistent"
             ]
           },
           "subjectKey": {
@@ -9185,6 +9637,7 @@
                   "ENV_VAR_MISSING",
                   "ENV_PUBLIC_PREFIX_SECRET",
                   "ENV_URL_SUSPECT",
+                  "ENV_OAUTH_MISMATCH",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",
@@ -9287,7 +9740,8 @@
               "email_status_not_applied",
               "config_url_suspect",
               "env_public_secret",
-              "cors_misconfig"
+              "cors_misconfig",
+              "oauth_config_inconsistent"
             ]
           },
           "subjectKey": {
@@ -9410,6 +9864,7 @@
                   "ENV_VAR_MISSING",
                   "ENV_PUBLIC_PREFIX_SECRET",
                   "ENV_URL_SUSPECT",
+                  "ENV_OAUTH_MISMATCH",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",
@@ -9482,6 +9937,7 @@
                   "ENV_VAR_MISSING",
                   "ENV_PUBLIC_PREFIX_SECRET",
                   "ENV_URL_SUSPECT",
+                  "ENV_OAUTH_MISMATCH",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",

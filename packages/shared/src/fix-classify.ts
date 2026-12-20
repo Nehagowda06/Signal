@@ -127,6 +127,7 @@ const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' |
   env_var_missing: 'ENV_VAR_MISSING',
   env_public_secret: 'ENV_PUBLIC_PREFIX_SECRET',
   config_url_suspect: 'ENV_URL_SUSPECT',
+  oauth_config_inconsistent: 'ENV_OAUTH_MISMATCH',
   unverified: 'SIG_UNVERIFIED',
   double_processed: 'DUP_DOUBLE_PROCESSED',
   incomplete: 'PROC_INCOMPLETE',

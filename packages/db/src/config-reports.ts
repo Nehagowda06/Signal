@@ -1,5 +1,5 @@
 import {
-  CONFIG_LIMITS, looksPublicSecret, PermanentError, urlSuspicion, type DeployEnv, type EnvKind, type EvidenceValue, type Finding, type IncidentKind,
+  CONFIG_LIMITS, evaluateOauth, looksPublicSecret, oauthReason, PermanentError, urlSuspicion, type DeployEnv, type EnvKind, type EvidenceValue, type Finding, type IncidentKind,
   type UrlReason, type UrlScheme,
 } from '@signal/shared';
 import { enqueueAlert, recordFindings } from './detect';
@@ -39,7 +39,7 @@ const REASON_TEXT: Readonly<Record<UrlReason, string>> = {
   plain_http: 'uses http instead of https',
 };
 
-type ConfigKind = Extract<IncidentKind, 'env_var_missing' | 'env_public_secret' | 'config_url_suspect'>;
+type ConfigKind = Extract<IncidentKind, 'env_var_missing' | 'env_public_secret' | 'config_url_suspect' | 'oauth_config_inconsistent'>;
 
 /** A report without a deployment kind is out of date once the same name was reported with one. */
 const current = (legacy: readonly Row[], scoped: readonly DeployRow[]): Row[] =>
@@ -68,7 +68,7 @@ export async function syncConfigIncidents(tx: WorkerTx, environmentId: string, n
   const legacy = current(rows.legacy, rows.scoped);
 
   const findings: Finding[] = [];
-  const clear: Record<ConfigKind, string[]> = { env_var_missing: [], env_public_secret: [], config_url_suspect: [] };
+  const clear: Record<ConfigKind, string[]> = { env_var_missing: [], env_public_secret: [], config_url_suspect: [], oauth_config_inconsistent: [] };
   const add = (kind: ConfigKind, subjectKey: string, linkKey: string, seenAt: Date, severity: Finding['severity'], basis: Finding['basis'], evidence: Record<string, EvidenceValue>): void => {
     findings.push({
       kind, subjectKey, linkKey, severity, basis, confidence: basis === 'evidence' ? 'high' : 'medium', provider: 'config', eventId: null, deliveryId: null, seenAt,
@@ -100,6 +100,17 @@ export async function syncConfigIncidents(tx: WorkerTx, environmentId: string, n
       add('config_url_suspect', subject, `u:${subject}:${u.changed_at.getTime()}`, u.reported_at, 'medium', 'hypothesis',
         { label: u.label, host: u.host, reason: REASON_TEXT[reason], deploy_env: u.deploy_env });
     }
+  }
+
+  // P3.7: one declared redirect setting per environment. No row, or one that fits, resolves; a new save is a new occurrence.
+  const oauth = (await c.query<{ app_origin: string; redirect_uris: string[]; callback_path: string | null; updated_at: Date }>(
+    'SELECT app_origin, redirect_uris, callback_path, updated_at FROM oauth_configs WHERE environment_id = $1 AND project_id = $2', [environmentId, tx.projectId])).rows[0];
+  const checked = oauth === undefined ? null : evaluateOauth(
+    { appOrigin: oauth.app_origin, redirectUris: oauth.redirect_uris, ...(oauth.callback_path === null ? {} : { callbackPath: oauth.callback_path }) }, env);
+  if (oauth === undefined || checked === null || checked.consistent) clear.oauth_config_inconsistent.push('oauth');
+  else {
+    add('oauth_config_inconsistent', 'oauth', `o:${oauth.updated_at.getTime()}`, oauth.updated_at, 'medium', 'hypothesis',
+      { app_origin: oauth.app_origin, registered: [...checked.uris].sort((a, b) => a.issues.length - b.issues.length)[0]?.uri ?? '', reason: oauthReason(checked) });
   }
 
   const result: ConfigSyncResult = { opened: 0, resolved: 0 };

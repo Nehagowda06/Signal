@@ -95,10 +95,19 @@ Use a test key and start the app with `SIGNAL_DEPLOY_ENV=production` (on Vercel 
 | I2 | Give a site address your API does not allow | After two checks: incident "Your API would refuse calls from your site", naming the origin and what the server sent | |
 | I3 | Allow it, wait for the next check | The incident resolves by itself | |
 
+## J. Sign-in redirects (Settings)
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| J1 | Settings → Sign-in redirects. Enter your site address and the redirect address you registered | "These settings fit your app" | |
+| J2 | Change the redirect to a localhost address, save | Warning with the reason, and a problem in Incidents within a minute or two | |
+| J3 | Put the right address back | The problem resolves by itself | |
+
+This compares what you type: Signal does not check your sign-in provider.
+
 ## E. Privacy
 | ID | Do | Expect | P/F |
 |---|---|---|---|
 | E1 | Trigger events, then read every page | No names, emails, amounts or card data from your events anywhere | |
 
 ## Not built yet (do not mark as fail)
-Route and error-rate tracking, sign-in failure spikes, redirect checks, preview vs production error rates, response-shape and third-party API checks.
+Route and error-rate tracking, sign-in failure spikes,  preview vs production error rates, response-shape and third-party API checks.

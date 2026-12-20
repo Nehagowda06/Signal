@@ -85,7 +85,8 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 | P4.5 GitHub | done on the Express path: route in `examples/express-stripe`, dashboard code, prompt line, redelivery step in fix guidance. Not: a configurable event list; severity is the existing `failed` = high |
 | P3.4 env + URL checks | done in code, not deployed: `checkConfig()`, per-deployment reports, address and public-secret incidents, Settings view; migration `1765362000000`. Tunnel and preview host lists hold only shapes their docs state (Lovable preview hosts are not listed there). Not: in the npm package until 0.2.0 is published |
 | P3.6 CORS check | done in code, not deployed: monitor type `cors_check`, safeFetch preflight (GET/OPTIONS, no redirects), incident `cors_misconfig`; migration `1765362100000` (adds a column and lets worker_core read checks of its own project) |
-| P3.1, P3.2, P3.5, P3.7, P3.8, P4.1–P4.4, P4.6–P4.8 | not: request tracking, timeout hints, preview vs production, CORS, OAuth, auth failures, response shapes, third-party checks, adapters, readiness for B/C, guided pages (GitHub done above) |
+| P3.7 OAuth declared-config check | done in code, not deployed: Settings → Sign-in redirects, incident `oauth_config_inconsistent`; migration `1765362200000` (one new table) |
+| P3.1, P3.2, P3.5, P3.8, P4.1–P4.4, P4.6–P4.8 | not: request tracking, timeout hints, preview vs production, CORS, OAuth, auth failures, response shapes, third-party checks, adapters, readiness for B/C, guided pages (GitHub done above) |
 
 ## Lovable trial (2026-12-20)
 - Lovable built a Stripe webhook function, then took the dashboard's prompt unchanged: `npm:@signal-sdk/monitor@0.1.0` loaded and the function deployed. It asked for the two Signal secrets in its own form. Not done: secrets not entered, so no event seen from that app. Bolt not tried.

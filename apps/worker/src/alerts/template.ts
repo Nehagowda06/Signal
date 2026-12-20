@@ -54,6 +54,7 @@ const LABEL: Record<IncidentKind, string> = {
   env_public_secret: 'A secret may be visible in the browser',
   config_url_suspect: 'An address in your settings looks wrong',
   cors_misconfig: 'Your API would refuse calls from your site (CORS)',
+  oauth_config_inconsistent: 'Your sign-in redirect settings do not match',
   email_status_not_applied: 'An email status was reported but not recorded',
 };
 

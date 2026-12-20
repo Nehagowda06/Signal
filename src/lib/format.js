@@ -52,4 +52,5 @@ export const RULE_TEXT = {
   env_public_secret: 'A secret may be visible to visitors of your site.',
   config_url_suspect: 'A web address in your settings looks wrong.',
   cors_misconfig: 'Your API would refuse calls from your website (CORS).',
+  oauth_config_inconsistent: 'Your sign-in redirect settings do not match each other.',
 };

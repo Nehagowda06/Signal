@@ -9,6 +9,7 @@ import { Button, PageHeading, StatusBadge } from '../components/UI';
 import { useAuth, useProjects } from '../context/AppContext';
 import { api } from '../lib/api';
 import { formatTime, label, RULE_TEXT } from '../lib/format';
+import { EMPTY_OAUTH, OAUTH_ISSUE_LABEL, oauthBodyOf, oauthFormOf } from '../lib/oauthForm';
 import { EMPTY_RULE, RULE_SOURCE_TEXT, ruleBodyOf, ruleText, STEP_RULE_PROVIDERS, toggledBody } from '../lib/stepRuleForm';
 import { useLoad, usePages } from '../lib/useLoad';
 import { useToast } from '../lib/useToast';
@@ -113,6 +114,39 @@ function FunctionSettings({ project, env }) {
   </Card>;
 }
 
+function Redirects({ project, env, notify }) {
+  const saved = useLoad(() => api.getOauthConfig({ projectId: project.id, env }), [project.id, env]);
+  const [edited, setForm] = useState(null);
+  const config = saved.data?.config ?? null;
+  const form = edited ?? (config ? oauthFormOf(config) : EMPTY_OAUTH);
+  const set = key => event => setForm({ ...form, [key]: event.target.value });
+  const run = async (action, done) => {
+    try { await action(); setForm(null); notify(done); saved.reload(); }
+    catch (error) { notify(error.message); }
+  };
+  const save = event => {
+    event.preventDefault();
+    let body;
+    try { body = oauthBodyOf(form); } catch (error) { notify(error.message); return; }
+    run(() => api.putOauthConfig({ projectId: project.id, env, body }), 'Saved.');
+  };
+  const result = saved.data?.result ?? null;
+  return <Card id="redirects" title="Sign-in redirects" subtitle={`For ${env}. Compares what you type here: Signal does not look at your sign-in provider.`}>
+    <State state={saved} what="your redirect settings"/>
+    {!saved.loading && !saved.error && <form className="settings-form-grid" onSubmit={save}>
+      <label className="full-field">Your app’s address<input required value={form.appOrigin} onChange={set('appOrigin')} placeholder="https://yourapp.com"/></label>
+      <label className="full-field">Redirect addresses registered at the provider<textarea required rows={3} value={form.redirectUris} onChange={set('redirectUris')} placeholder="https://yourapp.com/auth/callback"/><small>One per line.</small></label>
+      <label className="full-field">Callback path your app uses (optional)<input value={form.callbackPath} onChange={set('callbackPath')} placeholder="/auth/callback"/></label>
+      <Button variant="blue" type="submit">Save and check</Button>
+    </form>}
+    {result && <div className="notification-options">
+      <Row title={result.consistent ? 'These settings fit your app' : 'No registered address fits your app'} detail={result.originIssue ? `Your app’s address ${OAUTH_ISSUE_LABEL[result.originIssue]}` : 'Signing in is not tested: try it yourself.'}><StatusBadge value={result.consistent ? 'Valid' : 'Warning'}/></Row>
+      {result.uris.map(u => <Row key={u.uri} title={u.uri} detail={u.issues.length ? u.issues.map(i => OAUTH_ISSUE_LABEL[i]).join(' · ') : 'Fits your app'}><StatusBadge value={u.issues.length ? 'Warning' : 'Valid'}/></Row>)}
+    </div>}
+    {config && <div className="credential-bottom"><span>Removing this also closes its incident</span><button type="button" onClick={() => run(() => api.deleteOauthConfig({ projectId: project.id, env }), 'Removed.')}>Remove</button></div>}
+  </Card>;
+}
+
 function Activity() {
   const log = usePages(cursor => api.listMyAuditLog({ query: { limit: 10, cursor } }), []);
   return <Card id="activity" title="Your activity" subtitle="Security-relevant actions on your account.">
@@ -140,7 +174,7 @@ function Account({ notify }) {
 // One section at a time, chosen by the address (#credentials, #notifications, ...), so existing links keep working.
 const SECTIONS = [
   ['general', 'General'], ['credentials', 'API keys'], ['notifications', 'Alert emails'], ['rules', 'Alert rules'],
-  ['steps', 'Required steps'], ['function-settings', 'Secrets'], ['activity', 'Activity'], ['account', 'Account'],
+  ['steps', 'Required steps'], ['function-settings', 'Secrets'], ['redirects', 'Sign-in redirects'], ['activity', 'Activity'], ['account', 'Account'],
 ];
 
 function Body({ project, env }) {
@@ -159,6 +193,7 @@ function Body({ project, env }) {
         {open === 'rules' && <Rules {...props}/>}
         {open === 'steps' && <StepRules {...props}/>}
         {open === 'function-settings' && <FunctionSettings {...props}/>}
+        {open === 'redirects' && <Redirects {...props}/>}
         {open === 'activity' && <Activity/>}
         {open === 'account' && <Account notify={notify}/>}
       </div>

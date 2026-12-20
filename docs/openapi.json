@@ -4201,7 +4201,12 @@
                 "config_url_suspect",
                 "env_public_secret",
                 "cors_misconfig",
-                "oauth_config_inconsistent"
+                "oauth_config_inconsistent",
+                "route_errors",
+                "route_slow",
+                "route_incomplete",
+                "auth_failure_spike",
+                "response_inconsistent"
               ]
             },
             "required": true
@@ -5317,7 +5322,12 @@
                 "config_url_suspect",
                 "env_public_secret",
                 "cors_misconfig",
-                "oauth_config_inconsistent"
+                "oauth_config_inconsistent",
+                "route_errors",
+                "route_slow",
+                "route_incomplete",
+                "auth_failure_spike",
+                "response_inconsistent"
               ]
             }
           }
@@ -6373,6 +6383,112 @@
                             "sdk_instance",
                             "checked",
                             "missing"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "request"
+                            },
+                            "sdk_instance": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "request_id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "phase": {
+                              "type": "string",
+                              "enum": [
+                                "start",
+                                "end"
+                              ]
+                            },
+                            "route": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_\\-./:[\\]{}*()]{1,100}$"
+                            },
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "GET",
+                                "POST",
+                                "PUT",
+                                "PATCH",
+                                "DELETE",
+                                "HEAD",
+                                "OPTIONS"
+                              ]
+                            },
+                            "status": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 599
+                            },
+                            "ms": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3600000
+                            },
+                            "max_ms": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3600000
+                            },
+                            "error_code": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_.:-]{1,64}$"
+                            },
+                            "deploy_env": {
+                              "type": "string",
+                              "enum": [
+                                "production",
+                                "preview",
+                                "development",
+                                "unknown"
+                              ]
+                            },
+                            "release": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9._\\-+/@:]{1,64}$"
+                            },
+                            "shape": {
+                              "type": "object",
+                              "properties": {
+                                "family": {
+                                  "type": "string",
+                                  "enum": [
+                                    "error_key",
+                                    "message_key",
+                                    "json_other",
+                                    "html",
+                                    "empty",
+                                    "non_json"
+                                  ]
+                                },
+                                "keys": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_*.[\\]:,]{0,1024}$"
+                                }
+                              },
+                              "required": [
+                                "family",
+                                "keys"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "sdk_instance",
+                            "request_id",
+                            "phase",
+                            "route",
+                            "method"
                           ]
                         }
                       ],
@@ -8196,7 +8312,12 @@
               "config_url_suspect",
               "env_public_secret",
               "cors_misconfig",
-              "oauth_config_inconsistent"
+              "oauth_config_inconsistent",
+              "route_errors",
+              "route_slow",
+              "route_incomplete",
+              "auth_failure_spike",
+              "response_inconsistent"
             ]
           },
           "enabled": {
@@ -8745,6 +8866,11 @@
                         "NET_CORS_ORIGIN",
                         "NET_CORS_CREDENTIALS",
                         "NET_CORS_ALLOW",
+                        "PROC_ROUTE_ERRORS",
+                        "PROC_ROUTE_SLOW",
+                        "PROC_ROUTE_INCOMPLETE",
+                        "PROC_AUTH_SPIKE",
+                        "PROC_RESPONSE_SHAPE",
                         "CFG_NOT_RECEIVING",
                         "CFG_SIGNATURE_UNVERIFIED",
                         "CFG_MODE_MIXED",
@@ -9418,7 +9544,12 @@
                     "config_url_suspect",
                     "env_public_secret",
                     "cors_misconfig",
-                    "oauth_config_inconsistent"
+                    "oauth_config_inconsistent",
+                    "route_errors",
+                    "route_slow",
+                    "route_incomplete",
+                    "auth_failure_spike",
+                    "response_inconsistent"
                   ]
                 },
                 "status": {
@@ -9514,7 +9645,12 @@
               "config_url_suspect",
               "env_public_secret",
               "cors_misconfig",
-              "oauth_config_inconsistent"
+              "oauth_config_inconsistent",
+              "route_errors",
+              "route_slow",
+              "route_incomplete",
+              "auth_failure_spike",
+              "response_inconsistent"
             ]
           },
           "subjectKey": {
@@ -9658,6 +9794,11 @@
                   "NET_CORS_ORIGIN",
                   "NET_CORS_CREDENTIALS",
                   "NET_CORS_ALLOW",
+                  "PROC_ROUTE_ERRORS",
+                  "PROC_ROUTE_SLOW",
+                  "PROC_ROUTE_INCOMPLETE",
+                  "PROC_AUTH_SPIKE",
+                  "PROC_RESPONSE_SHAPE",
                   "CFG_NOT_RECEIVING",
                   "CFG_SIGNATURE_UNVERIFIED",
                   "CFG_MODE_MIXED",
@@ -9741,7 +9882,12 @@
               "config_url_suspect",
               "env_public_secret",
               "cors_misconfig",
-              "oauth_config_inconsistent"
+              "oauth_config_inconsistent",
+              "route_errors",
+              "route_slow",
+              "route_incomplete",
+              "auth_failure_spike",
+              "response_inconsistent"
             ]
           },
           "subjectKey": {
@@ -9885,6 +10031,11 @@
                   "NET_CORS_ORIGIN",
                   "NET_CORS_CREDENTIALS",
                   "NET_CORS_ALLOW",
+                  "PROC_ROUTE_ERRORS",
+                  "PROC_ROUTE_SLOW",
+                  "PROC_ROUTE_INCOMPLETE",
+                  "PROC_AUTH_SPIKE",
+                  "PROC_RESPONSE_SHAPE",
                   "CFG_NOT_RECEIVING",
                   "CFG_SIGNATURE_UNVERIFIED",
                   "CFG_MODE_MIXED",
@@ -9958,6 +10109,11 @@
                   "NET_CORS_ORIGIN",
                   "NET_CORS_CREDENTIALS",
                   "NET_CORS_ALLOW",
+                  "PROC_ROUTE_ERRORS",
+                  "PROC_ROUTE_SLOW",
+                  "PROC_ROUTE_INCOMPLETE",
+                  "PROC_AUTH_SPIKE",
+                  "PROC_RESPONSE_SHAPE",
                   "CFG_NOT_RECEIVING",
                   "CFG_SIGNATURE_UNVERIFIED",
                   "CFG_MODE_MIXED",

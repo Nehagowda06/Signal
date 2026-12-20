@@ -1,4 +1,5 @@
 import { rejectReasonFor } from '@signal/shared/sig-patterns';
+import { expressMiddleware, fastifyPlugin, fetchRoute, nodeRoute, type RouteDeps } from './routes';
 import { Transport } from './transport';
 import type {
   DbOptions, ConfigSpec, EnvGetter, EventMeta, FetchOptions, FlushResult, Internals, Monitor, MonitorOptions, MonitorStats, PingResult, TestEventResult, VerifyOptions,
@@ -108,6 +109,10 @@ function disabledMonitor(getEnv?: EnvGetter): Monitor {
     enabled: false,
     webhook: (_o, handler) => passthrough(handler),
     edge: (_o, handler) => async (request, ...rest) => handler(request, NOOP_CTX, ...rest),
+    route: (_o, handler) => async (request, ...rest) => handler(request, ...rest),
+    nodeRoute: (_o, handler) => (req, res) => handler(req, res),
+    express: () => (_req, _res, next) => { next(); },
+    fastify: () => Object.assign((_app: unknown, _opts: unknown, done: () => void) => { done(); }, { [Symbol.for('skip-override')]: true }),
     // Not sending, but still answering locally: a missing variable is worth knowing about even when reporting is off.
     requireEnv: (names, getter) => Promise.resolve(checkEnv(names, getter ?? getEnv, (_c, message) => { warnRaw(undefined, message); }).missing),
     checkConfig: (spec, getter) => Promise.resolve(checkEnv((spec as ConfigSpec | undefined)?.env ?? [], getter ?? getEnv, (_c, message) => { warnRaw(undefined, message); }).missing),
@@ -586,10 +591,24 @@ function build(options: MonitorOptions): Monitor {
     return { pending: transport.pending, dropped: transport.stats.dropped };
   }
 
+  const routes: RouteDeps = {
+    enqueue: (record) => { transport.enqueue(record); },
+    kick: () => { transport.kick(); },
+    deliver, instance, deployEnv, release, now,
+    uuid: () => internals.uuid(),
+    earlyStartMs,
+    closed: () => closed,
+    guard,
+  };
+
   return {
     enabled: true,
     webhook,
     edge,
+    route: (o, handler) => fetchRoute(routes, o, handler),
+    nodeRoute: (o, handler) => nodeRoute(routes, o, handler),
+    express: (o = {}) => expressMiddleware(routes, o),
+    fastify: (o = {}) => fastifyPlugin(routes, o),
     requireEnv,
     checkConfig,
     ping,

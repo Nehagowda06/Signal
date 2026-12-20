@@ -128,6 +128,7 @@ const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' |
   env_public_secret: 'ENV_PUBLIC_PREFIX_SECRET',
   config_url_suspect: 'ENV_URL_SUSPECT',
   oauth_config_inconsistent: 'ENV_OAUTH_MISMATCH',
+  route_errors: 'PROC_ROUTE_ERRORS', route_slow: 'PROC_ROUTE_SLOW', route_incomplete: 'PROC_ROUTE_INCOMPLETE', auth_failure_spike: 'PROC_AUTH_SPIKE', response_inconsistent: 'PROC_RESPONSE_SHAPE',
   unverified: 'SIG_UNVERIFIED',
   double_processed: 'DUP_DOUBLE_PROCESSED',
   incomplete: 'PROC_INCOMPLETE',

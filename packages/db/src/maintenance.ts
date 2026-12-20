@@ -33,7 +33,9 @@ async function drain(o: BatchOptions, step: () => Promise<number>): Promise<{ de
 const byAge = (table: string, column: string, extra = ''): string =>
   `DELETE FROM ${table} WHERE ctid IN (SELECT t.ctid FROM ${table} t WHERE t.${column} < $1 ${extra} ORDER BY t.${column} LIMIT $2)`;
 
-type Window = 'data' | 'incidents' | 'replay';
+/** `dedupe`: request ids are only needed while a replay can still arrive. */
+type Window = 'data' | 'incidents' | 'replay' | 'dedupe';
+const DEDUPE_DAYS = 2;
 
 const RETENTION: readonly { name: string; sql: string; window: Window }[] = [
   { name: 'deliveries', sql: byAge('deliveries', 'first_received_at'), window: 'data' }, // outbound calls cascade
@@ -50,6 +52,11 @@ const RETENTION: readonly { name: string; sql: string; window: Window }[] = [
   { name: 'dead_jobs', sql: byAge('jobs', 'dead_at', "AND t.status = 'dead'"), window: 'data' },
   { name: 'email_outbox', sql: byAge('email_outbox', 'updated_at', "AND t.status <> 'pending'"), window: 'data' },
   { name: 'alert_cooldowns', sql: byAge('alert_cooldowns', 'last_alert_at'), window: 'data' },
+  { name: 'route_stats', sql: byAge('route_stats', 'bucket'), window: 'data' },
+  { name: 'request_seen', sql: byAge('request_seen', 'received_at'), window: 'dedupe' },
+  { name: 'route_names', sql: byAge('route_names', 'last_seen_at'), window: 'data' },
+  { name: 'route_shapes', sql: byAge('route_shapes', 'last_seen_at'), window: 'data' },
+  { name: 'request_usage', sql: byAge('request_usage', 'day'), window: 'data' },
   { name: 'webhook_replay_guard', sql: byAge('inbound_webhook_events', 'received_at'), window: 'replay' },
 ];
 
@@ -70,7 +77,7 @@ export interface RetentionResult {
 
 export async function runRetention(pool: Pool, o: RetentionOptions): Promise<RetentionResult> {
   const cutoff = (days: number): string => new Date(o.now.getTime() - days * DAY_MS).toISOString();
-  const cutoffs: Record<Window, string> = { data: cutoff(o.days), incidents: cutoff(o.incidentDays), replay: cutoff(o.days) };
+  const cutoffs: Record<Window, string> = { data: cutoff(o.days), incidents: cutoff(o.incidentDays), replay: cutoff(o.days), dedupe: cutoff(Math.min(DEDUPE_DAYS, o.days)) };
   const res: RetentionResult = { deleted: {}, more: [] };
   for (const r of RETENTION) {
     const out = await drain(o, () => maintenanceTx(pool, async (c) => (await c.query(r.sql, [cutoffs[r.window], o.batch])).rowCount ?? 0));
@@ -83,6 +90,8 @@ export async function runRetention(pool: Pool, o: RetentionOptions): Promise<Ret
 // $1 = environment ids, $2 = batch size. Big tables first; the final project delete cascades over what is left.
 const PURGE: readonly string[] = [
   'DELETE FROM deliveries WHERE ctid IN (SELECT ctid FROM deliveries WHERE environment_id = ANY($1::uuid[]) LIMIT $2)',
+  'DELETE FROM request_seen WHERE ctid IN (SELECT ctid FROM request_seen WHERE environment_id = ANY($1::uuid[]) LIMIT $2)',
+  'DELETE FROM route_stats WHERE ctid IN (SELECT ctid FROM route_stats WHERE environment_id = ANY($1::uuid[]) LIMIT $2)',
   'DELETE FROM events WHERE ctid IN (SELECT ctid FROM events WHERE environment_id = ANY($1::uuid[]) LIMIT $2)',
   `DELETE FROM monitor_checks WHERE ctid IN (SELECT c.ctid FROM monitor_checks c
      WHERE c.monitor_id IN (SELECT id FROM monitors WHERE environment_id = ANY($1::uuid[])) LIMIT $2)`,

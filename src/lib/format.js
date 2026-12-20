@@ -53,4 +53,9 @@ export const RULE_TEXT = {
   config_url_suspect: 'A web address in your settings looks wrong.',
   cors_misconfig: 'Your API would refuse calls from your website (CORS).',
   oauth_config_inconsistent: 'Your sign-in redirect settings do not match each other.',
+  route_errors: 'One of your API routes keeps failing.',
+  route_slow: 'An API route is close to its time limit.',
+  route_incomplete: 'An API request started and never finished.',
+  auth_failure_spike: 'Far more requests than usual are refused at sign-in.',
+  response_inconsistent: 'An API route answers in different shapes.',
 };

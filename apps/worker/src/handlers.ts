@@ -1,4 +1,4 @@
-import { payloadId, processConfigJob, processMonitorJob, refreshReadiness, withWorkerTx, type ClaimedJob, type Pool } from '@signal/db';
+import { payloadId, processConfigJob, processMonitorJob, processRouteJob, refreshReadiness, withWorkerTx, type ClaimedJob, type Pool } from '@signal/db';
 import type { AlertSettings, Clock, Logger } from '@signal/shared';
 import { planAlertJob } from './alerts/plan';
 import type { DetectContext } from './detectors';
@@ -30,6 +30,15 @@ export function configHandler(pool: Pool, o: { clock: Clock; logger: Logger }): 
     const environmentId = payloadId(job.payload, 'environment_id');
     const r = await processConfigJob(pool, { projectId: job.projectId, environmentId, now: o.clock.now() });
     o.logger.info({ jobId: job.id, result: r }, 'config reports synced');
+  };
+}
+
+/** `route` queue: payload {environment_id}. Opens and closes route incidents from the current counts. */
+export function routeHandler(pool: Pool, o: { clock: Clock; logger: Logger }): JobHandler {
+  return async (job: ClaimedJob) => {
+    const environmentId = payloadId(job.payload, 'environment_id');
+    const r = await processRouteJob(pool, { projectId: job.projectId, environmentId, now: o.clock.now() });
+    o.logger.info({ jobId: job.id, result: r }, 'routes evaluated');
   };
 }
 

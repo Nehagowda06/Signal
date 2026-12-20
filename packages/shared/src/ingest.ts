@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DEPLOY_ENVS, URL_SCHEMES } from './config-checks';
+import { requestRecord } from './requests';
 
 // Ingest = ALLOWLIST schema (I3). Unknown fields are STRIPPED (zod default) and counted, never rejected:
 // old SDK copies live forever in pasted code. Every string is pattern-bound: nothing free-form except error.message.
@@ -85,7 +86,7 @@ export const configRecord = z.object({
   urls: z.array(configUrl).max(CONFIG_LIMITS.maxUrlsPerReport).optional(),
 }).refine((r) => r.missing.every((n) => r.checked.includes(n))).refine((r) => r.checked.length > 0 || (r.urls?.length ?? 0) > 0);
 
-export const ingestRecord = z.discriminatedUnion('kind', [startRecord, verifiedRecord, rejectRecord, finishRecord, callRecord, sdkHealthRecord, configRecord]);
+export const ingestRecord = z.discriminatedUnion('kind', [startRecord, verifiedRecord, rejectRecord, finishRecord, callRecord, sdkHealthRecord, configRecord, requestRecord]);
 export type IngestRecord = z.infer<typeof ingestRecord>;
 export type StartRecord = z.infer<typeof startRecord>;
 export type VerifiedRecord = z.infer<typeof verifiedRecord>;

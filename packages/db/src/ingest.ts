@@ -1,6 +1,7 @@
-import { PermanentError, scrubText, CONFIG_LIMITS, INGEST_LIMITS, type CallRecord, type ConfigRecord, type FinishRecord, type IngestRecord, type SdkHealthRecord, type StartRecord, type VerifiedRecord, type RejectRecord } from '@signal/shared';
+import { PermanentError, scrubText, CONFIG_LIMITS, INGEST_LIMITS, type CallRecord, type ConfigRecord, type FinishRecord, type IngestRecord, type SdkHealthRecord, type StartRecord, type VerifiedRecord, type RejectRecord, type RequestRecord } from '@signal/shared';
 import type { Pool } from './pool';
 import { canonHash } from './canon';
+import { applyRequests } from './requests';
 import { clientOf, withIngestTx, type IngestTx } from './tx';
 
 export { withIngestTx, type IngestTx };
@@ -10,6 +11,8 @@ export interface ApplyContext {
   now: Date;
   maxEventTypesPerProject: number;
   deliveriesPerDay: number;
+  /** Daily cap on route telemetry (default ROUTE_LIMITS.requestsPerDay). */
+  requestsPerDay?: number;
   /** Visibility counters (I14): fields stripped / records rejected by the API before they got here. */
   strippedFields: number;
   rejectedRecords: number;
@@ -20,14 +23,16 @@ export interface ApplyResult {
   eventTypeOverflow: number;
   /** Environment-variable names and addresses of config reports that did not fit under the per-environment cap (I14: counted, not silent). */
   configOverflow: number;
+  /** Route records dropped by the daily cap (I14). */
+  requestOverflow: number;
 }
 
 const OTHER_EVENT_TYPE = '__other';
 const DAY_MS = 86_400_000;
 const FUTURE_SKEW_MS = 5 * 60_000;
 
-type DeliveryRecord = Exclude<IngestRecord, SdkHealthRecord | ConfigRecord>;
-const isDelivery = (r: IngestRecord): r is DeliveryRecord => r.kind !== 'sdk_health' && r.kind !== 'config';
+type DeliveryRecord = Exclude<IngestRecord, SdkHealthRecord | ConfigRecord | RequestRecord>;
+const isDelivery = (r: IngestRecord): r is DeliveryRecord => r.kind !== 'sdk_health' && r.kind !== 'config' && r.kind !== 'request';
 
 interface Patch {
   provider: string;
@@ -401,6 +406,9 @@ export async function applyBatch(tx: IngestTx, records: readonly IngestRecord[],
     );
   }
 
+  // 5b. route telemetry (ADR 006): counts only, own daily cap so it can never crowd out webhook records.
+  const requestOverflow = await applyRequests(tx, records.filter((r): r is RequestRecord => r.kind === 'request'), ctx.now, ctx.requestsPerDay);
+
   // 6. usage + quota LAST (hot row lock held shortest). Over quota → throw → whole batch rolls back (nothing half-applied).
   if (newDeliveries > ctx.deliveriesPerDay) throw new PermanentError('quota_exceeded');
   if (newDeliveries > 0 || ctx.strippedFields > 0 || ctx.rejectedRecords > 0 || eventTypeOverflow > 0) {
@@ -415,7 +423,7 @@ export async function applyBatch(tx: IngestTx, records: readonly IngestRecord[],
     );
     if (u.rowCount === 0) throw new PermanentError('quota_exceeded');
   }
-  return { newDeliveries, eventTypeOverflow, configOverflow };
+  return { newDeliveries, eventTypeOverflow, configOverflow, requestOverflow };
 }
 
 /** Visible quota hit (I14): own tiny tx after the rejected batch rolled back. Failure here must not mask the 429. */

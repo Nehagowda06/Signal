@@ -104,6 +104,15 @@ Use a test key and start the app with `SIGNAL_DEPLOY_ENV=production` (on Vercel 
 
 This compares what you type: Signal does not check your sign-in provider.
 
+## K. API route tracking (needs the downloaded SDK file; npm 0.1.0 does not have it)
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| K1 | Wrap one API route: `export const POST = monitor.route({ name: "/api/test" }, handler)` (Express: `app.use(monitor.express())`), deploy, call it a few times | Calls appear under API routes within a minute | |
+| K2 | Make the route throw, call it 3+ times | "One of your API routes keeps failing" in Incidents | |
+| K3 | Fix it and call it again after 15 minutes | The incident resolves by itself | |
+| K4 | Call a sign-in protected route with a bad token 10+ times | "Far more requests than usual are refused at sign-in" | |
+| K5 | Put an id or token in the address when calling | It never appears in Signal: only the route template | |
+
 ## E. Privacy
 | ID | Do | Expect | P/F |
 |---|---|---|---|

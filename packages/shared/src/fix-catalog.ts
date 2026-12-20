@@ -16,6 +16,8 @@ export const FIX_CODES = [
   'MON_DOWN_STATUS', 'MON_SLOW', 'MON_ASSERT_FAIL', 'MON_DNS', 'MON_TLS', 'MON_UNREACHABLE', 'MON_RESPONSE', 'MON_BLOCKED', 'MON_INTERNAL', 'MON_FAILED',
   // CORS checks (P3.6).
   'NET_CORS_PREFLIGHT', 'NET_CORS_ORIGIN', 'NET_CORS_CREDENTIALS', 'NET_CORS_ALLOW',
+  // API routes (P3.1, P4.2, P4.3).
+  'PROC_ROUTE_ERRORS', 'PROC_ROUTE_SLOW', 'PROC_ROUTE_INCOMPLETE', 'PROC_AUTH_SPIKE', 'PROC_RESPONSE_SHAPE',
   // Readiness checks (P1.11).
   'CFG_NOT_RECEIVING', 'CFG_SIGNATURE_UNVERIFIED', 'CFG_MODE_MIXED', 'CFG_NO_TIMEOUT', 'CFG_OUTCOME_MISSING', 'CFG_INCOMPLETE',
   'CFG_GATEWAY_BLOCKED', 'CFG_WRITES_BLOCKED', 'CFG_ENV_MISSING', 'CFG_NOT_IDEMPOTENT',
@@ -47,6 +49,8 @@ export interface Hint {
 const CORS_FIELDS: Hint['fields'] = [
   ['monitor', 'Monitor'], ['target_host', 'Host'], ['origin', 'Your site (origin)'], ['received', 'Server sent'], ['last_status', 'Status'], ['consecutive_failures', 'Failed checks in a row'],
 ];
+
+const ROUTE_FIELDS: Hint['fields'] = [['route', 'Route'], ['deploy_env', 'Deployment'], ['requests', 'Requests'], ['window_minutes', 'In minutes'], ['release', 'Release']];
 
 const WEBHOOK_FIELDS = [['provider', 'Provider'], ['event_type', 'Event type']] as const;
 const ERROR_FIELDS = [['error_class', 'Error type'], ['error_code', 'Error code'], ['error_message', 'Error message']] as const;
@@ -466,6 +470,59 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     causes: ['Access-Control-Allow-Methods or Access-Control-Allow-Headers is missing an entry, often authorization or content-type.'],
     steps: ['List the method and every header your page sends in those two response headers.', 'Run the check again.'],
     fields: CORS_FIELDS,
+  },
+  PROC_ROUTE_ERRORS: {
+    title: 'One of your API routes is failing',
+    observed: 'Your app reported that this route answered with a server error (5xx), or threw, several times in a short period.',
+    causes: [
+      'An error your code does not catch, often from a missing setting or a failed database write.',
+      'A change in the latest deployment.',
+      'A service the route calls is failing.',
+    ],
+    steps: [
+      'Open your host’s logs for this route at the time shown and read the first error.',
+      'Catch the error, log it, and answer with a clear status.',
+      'Deploy and repeat the request. The problem closes once the route answers without server errors.',
+    ],
+    fields: [...ROUTE_FIELDS, ['errors', 'Server errors'], ['error_code', 'Last error']],
+  },
+  PROC_ROUTE_SLOW: {
+    title: 'An API route is close to its time limit',
+    observed: 'Requests to this route took at least 80% of the maximum time you declared for it.',
+    causes: ['Slow calls made one after another.', 'A database query without an index.', 'Work that should run after the answer is sent.'],
+    steps: ['Time each step of the route and find the slow one.', 'Run independent calls in parallel, or move later work to the background.', 'Raise the time limit only if the work is really needed before answering.'],
+    fields: [...ROUTE_FIELDS, ['near_timeout', 'Close to the limit']],
+  },
+  PROC_ROUTE_INCOMPLETE: {
+    title: 'An API request started and never finished',
+    observed: 'Your app reported that a request started, and no end was reported within its time limit.',
+    causes: [
+      'Possibly the platform stopped the function at its time limit.',
+      'Possibly the process crashed or restarted.',
+      'Possibly only the report was lost on the way to Signal.',
+    ],
+    steps: ['Look in your host’s logs for a timeout or crash at this time.', 'Set a timeout on every call the route makes.', 'Declare the route’s maximum duration so Signal waits the right time.'],
+    fields: [...ROUTE_FIELDS, ['unfinished', 'Never finished']],
+  },
+  PROC_AUTH_SPIKE: {
+    title: 'Sign-in is being refused far more than usual',
+    observed: 'The share of requests answered 401 or 403 on this route is far above what it was before.',
+    causes: [
+      'Possibly a secret or key is missing or different in this deployment.',
+      'Possibly the token issuer or audience does not match this address.',
+      'Possibly cookies are not sent: check domain, SameSite and Secure, or CORS credentials.',
+      'Possibly the server clock differs from the one that issued the token.',
+      'Or someone is simply trying wrong credentials.',
+    ],
+    steps: ['Try to sign in on the deployed app yourself.', 'Compare the sign-in settings of this deployment with the one that works.', 'Read the refusal reason in your host’s logs.'],
+    fields: [...ROUTE_FIELDS, ['refused', 'Refused'], ['usual_percent', 'Usual share %']],
+  },
+  PROC_RESPONSE_SHAPE: {
+    title: 'An API route answers in two different shapes',
+    observed: 'Answers with the same status class from this route had different structures.',
+    causes: ['Two code paths build the answer differently.', 'An error page (HTML) is returned where JSON is expected.', 'Errors are sometimes { error } and sometimes { message }.'],
+    steps: ['Build every answer of this route through one helper.', 'Return JSON with the same keys for success, and one error shape for failures.', 'Deploy and call the route again.'],
+    fields: [['route', 'Route'], ['deploy_env', 'Deployment'], ['status_class', 'Status class'], ['shapes', 'Shapes seen']],
   },
   MON_DOWN_STATUS: {
     title: 'Your web address answered with an error',

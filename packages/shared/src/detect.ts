@@ -14,6 +14,8 @@ export const INCIDENT_KINDS = [
   'cors_misconfig',
   // P3.7: the declared sign-in redirect settings do not agree with each other.
   'oauth_config_inconsistent',
+  // P3.1/P4.2/P4.3: judged from route counts (server errors, close to the time limit, never finished, 401/403 spike, mixed response shapes).
+  'route_errors', 'route_slow', 'route_incomplete', 'auth_failure_spike', 'response_inconsistent',
 ] as const;
 export type IncidentKind = (typeof INCIDENT_KINDS)[number];
 
@@ -32,6 +34,7 @@ export const SEVERITY_BY_KIND: Readonly<Record<IncidentKind, Severity>> = {
   slow: 'low', env_mismatch: 'high', outbound_no_timeout: 'low', outbound_timeout: 'medium', outbound_http_error: 'medium',
   outbound_slow: 'low', monitor_down: 'high', payment_not_applied: 'high', env_var_missing: 'high',
   email_status_not_applied: 'high', config_url_suspect: 'medium', env_public_secret: 'high', cors_misconfig: 'high', oauth_config_inconsistent: 'medium',
+  route_errors: 'high', route_slow: 'low', route_incomplete: 'high', auth_failure_spike: 'high', response_inconsistent: 'medium',
 };
 
 export type EvidenceValue = string | number | boolean | null;

@@ -1,6 +1,6 @@
 # PROGRESS — source of truth (update after every milestone)
 
-Rules: CLAUDE.md. Decisions: docs/adr/ (002 = PROPOSED). Updated 2026-12-14. User merges; dashboard hosted (Vercel), API and workers run on the user's PC behind a tunnel, not hosted.
+Rules: CLAUDE.md. Decisions: docs/adr/ (002 = PROPOSED). Updated 2026-12-20. User merges; dashboard, API and workers hosted on Vercel (free), ticks from Supabase cron (ADR 005, docs/hosting-vercel.md).
 
 ## Phase 01: COMPLETE WITH ACCEPTED DEFERRALS (not fully implemented), closed 2026-12-11 on user OK
 Deferred: P1.0 `migrator` role → deployment (docs/adr/003; kept deferred on user OK 2026-12-13). `SIG_MODE_MISMATCH` dropped from the spec 2026-12-13: nothing can tell it from any other wrong secret. Phase 02 started 2026-12-11.
@@ -22,7 +22,7 @@ Deferred: P1.0 `migrator` role → deployment (docs/adr/003; kept deferred on us
 | P1.3 Ingest + model + state | done: randomized schema fuzz added |
 | P1.4 SDK | done: real Vercel Edge / Supabase Edge only via harness; package name provisional |
 | P1.5 Jobs + detectors + incidents | done: three interpretations to confirm (below) |
-| P1.6 Alerts | done: undelivered banner added. No real mail send yet (needs Gmail App Password) |
+| P1.6 Alerts | done: undelivered banner added. Real Gmail send seen 2026-12-17 (confirmation mail, hosted); address confirm + test alert not yet seen |
 | P1.7 Monitor + safeFetch | done in code: egress firewall = deploy phase |
 | P1.8 Fix guidance | done: a test/live secret mix-up shows as `SIG_INVALID` (`SIG_MODE_MISMATCH` dropped from the spec) |
 | P1.9 Dashboard API + frontend | done: wired to the real API, OpenAPI client, XSS render test (docs/ui-deviations.md) |
@@ -64,6 +64,18 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 - Not done: nothing deployed, no Supabase change. Unproven until a preview deploy: Vercel builds the shared workspace code as is; Supabase `pg_net` reaches the worker addresses; Gmail SMTP from Vercel; address seen by per-IP limits.
 - Build fix (branch p2/vercel-bundle): first Vercel deploy failed (TS2835, extensionless imports). Now bundled with esbuild via `scripts/vercel-bundle.mjs` (new build-only dependency of apps/api and apps/worker, same 0.28.2 already in the lockfile). Bundles load and the API bundle answers locally; not yet run on Vercel.
 - Lint config: `tick.test.ts` joins the list of tests allowed a local server; `deploy/**` (one-line re-exports) is ignored by the linter.
+
+## Hosted run and fixes (2026-12-16 to 2026-12-17)
+- Live: API `/readyz` ready, both tick addresses answered 200 from Supabase cron. Gmail sending from Vercel works (first tries failed on a wrong app password).
+- Merged: readiness fix (PR #34), top-bar search (#35, #36), dashboard cleanup from docs/dashboard-audit.md (#37, #38), manual test lists (#39), styled confirm pages (#40), recipient popup messages (#41).
+- Not seen: signed-in check of the cleanup and search; confirm click + test alert.
+- Open: password minimum (dashboard says 8, CLAUDE.md says 12; set in Supabase Auth); leaked-password protection off; `rls_auto_enable()` callable through Supabase REST (not ours, not looked into); per-address limits see Vercel's address; Vercel Hobby = non-commercial.
+
+## To finish Phase 02 (needs real services, user)
+1. Real Stripe test events on a hosted Supabase test function (P2.2 open: fixtures are from docs).
+2. Real Resend events, same place.
+3. Lovable and Bolt trial of the setup prompt with `npm:@signal-sdk/monitor` (P2.8 open).
+4. User OK to close the phase. Pre-launch gate is separate and not run.
 
 ## Sign-up with a registered email (2026-12-14, user decision)
 - Sign-up now goes to sign-in and says the account exists, instead of a code screen for a code that is never sent.

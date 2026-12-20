@@ -123,7 +123,7 @@ export function classifyMonitorCheck(i: { result: string | null; error: string |
   }
 }
 
-const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' | 'cors_misconfig' | 'signature_invalid' | 'payment_not_applied' | 'email_status_not_applied'>, FixCode>> = {
+const BY_KIND: Readonly<Record<Exclude<IncidentKind, 'failed' | 'monitor_down' | 'cors_misconfig' | 'signature_invalid' | 'payment_not_applied' | 'email_status_not_applied' | 'third_party_unexpected'>, FixCode>> = {
   env_var_missing: 'ENV_VAR_MISSING',
   env_public_secret: 'ENV_PUBLIC_PREFIX_SECRET',
   config_url_suspect: 'ENV_URL_SUSPECT',
@@ -147,6 +147,7 @@ const CORS_CODE: ReadonlyMap<string, FixCode> = new Map<string, FixCode>([
 
 export function classifyIncident(i: { kind: IncidentKind; evidence: Readonly<Record<string, EvidenceValue>> }): Classification {
   if (i.kind === 'failed') return classifyFailure(i.evidence);
+  if (i.kind === 'third_party_unexpected') return { code: i.evidence['content_class'] === 'html' ? 'NET_HTML_REPLY' : 'NET_UNEXPECTED_REPLY', via: 'kind', patternId: null };
   if (i.kind === 'signature_invalid') {
     const reason = i.evidence['reason'];
     return { code: (typeof reason === 'string' ? REJECT_CODES.get(reason) : undefined) ?? 'SIG_INVALID', via: 'kind', patternId: null };

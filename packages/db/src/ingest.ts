@@ -1,7 +1,7 @@
-import { PermanentError, scrubText, CONFIG_LIMITS, INGEST_LIMITS, type CallRecord, type ConfigRecord, type FinishRecord, type IngestRecord, type SdkHealthRecord, type StartRecord, type VerifiedRecord, type RejectRecord, type RequestRecord } from '@signal/shared';
+import { PermanentError, scrubText, CONFIG_LIMITS, INGEST_LIMITS, type CallRecord, type ConfigRecord, type FinishRecord, type IngestRecord, type SdkHealthRecord, type StartRecord, type VerifiedRecord, type RejectRecord, type RequestRecord, type ExpectRecord } from '@signal/shared';
 import type { Pool } from './pool';
 import { canonHash } from './canon';
-import { applyRequests } from './requests';
+import { applyExpectations, applyRequests } from './requests';
 import { clientOf, withIngestTx, type IngestTx } from './tx';
 
 export { withIngestTx, type IngestTx };
@@ -31,8 +31,8 @@ const OTHER_EVENT_TYPE = '__other';
 const DAY_MS = 86_400_000;
 const FUTURE_SKEW_MS = 5 * 60_000;
 
-type DeliveryRecord = Exclude<IngestRecord, SdkHealthRecord | ConfigRecord | RequestRecord>;
-const isDelivery = (r: IngestRecord): r is DeliveryRecord => r.kind !== 'sdk_health' && r.kind !== 'config' && r.kind !== 'request';
+type DeliveryRecord = Exclude<IngestRecord, SdkHealthRecord | ConfigRecord | RequestRecord | ExpectRecord>;
+const isDelivery = (r: IngestRecord): r is DeliveryRecord => r.kind !== 'sdk_health' && r.kind !== 'config' && r.kind !== 'request' && r.kind !== 'expect';
 
 interface Patch {
   provider: string;
@@ -408,6 +408,8 @@ export async function applyBatch(tx: IngestTx, records: readonly IngestRecord[],
 
   // 5b. route telemetry (ADR 006): counts only, own daily cap so it can never crowd out webhook records.
   const requestOverflow = await applyRequests(tx, records.filter((r): r is RequestRecord => r.kind === 'request'), ctx.now, ctx.requestsPerDay);
+
+  await applyExpectations(tx, records.filter((r): r is ExpectRecord => r.kind === 'expect'), ctx.now);
 
   // 6. usage + quota LAST (hot row lock held shortest). Over quota → throw → whole batch rolls back (nothing half-applied).
   if (newDeliveries > ctx.deliveriesPerDay) throw new PermanentError('quota_exceeded');

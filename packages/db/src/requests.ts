@@ -1,6 +1,6 @@
 import {
-  HIST_SIZE, latencyBucket, PermanentError, percentileBound, ROUTE_LIMITS, ROUTE_OVERFLOW, routeTemplate,
-  type DeployEnv, type EnvKind, type EvidenceValue, type Finding, type IncidentKind, type RequestRecord,
+  EXPECT_LIMITS, HIST_SIZE, latencyBucket, PermanentError, percentileBound, ROUTE_LIMITS, ROUTE_OVERFLOW, routeTemplate,
+  type DeployEnv, type EnvKind, type EvidenceValue, type ExpectRecord, type Finding, type IncidentKind, type RequestRecord,
 } from '@signal/shared';
 import { enqueueAlert, recordFindings } from './detect';
 import type { Pool } from './pool';
@@ -138,6 +138,34 @@ export async function applyRequests(tx: IngestTx, records: readonly RequestRecor
   return 0;
 }
 
+// ---- outside APIs (P4.4) ---------------------------------------------------------------------------------------
+
+/** Keeps the LATEST verdict per (label, host). A replayed check id never counts twice. */
+export async function applyExpectations(tx: IngestTx, records: readonly ExpectRecord[], now: Date): Promise<void> {
+  if (records.length === 0) return;
+  const c = clientOf(tx);
+  await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 7))', [`expect:${tx.environmentId}`]);
+  const stored = new Set((await c.query<{ key: string }>("SELECT label || ' ' || host AS key FROM third_party_checks WHERE environment_id = $1", [tx.environmentId])).rows.map((x) => x.key));
+  for (const r of records) {
+    const key = `${r.label} ${r.host}`;
+    if (!stored.has(key) && stored.size >= EXPECT_LIMITS.labelsPerEnvironment) continue;
+    stored.add(key);
+    const bad = r.result === 'mismatch';
+    await c.query(
+      `INSERT INTO third_party_checks AS t (project_id, environment_id, label, host, result, status, content_class, reasons, missing, extra, check_id, mismatches, mismatched_since, checked_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       ON CONFLICT (environment_id, label, host) DO UPDATE SET
+         result = EXCLUDED.result, status = EXCLUDED.status, content_class = EXCLUDED.content_class, reasons = EXCLUDED.reasons, missing = EXCLUDED.missing,
+         extra = EXCLUDED.extra, check_id = EXCLUDED.check_id, checked_at = EXCLUDED.checked_at,
+         mismatches = CASE WHEN EXCLUDED.result = 'match' THEN 0 ELSE LEAST(t.mismatches + 1, 1000000) END,
+         mismatched_since = CASE WHEN EXCLUDED.result = 'match' THEN NULL ELSE COALESCE(t.mismatched_since, EXCLUDED.mismatched_since) END
+       WHERE t.check_id <> EXCLUDED.check_id`,
+      [tx.projectId, tx.environmentId, r.label, r.host, r.result, r.status ?? null, r.content_class ?? null, r.reasons.join(', '), r.missing.join(', '), r.extra.join(', '),
+        r.check_id, bad ? 1 : 0, bad ? now.toISOString() : null, now.toISOString()]);
+  }
+  await enqueueRouteJob(c, tx.projectId, tx.environmentId, now);
+}
+
 // ---- never finished -------------------------------------------------------------------------------------------------
 
 /** Mark overdue requests (bounded per call) and count them. Idempotent: only the writer that flips `done` counts. */
@@ -189,7 +217,7 @@ export async function sweepRequests(pool: Pool, o: { now: Date; limit: number })
 
 // ---- rules ----------------------------------------------------------------------------------------------------------
 
-const ROUTE_KINDS = ['route_errors', 'route_slow', 'route_incomplete', 'auth_failure_spike', 'response_inconsistent'] as const;
+const ROUTE_KINDS = ['route_errors', 'route_slow', 'route_incomplete', 'auth_failure_spike', 'response_inconsistent', 'third_party_unexpected'] as const;
 type RouteKind = Extract<IncidentKind, (typeof ROUTE_KINDS)[number]>;
 
 interface Window {
@@ -223,7 +251,7 @@ export async function evaluateRoutes(tx: WorkerTx, environmentId: string, now: D
     [environmentId, tx.projectId, from, baseFrom])).rows;
 
   const findings: Finding[] = [];
-  const clear: Record<RouteKind, string[]> = { route_errors: [], route_slow: [], route_incomplete: [], auth_failure_spike: [], response_inconsistent: [] };
+  const clear: Record<RouteKind, string[]> = { route_errors: [], route_slow: [], route_incomplete: [], auth_failure_spike: [], response_inconsistent: [], third_party_unexpected: [] };
   const add = (kind: RouteKind, subject: string, severity: Finding['severity'], basis: Finding['basis'], evidence: Record<string, EvidenceValue>): void => {
     findings.push({
       kind, subjectKey: subject, linkKey: `r:${subject}:${bucketOf(now)}`, severity, basis, confidence: basis === 'evidence' ? 'high' : 'medium',
@@ -272,6 +300,22 @@ export async function evaluateRoutes(tx: WorkerTx, environmentId: string, now: D
   for (const s of shapes) {
     const subject = `${s.deploy_env}:${s.method} ${s.route}`;
     if (!mixed.has(subject) && s.families.length === 1) clear.response_inconsistent.push(subject);
+  }
+
+  const calls = (await c.query<{
+    label: string; host: string; result: string; status: number | null; content_class: string | null; reasons: string; missing: string; extra: string; mismatches: number; mismatched_since: Date | null;
+  }>('SELECT label, host, result, status, content_class, reasons, missing, extra, mismatches, mismatched_since FROM third_party_checks WHERE environment_id = $1 AND project_id = $2 ORDER BY label, host',
+    [environmentId, tx.projectId])).rows;
+  for (const t of calls) {
+    const subject = `${t.label}@${t.host}`;
+    if (t.result === 'match') clear.third_party_unexpected.push(subject);
+    else if (t.mismatches >= EXPECT_LIMITS.mismatchesToOpen && t.mismatched_since !== null) {
+      findings.push({
+        kind: 'third_party_unexpected', subjectKey: subject, linkKey: `t:${subject}:${t.mismatched_since.getTime()}`, severity: 'high', basis: 'evidence', confidence: 'high',
+        provider: 'route', eventId: null, deliveryId: null, seenAt: now,
+        evidence: { label: t.label, host: t.host, status: t.status, content_class: t.content_class, reasons: t.reasons, missing: t.missing, extra: t.extra },
+      });
+    }
   }
 
   const result = { opened: 0, resolved: 0 };

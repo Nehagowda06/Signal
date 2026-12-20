@@ -114,6 +114,13 @@ This compares what you type: Signal does not check your sign-in provider.
 | K6 | API monitors page → API routes. Wrap the same route on a preview and on production and call each 20+ times, one of them failing | One line per deployment, and a sentence naming which fails more, with the request counts | |
 | K5 | Put an id or token in the address when calling | It never appears in Signal: only the route template | |
 
+## L. Outside API replies (downloaded SDK file)
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| L1 | Call an outside API with `monitor.fetch("rates", url, {}, { expect: { shape: { rate: "number" } } })` against an address that answers that way | Nothing in Incidents | |
+| L2 | Point it at a web page instead, call twice | "An outside API is answering unexpectedly", saying a web page came back | |
+| L3 | Point it back, call once | The incident resolves by itself | |
+
 ## E. Privacy
 | ID | Do | Expect | P/F |
 |---|---|---|---|

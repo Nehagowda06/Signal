@@ -88,6 +88,8 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 | P3.7 OAuth declared-config check | done in code, not deployed: Settings → Sign-in redirects, incident `oauth_config_inconsistent`; migration `1765362200000` (one new table) |
 | P3.1 route wrapper, P4.1 Express/Fastify adapters, P4.2 auth spikes, P4.3 response shapes | done in code, not deployed, not in npm 0.1.0: ADR 006, migration `1765362300000` (five new tables), incidents `route_errors`, `route_slow`, `route_incomplete`, `auth_failure_spike`, `response_inconsistent`. Express tested with a stand-in (package not installed); Fastify tested for real |
 | P3.5 preview vs production | done in code, not deployed: API monitors → API routes (per route and deployment, note only with 20+ requests on each side) |
+| P4.3 response consistency | done in code, not deployed (with the route row above) |
+| P4.4 outside API checks, P4.6 provider adapter | done in code, not deployed: `expect` on `ctx.fetch`/`monitor.fetch`, incident `third_party_unexpected` after 2 wrong replies in a row, migration `1765362400000`; unexpected keys alone are not a mismatch |
 | P3.2, P3.8, P4.1–P4.4, P4.6–P4.8 | not: request tracking, timeout hints, preview vs production, CORS, OAuth, auth failures, response shapes, third-party checks, adapters, readiness for B/C, guided pages (GitHub done above) |
 
 ## Lovable trial (2026-12-20)

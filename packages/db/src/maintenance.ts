@@ -57,6 +57,7 @@ const RETENTION: readonly { name: string; sql: string; window: Window }[] = [
   { name: 'route_names', sql: byAge('route_names', 'last_seen_at'), window: 'data' },
   { name: 'route_shapes', sql: byAge('route_shapes', 'last_seen_at'), window: 'data' },
   { name: 'request_usage', sql: byAge('request_usage', 'day'), window: 'data' },
+  { name: 'third_party_checks', sql: byAge('third_party_checks', 'checked_at'), window: 'data' },
   { name: 'webhook_replay_guard', sql: byAge('inbound_webhook_events', 'received_at'), window: 'replay' },
 ];
 

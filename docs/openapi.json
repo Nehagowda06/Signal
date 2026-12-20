@@ -4206,7 +4206,8 @@
                 "route_slow",
                 "route_incomplete",
                 "auth_failure_spike",
-                "response_inconsistent"
+                "response_inconsistent",
+                "third_party_unexpected"
               ]
             },
             "required": true
@@ -5423,7 +5424,8 @@
                 "route_slow",
                 "route_incomplete",
                 "auth_failure_spike",
-                "response_inconsistent"
+                "response_inconsistent",
+                "third_party_unexpected"
               ]
             }
           }
@@ -6585,6 +6587,95 @@
                             "phase",
                             "route",
                             "method"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "expect"
+                            },
+                            "sdk_instance": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "check_id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_.:-]{1,64}$"
+                            },
+                            "host": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9.-]{1,253}$"
+                            },
+                            "result": {
+                              "type": "string",
+                              "enum": [
+                                "match",
+                                "mismatch"
+                              ]
+                            },
+                            "status": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 599
+                            },
+                            "content_class": {
+                              "type": "string",
+                              "enum": [
+                                "json",
+                                "text",
+                                "html",
+                                "binary",
+                                "other"
+                              ]
+                            },
+                            "reasons": {
+                              "maxItems": 4,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "status",
+                                  "content_type",
+                                  "shape",
+                                  "network"
+                                ]
+                              }
+                            },
+                            "missing": {
+                              "maxItems": 10,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_*.[\\]]{1,100}$"
+                              }
+                            },
+                            "extra": {
+                              "maxItems": 10,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_*.[\\]]{1,100}$"
+                              }
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "sdk_instance",
+                            "check_id",
+                            "label",
+                            "host",
+                            "result",
+                            "reasons",
+                            "missing",
+                            "extra"
                           ]
                         }
                       ],
@@ -8413,7 +8504,8 @@
               "route_slow",
               "route_incomplete",
               "auth_failure_spike",
-              "response_inconsistent"
+              "response_inconsistent",
+              "third_party_unexpected"
             ]
           },
           "enabled": {
@@ -8958,6 +9050,8 @@
                         "MON_BLOCKED",
                         "MON_INTERNAL",
                         "MON_FAILED",
+                        "NET_UNEXPECTED_REPLY",
+                        "NET_HTML_REPLY",
                         "NET_CORS_PREFLIGHT",
                         "NET_CORS_ORIGIN",
                         "NET_CORS_CREDENTIALS",
@@ -9741,7 +9835,8 @@
                     "route_slow",
                     "route_incomplete",
                     "auth_failure_spike",
-                    "response_inconsistent"
+                    "response_inconsistent",
+                    "third_party_unexpected"
                   ]
                 },
                 "status": {
@@ -9842,7 +9937,8 @@
               "route_slow",
               "route_incomplete",
               "auth_failure_spike",
-              "response_inconsistent"
+              "response_inconsistent",
+              "third_party_unexpected"
             ]
           },
           "subjectKey": {
@@ -9982,6 +10078,8 @@
                   "MON_BLOCKED",
                   "MON_INTERNAL",
                   "MON_FAILED",
+                  "NET_UNEXPECTED_REPLY",
+                  "NET_HTML_REPLY",
                   "NET_CORS_PREFLIGHT",
                   "NET_CORS_ORIGIN",
                   "NET_CORS_CREDENTIALS",
@@ -10079,7 +10177,8 @@
               "route_slow",
               "route_incomplete",
               "auth_failure_spike",
-              "response_inconsistent"
+              "response_inconsistent",
+              "third_party_unexpected"
             ]
           },
           "subjectKey": {
@@ -10219,6 +10318,8 @@
                   "MON_BLOCKED",
                   "MON_INTERNAL",
                   "MON_FAILED",
+                  "NET_UNEXPECTED_REPLY",
+                  "NET_HTML_REPLY",
                   "NET_CORS_PREFLIGHT",
                   "NET_CORS_ORIGIN",
                   "NET_CORS_CREDENTIALS",
@@ -10297,6 +10398,8 @@
                   "MON_BLOCKED",
                   "MON_INTERNAL",
                   "MON_FAILED",
+                  "NET_UNEXPECTED_REPLY",
+                  "NET_HTML_REPLY",
                   "NET_CORS_PREFLIGHT",
                   "NET_CORS_ORIGIN",
                   "NET_CORS_CREDENTIALS",

@@ -15,7 +15,7 @@ export const FIX_CODES = [
   'NET_NO_TIMEOUT', 'NET_TIMEOUT', 'NET_HTTP_ERROR', 'NET_SLOW',
   'MON_DOWN_STATUS', 'MON_SLOW', 'MON_ASSERT_FAIL', 'MON_DNS', 'MON_TLS', 'MON_UNREACHABLE', 'MON_RESPONSE', 'MON_BLOCKED', 'MON_INTERNAL', 'MON_FAILED',
   // CORS checks (P3.6).
-  'NET_CORS_PREFLIGHT', 'NET_CORS_ORIGIN', 'NET_CORS_CREDENTIALS', 'NET_CORS_ALLOW',
+  'NET_UNEXPECTED_REPLY', 'NET_HTML_REPLY', 'NET_CORS_PREFLIGHT', 'NET_CORS_ORIGIN', 'NET_CORS_CREDENTIALS', 'NET_CORS_ALLOW',
   // API routes (P3.1, P4.2, P4.3).
   'PROC_ROUTE_ERRORS', 'PROC_ROUTE_SLOW', 'PROC_ROUTE_INCOMPLETE', 'PROC_AUTH_SPIKE', 'PROC_RESPONSE_SHAPE',
   // Readiness checks (P1.11).
@@ -523,6 +523,28 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     causes: ['Two code paths build the answer differently.', 'An error page (HTML) is returned where JSON is expected.', 'Errors are sometimes { error } and sometimes { message }.'],
     steps: ['Build every answer of this route through one helper.', 'Return JSON with the same keys for success, and one error shape for failures.', 'Deploy and call the route again.'],
     fields: [['route', 'Route'], ['deploy_env', 'Deployment'], ['status_class', 'Status class'], ['shapes', 'Shapes seen']],
+  },
+  NET_UNEXPECTED_REPLY: {
+    title: 'An outside API did not answer as your app expects',
+    observed: 'Your app compared the reply with what it expects, and they differed twice in a row. Only the status, content type and key names were reported.',
+    causes: [
+      'The API changed a field, or answers differently for this account or API version.',
+      'The call is being refused: an expired key, a limit reached or a wrong address.',
+      'The service has a problem of its own.',
+    ],
+    steps: [
+      'Make the same call by hand with a test key and read the reply.',
+      'Check the status and the missing key names shown against the API’s current documentation.',
+      'Handle the unexpected reply in code, so a change there cannot break your app silently.',
+    ],
+    fields: [['label', 'Call'], ['host', 'Host'], ['status', 'Status'], ['content_class', 'Reply type'], ['missing', 'Missing keys'], ['extra', 'Unexpected keys'], ['reasons', 'What differed']],
+  },
+  NET_HTML_REPLY: {
+    title: 'An outside API sent a web page where your app expects data',
+    observed: 'The reply was HTML, not JSON. Only the status, content type and key names were reported.',
+    causes: ['The address is wrong and leads to a website or a sign-in page.', 'An error or maintenance page from the service or a proxy in front of it.', 'A firewall or bot check is answering instead of the API.'],
+    steps: ['Open the exact address your app calls (with a test key) and see what the page says.', 'Check the base URL setting for this deployment.', 'Check the content type before parsing the reply, and report a clear error when it is not JSON.'],
+    fields: [['label', 'Call'], ['host', 'Host'], ['status', 'Status'], ['content_class', 'Reply type']],
   },
   MON_DOWN_STATUS: {
     title: 'Your web address answered with an error',

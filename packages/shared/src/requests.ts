@@ -86,3 +86,22 @@ export const requestRecord = z.object({
   shape: z.object({ family: z.enum(SHAPE_FAMILIES), keys: z.string().regex(SHAPE_RE) }).optional(),
 }).refine((r) => r.phase === 'start' || r.status !== undefined);
 export type RequestRecord = z.infer<typeof requestRecord>;
+
+// P4.4: did an outside API answer the way the app expects? The app judges; only the verdict and KEY PATHS travel, never a value.
+export const EXPECT_LIMITS = { labelsPerEnvironment: 100, paths: 10, pathMax: 100, mismatchesToOpen: 2 } as const;
+export const EXPECT_REASONS = ['status', 'content_type', 'shape', 'network'] as const;
+const keyPath = z.string().regex(/^[A-Za-z0-9_*.[\]]{1,100}$/);
+export const expectRecord = z.object({
+  kind: z.literal('expect'),
+  sdk_instance: z.uuid(),
+  check_id: z.uuid(),
+  label: z.string().regex(/^[a-z0-9_.:-]{1,64}$/),
+  host: z.string().regex(/^[a-z0-9.-]{1,253}$/),
+  result: z.enum(['match', 'mismatch']),
+  status: z.number().int().min(100).max(599).optional(),
+  content_class: z.enum(['json', 'text', 'html', 'binary', 'other']).optional(),
+  reasons: z.array(z.enum(EXPECT_REASONS)).max(4),
+  missing: z.array(keyPath).max(EXPECT_LIMITS.paths),
+  extra: z.array(keyPath).max(EXPECT_LIMITS.paths),
+});
+export type ExpectRecord = z.infer<typeof expectRecord>;

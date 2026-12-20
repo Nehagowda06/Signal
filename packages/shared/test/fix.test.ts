@@ -151,6 +151,7 @@ describe('catalog hygiene', () => {
   it('every non-generic code is reachable by the classifier (no dead entries)', () => {
     const reached = new Set<FixCode>();
     for (const k of INCIDENT_KINDS) reached.add(classifyIncident({ kind: k, evidence: {} }).code);
+    reached.add(classifyIncident({ kind: 'third_party_unexpected', evidence: { content_class: 'html' } }).code); // HTML where data was expected
     for (const p of FAILED_PATTERNS) reached.add(p.code);
     reached.add(classifyIncident({ kind: 'failed', evidence: { failed_step: 'update_sub' } }).code); // step-failure input
     for (const step_code of ['db_error:42501', 'db_zero_rows']) reached.add(classifyIncident({ kind: 'failed', evidence: { failed_step: 'update_sub', step_code } }).code); // ctx.db steps (P2.3)

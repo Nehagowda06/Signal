@@ -8,7 +8,7 @@ import { INCIDENT_KINDS, type IncidentKind } from './detect';
 export const ALERT_DEFAULT_LIVE_KINDS: readonly IncidentKind[] = [
   'failed', 'incomplete', 'double_processed', 'signature_invalid', 'unverified', 'env_mismatch', 'monitor_down', 'payment_not_applied', 'env_var_missing', 'email_status_not_applied',
   'config_url_suspect', 'env_public_secret', 'cors_misconfig', 'oauth_config_inconsistent',
-  'route_errors', 'route_incomplete', 'auth_failure_spike',
+  'route_errors', 'route_incomplete', 'auth_failure_spike', 'third_party_unexpected',
 ];
 
 /** Test environment alerts default OFF (I10). */

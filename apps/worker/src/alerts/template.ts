@@ -60,6 +60,7 @@ const LABEL: Record<IncidentKind, string> = {
   route_incomplete: 'An API request started and never finished',
   auth_failure_spike: 'Sign-in is being refused far more than usual',
   response_inconsistent: 'An API route answers in two different shapes',
+  third_party_unexpected: 'An outside API is answering unexpectedly',
   email_status_not_applied: 'An email status was reported but not recorded',
 };
 

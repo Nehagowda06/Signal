@@ -54,6 +54,15 @@ export interface Internals {
 
 export interface WebhookOptions {
   provider: Provider;
+  /** Reads event identity for a provider whose events are not Stripe-shaped. Its `id` replaces `provider`. */
+  adapter?: ProviderAdapter;
+}
+
+/** A provider plugged in from outside (P4.6): no change to the SDK is needed to add one. */
+export interface ProviderAdapter {
+  id: Provider;
+  /** Identity from what YOUR verifier returned. Return undefined when there is none. */
+  extractMeta: (verified: unknown) => EventMeta | undefined;
 }
 
 export interface VerifyOptions<T = unknown> {
@@ -75,9 +84,20 @@ export interface EventMeta {
   synthetic?: boolean;
 }
 
+/** What your app needs an outside API to answer. Judged in your app; only the verdict and key names are reported. */
+export interface Expectation {
+  /** Accepted statuses. Default: any 2xx. */
+  status?: readonly number[];
+  contentType?: 'json';
+  /** Keys that must be there, with their type: `{ id: 'string', 'data.items[].price': 'number' }`. */
+  shape?: Readonly<Record<string, 'string' | 'number' | 'boolean' | 'object' | 'array' | 'null'>>;
+}
+
 export interface FetchOptions {
   /** Opt-in: abort after N ms (the SDK never changes your timeouts unless you ask). */
   timeoutMs?: number;
+  /** Report when the reply is not what your app expects. */
+  expect?: Expectation;
 }
 
 export interface DbOptions {
@@ -214,6 +234,11 @@ export interface Monitor {
    * `await monitor.checkConfig({ env: ['STRIPE_SECRET_KEY'], urls: { APP_URL: process.env.APP_URL } })`
    */
   checkConfig(spec: ConfigSpec, getter?: EnvGetter): Promise<string[]>;
+  /**
+   * fetch() for calls outside a webhook handler that you want checked: `await monitor.fetch('rates', url, {}, { expect: { shape: { rate: 'number' } } })`.
+   * The Response and errors are returned untouched.
+   */
+  fetch(label: string, input: string | URL | Request, init?: RequestInit, options?: FetchOptions): Promise<Response>;
   /** Proves the key + URL work and which environment the key feeds. Never throws. */
   ping(): Promise<PingResult>;
   /** Sends one synthetic delivery (ignored by detectors) and waits for the server to accept it. Never throws. */

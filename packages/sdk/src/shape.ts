@@ -13,7 +13,7 @@ const READ_BUDGET_MS = 100;
 const DEPTH = 3;
 const PER_OBJECT = 40;
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
-const safeKey = (k: string): string => (NAME_RE.test(k) && !/\d{4}/.test(k) ? k : '*');
+export const safeKey = (k: string): string => (NAME_RE.test(k) && !/\d{4}/.test(k) ? k : '*');
 const typeOf = (v: unknown): string => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
 
 function walk(v: unknown, path: string, depth: number, out: Set<string>): void {
@@ -58,9 +58,19 @@ export async function shapeOfResponse(res: Response): Promise<Shape | undefined>
   try {
     const byType = shapeByType(res.headers.get('content-type'), res.status);
     if (byType !== undefined) return byType;
+    const read = await readJson(res);
+    return read === undefined ? undefined : read.empty ? { family: 'empty', keys: '' } : shapeOfJson(read.value);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The parsed JSON body, read from a clone within the size and time budget. undefined = could not be judged. */
+export async function readJson(res: Response): Promise<{ empty: true } | { empty: false; value: unknown } | undefined> {
+  try {
     if (res.bodyUsed || Number(res.headers.get('content-length') ?? 0) > MAX_BODY) return undefined;
     const reader = res.clone().body?.getReader();
-    if (reader === undefined) return { family: 'empty', keys: '' };
+    if (reader === undefined) return { empty: true };
     const chunks: Uint8Array[] = [];
     let size = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -78,11 +88,11 @@ export async function shapeOfResponse(res: Response): Promise<Shape | undefined>
       clearTimeout(timer);
       void reader.cancel().catch(() => undefined); // releases our branch only
     }
-    if (size === 0) return { family: 'empty', keys: '' };
+    if (size === 0) return { empty: true };
     const all = new Uint8Array(size);
     let at = 0;
     for (const c of chunks) { all.set(c, at); at += c.byteLength; }
-    return shapeOfJson(JSON.parse(new TextDecoder().decode(all)));
+    return { empty: false, value: JSON.parse(new TextDecoder().decode(all)) as unknown };
   } catch {
     return undefined; // not valid JSON or not readable: nothing is claimed
   }

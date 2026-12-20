@@ -58,4 +58,5 @@ export const RULE_TEXT = {
   route_incomplete: 'An API request started and never finished.',
   auth_failure_spike: 'Far more requests than usual are refused at sign-in.',
   response_inconsistent: 'An API route answers in different shapes.',
+  third_party_unexpected: 'An outside API your app calls answers unexpectedly.',
 };

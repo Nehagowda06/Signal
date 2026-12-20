@@ -130,6 +130,24 @@ describe('incidents', () => {
     expect(await judge(t, 2 * 3_600_000 + 1000)).toMatchObject({ resolved: 1 });
   });
 
+  it('an outside API: one wrong reply is noise, two in a row open an incident, a right one resolves it; a replay is not a second', async () => {
+    const t = await tenant();
+    const verdict = (over: Record<string, unknown> = {}) => ({ kind: 'expect', sdk_instance: INSTANCE, check_id: uuid(), label: 'rates', host: 'api.example.com', result: 'mismatch', status: 200, content_class: 'html', reasons: ['content_type'], missing: [], extra: [], ...over }) as IngestRecord;
+    const first = verdict();
+    await send(t, [first], 0);
+    await send(t, [first], 100);
+    expect(await judge(t, 1000)).toEqual({ opened: 0, resolved: 0 });
+    await send(t, [verdict()], 2000);
+    expect((await judge(t, 3000)).opened).toBe(1);
+    expect((await judge(t, 4000)).opened).toBe(0);
+    expect(await open(t)).toEqual(['third_party_unexpected rates@api.example.com']);
+    const [inc] = await incidents(env, t);
+    const [row] = await env.q<{ last_evidence: Record<string, string> }>('SELECT last_evidence FROM incidents WHERE id = $1', [inc?.id]);
+    expect(fixGuide({ kind: 'third_party_unexpected', evidence: row?.last_evidence ?? {} })).toMatchObject({ code: 'NET_HTML_REPLY' });
+    await send(t, [verdict({ result: 'match', reasons: [], content_class: 'json' })], 5000);
+    expect(await judge(t, 6000)).toEqual({ opened: 0, resolved: 1 });
+  });
+
   it('retention removes request ids after two days and counts after the data window', async () => {
     const t = await tenant();
     await send(t, times(2, 200), 0);

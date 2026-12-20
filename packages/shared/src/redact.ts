@@ -27,3 +27,11 @@ export function scrubText(input: string, max: number): string {
   for (const [re, repl] of SECRET_RULES) s = s.replace(re, repl);
   return s.replace(/\s+/g, ' ').trim().slice(0, max);
 }
+
+/**
+ * Incident subject as people see it. An outside API is keyed `name@host`, which the email rule would hide as an address,
+ * so that one separator is reworded before the same scrubbing. Stored keys (and cooldowns) do not change.
+ */
+export function subjectText(kind: string, subjectKey: string): string {
+  return scrubText(kind === 'third_party_unexpected' ? subjectKey.replace(/@(?=[^@]*$)/, ' at ') : subjectKey, 200);
+}

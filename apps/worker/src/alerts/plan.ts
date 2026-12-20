@@ -4,7 +4,7 @@ import {
   type AlertIncident, type ClaimedJob, type Pool, type WorkerTx,
 } from '@signal/db';
 import {
-  ALERT_JOB_KINDS, defaultAlertEnabled, isAlertableKind, PermanentError, scrubText,
+  ALERT_JOB_KINDS, defaultAlertEnabled, isAlertableKind, PermanentError, scrubText, subjectText,
   type AlertDecision, type AlertJobKind, type AlertSettings, type AlertTransition,
 } from '@signal/shared';
 import type { AlertSnapshot } from './template';
@@ -42,7 +42,7 @@ export function snapshotOf(i: AlertIncident): AlertSnapshot {
     evidence[scrubText(k, 60)] = typeof v === 'string' ? scrubText(v, 200) : typeof v === 'number' || typeof v === 'boolean' ? v : null;
   }
   return {
-    v: 1, project: scrubText(i.projectName, 80), env: i.envKind, kind: i.kind, subject: scrubText(i.subjectKey, 200), severity: i.severity,
+    v: 1, project: scrubText(i.projectName, 80), env: i.envKind, kind: i.kind, subject: subjectText(i.kind, i.subjectKey), severity: i.severity,
     basis: i.basis, confidence: i.confidence, count: i.occurrenceCount, firstSeen: i.firstSeenAt.toISOString(), lastSeen: i.lastSeenAt.toISOString(),
     resolvedBy: i.resolvedBy, evidence,
   };

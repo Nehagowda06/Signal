@@ -5,7 +5,7 @@ import {
   listConfigState, listRoutes,
 } from '@signal/db';
 import {
-  BUILDER_LABEL, BUILDERS, buildFixPrompt, ENV_KINDS, FIX_CATALOG_VERSION, fixGuide, INCIDENT_KINDS, PermanentError, PROVIDER_RE, readinessView, scrubText,
+  BUILDER_LABEL, BUILDERS, buildFixPrompt, ENV_KINDS, FIX_CATALOG_VERSION, fixGuide, INCIDENT_KINDS, PermanentError, PROVIDER_RE, readinessView, scrubText, subjectText,
   type Clock, type Config, type EvidenceValue,
 } from '@signal/shared';
 import type { FastifyInstance } from 'fastify';
@@ -80,7 +80,7 @@ const guideOf = (i: IncidentView) => fixGuide({ kind: i.kind, evidence: primitiv
 function incidentView(i: IncidentView): Record<string, unknown> {
   const g = guideOf(i);
   return {
-    id: i.id, env: i.env, kind: i.kind, subjectKey: scrubText(i.subjectKey, 200), severity: i.severity, basis: i.basis, confidence: i.confidence,
+    id: i.id, env: i.env, kind: i.kind, subjectKey: subjectText(i.kind, i.subjectKey), severity: i.severity, basis: i.basis, confidence: i.confidence,
     status: i.status, occurrenceCount: i.occurrenceCount, firstSeenAt: i.firstSeenAt, lastSeenAt: i.lastSeenAt, acknowledgedAt: i.acknowledgedAt,
     resolvedAt: i.resolvedAt, resolvedBy: i.resolvedBy, previousIncidentId: i.previousIncidentId,
     fix: { code: g.code, title: g.title, generic: g.generic },

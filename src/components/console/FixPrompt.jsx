@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Clipboard } from 'lucide-react';
 import { Button } from '../UI';
+import { copyText } from '../../lib/clipboard';
 
 export const BUILDERS = [
   { id: 'lovable', name: 'Lovable' }, { id: 'bolt', name: 'Bolt' }, { id: 'v0', name: 'v0' },
@@ -16,7 +17,7 @@ export function FixPrompt({ loadPrompt }) {
     setState({ busy: true, prompt: '', note: '' });
     try {
       const { prompt } = await loadPrompt(builder);
-      const copied = await navigator.clipboard.writeText(prompt).then(() => true, () => false);
+      const copied = await copyText(prompt);
       setState({ busy: false, prompt, note: copied ? 'Copied.' : 'Select the text below and copy it.' });
     } catch (error) {
       setState({ busy: false, prompt: '', note: error.message });

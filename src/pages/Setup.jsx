@@ -15,6 +15,7 @@ import { formatTime } from '../lib/format';
 import { CHECK_SNIPPET, GITHUB_SNIPPET, installPrompt, RESEND_SNIPPET, ROUTE_SNIPPETS, routePrompt, SDK_INSTALL, SNIPPETS } from '../lib/snippets';
 import { useLoad } from '../lib/useLoad';
 import { useToast } from '../lib/useToast';
+import { copyText } from '../lib/clipboard';
 
 const steps = [
   { id: 'connect', label: 'Your app', hint: 'What you built it with' },
@@ -99,7 +100,7 @@ function SetupFlow({ project }) {
   }, [step, received, polls]);
 
   const copy = async (text, what) => {
-    const copied = await navigator.clipboard.writeText(text).then(() => true, () => false);
+    const copied = await copyText(text);
     notify(copied ? `${what} copied.` : 'Clipboard unavailable. Select the text and copy it.');
   };
   const createKey = async () => {

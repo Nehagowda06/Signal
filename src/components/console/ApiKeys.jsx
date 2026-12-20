@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Copy, Plus } from 'lucide-react';
+import { Check, Copy, Plus } from 'lucide-react';
 import { Button, Modal } from '../UI';
 import { api } from '../../lib/api';
 import { createdByAttempt } from '../../lib/action';
+import { copyText } from '../../lib/clipboard';
 import { formatTime } from '../../lib/format';
 import { useAction } from '../../lib/useAction';
 import { usePages } from '../../lib/useLoad';
@@ -16,6 +17,7 @@ function CreateKeyDialog({ project, env, known, onChanged, onClose, notify }) {
   const [name, setName] = useState('');
   const [secret, setSecret] = useState('');
   const [lost, setLost] = useState(null);
+  const [copied, setCopied] = useState(null); // null = not tried, true / false = result
   const action = useAction();
   const scope = { projectId: project.id, env };
   const create = async event => {
@@ -34,12 +36,17 @@ function CreateKeyDialog({ project, env, known, onChanged, onClose, notify }) {
       } finally { onChanged(); }
     });
   };
-  const copy = () => navigator.clipboard.writeText(secret).then(() => notify('Key copied.'), () => notify('Select the key and copy it.'));
+  const copy = async () => {
+    const ok = await copyText(secret);
+    setCopied(ok);
+    notify(ok ? 'Key copied.' : 'Copy failed. Click the key to select it, then press Ctrl+C.');
+  };
   const revokeLost = () => action.run(async () => { await goneIsDone(() => api.revokeApiKey({ ...scope, keyId: lost.id }))(); onChanged(); onClose(); });
 
   if (secret) return <Modal title="Copy your new key" subtitle="It is shown only this once.">
     <div className="modal-form">
-      <div className="secret-box"><code>{secret}</code><button type="button" onClick={copy} aria-label="Copy new API key"><Copy size={15}/></button></div>
+      <div className="secret-box"><code>{secret}</code><button type="button" className="copy-button" onClick={copy} aria-label="Copy new API key">{copied ? <><Check size={13}/> Copied</> : <><Copy size={13}/> Copy</>}</button></div>
+      {copied === false && <p className="dialog-text" role="status">Copy failed. Click the key to select it, then press Ctrl+C.</p>}
       <p className="dialog-text">Put it in your server secrets as SIGNAL_API_KEY. Never put it in website code.</p>
       <div className="modal-actions"><Button variant="blue" onClick={onClose}>I have copied it</Button></div>
     </div>

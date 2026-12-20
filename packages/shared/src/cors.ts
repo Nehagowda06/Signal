@@ -55,6 +55,12 @@ function originError(h: CorsHeaders, origin: string, credentials: boolean): Cors
   return credentials && h.allowCredentials?.trim() !== 'true' ? 'cors_no_credentials' : null;
 }
 
+// Headers a browser sends without asking first. content-type is left out on purpose: JSON needs a preflight.
+const NO_PREFLIGHT = new Set(['accept', 'accept-language', 'content-language']);
+
+/** Would a browser send OPTIONS first? Only a plain GET is judged without one (we never send POST). */
+export const needsPreflight = (spec: CorsSpec): boolean => spec.method !== 'GET' || spec.headers.some((name) => !NO_PREFLIGHT.has(name.toLowerCase()));
+
 /** Preflight answer (OPTIONS) for one origin → first problem, or null. */
 export function preflightError(spec: CorsSpec, origin: string, status: number, h: CorsHeaders): CorsErrorCode | null {
   if (status < 200 || status > 299) return 'cors_preflight_failed';

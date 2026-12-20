@@ -48,7 +48,7 @@ function MonitorForm({ monitor, onSubmit, onClose }) {
           <label>Sends cookies?<select value={form.credentials} onChange={set('credentials')}><option value="no">No</option><option value="yes">Yes</option></select></label>
         </div>
         <label>Request headers your page sends (names only)<input maxLength={700} value={form.headers} onChange={set('headers')} placeholder="authorization, content-type"/></label>
-        <div className="form-note">Signal asks the way a browser does (an OPTIONS request from your site's address) and reads the answer. It is a check from Signal's server: a real browser may differ.</div>
+        <div className="form-note">Signal asks the way a browser does from your site's address (first with an OPTIONS request, when a browser would send one) and reads the answer. It is a check from Signal's server: a real browser may differ.</div>
         {error && <div className="auth-error" role="alert">{error}</div>}
         <div className="modal-actions"><Button onClick={onClose}>Cancel</Button><Button variant="blue" type="submit" disabled={busy}>{busy ? 'Saving…' : monitor ? 'Save' : 'Create monitor'}</Button></div>
       </> : <>

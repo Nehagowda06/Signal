@@ -71,8 +71,14 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 - Not seen: signed-in check of the cleanup and search; confirm click + test alert.
 - Open: password minimum (dashboard says 8, CLAUDE.md says 12; set in Supabase Auth); leaked-password protection off; `rls_auto_enable()` callable through Supabase REST (not ours, not looked into); per-address limits see Vercel's address; Vercel Hobby = non-commercial.
 
+## Stripe trial on hosted Supabase (2026-12-20, test project signal-p2-test)
+- `npm:@signal-sdk/monitor@0.1.0` imports and boots there. Four real test-mode events arrived with valid signatures; 3 applied by the example; `payment_intent.succeeded` is not one it handles (200 "ignored", shown as processed).
+- SDK logged ingest timeouts (3 s); every event still arrived (2.8 to 12 s). Likely cause: API in US East, database in Singapore → functions now set to `sin1` (verify after deploy).
+- Fixed: `requireEnv()` ignored `getEnv` when the monitor was disabled (needs a new SDK publish).
+- Settings split into sections; keys and alert emails use dialogs with progress and retry; sidebar only after picking a project. Server has no idempotency key for key creation (client checks the list before retrying).
+
 ## To finish Phase 02 (needs real services, user)
-1. Real Stripe test events on a hosted Supabase test function (P2.2 open: fixtures are from docs).
+1. Stripe: events arrive (above). Still open: replace the doc-based fixtures with sanitized real events (P2.2).
 2. Real Resend events, same place.
 3. Lovable and Bolt trial of the setup prompt with `npm:@signal-sdk/monitor` (P2.8 open).
 4. User OK to close the phase. Pre-launch gate is separate and not run.

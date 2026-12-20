@@ -66,7 +66,7 @@ export default function TopSearch({ pages }) {
   const choose = item => {
     if (!item) return;
     if (item.projectId) selectProject(item.projectId);
-    navigate(item.to);
+    navigate(item.hash ? `${item.to}#${item.hash}` : item.to);
     if (item.hash) scrollToCard(item.hash);
     setOpen(false);
     setQuery('');

@@ -35,7 +35,9 @@ export function createRequest({ baseUrl, getToken, onUnauthorized, fetchImpl = (
         redirect: 'error',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-    } catch {
+    } catch (cause) {
+      // A timeout is not a lost connection: the server may still be doing the work.
+      if (cause?.name === 'TimeoutError') throw new ApiError(0, 'timeout', 'The server took too long to answer.');
       throw new ApiError(0, 'network_error', 'Could not reach the server. Check your connection and try again.');
     }
     if (response.status === 204) return null;

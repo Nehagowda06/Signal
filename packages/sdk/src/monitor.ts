@@ -35,7 +35,7 @@ export function createMonitor(options: MonitorOptions = {}): Monitor {
     return build(options);
   } catch (err) {
     warnRaw(options.onWarn, `disabled: ${errMsg(err)}`);
-    return disabledMonitor();
+    return disabledMonitor(options.getEnv);
   }
 }
 
@@ -103,13 +103,13 @@ function checkEnv(names: readonly string[], read: EnvGetter | undefined, warn: (
 }
 
 const EMPTY_STATS: MonitorStats = { enabled: false, buffered: 0, sent: 0, dropped: 0, retried: 0, rejected: 0, lastErrorCode: undefined };
-function disabledMonitor(): Monitor {
+function disabledMonitor(getEnv?: EnvGetter): Monitor {
   return {
     enabled: false,
     webhook: (_o, handler) => passthrough(handler),
     edge: (_o, handler) => async (request, ...rest) => handler(request, NOOP_CTX, ...rest),
     // Not sending, but still answering locally: a missing variable is worth knowing about even when reporting is off.
-    requireEnv: (names, getter) => Promise.resolve(checkEnv(names, getter, (_c, message) => { warnRaw(undefined, message); }).missing),
+    requireEnv: (names, getter) => Promise.resolve(checkEnv(names, getter ?? getEnv, (_c, message) => { warnRaw(undefined, message); }).missing),
     ping: () => Promise.resolve({ ok: false, error: 'disabled' }),
     sendTestEvent: () => Promise.resolve({ ok: false, deliveryId: '' }),
     flush: () => Promise.resolve({ pending: 0, dropped: 0 }),
@@ -148,19 +148,19 @@ function build(options: MonitorOptions): Monitor {
 
   if (isBrowser()) {
     warn('browser', 'disabled: a browser was detected. The API key is a server secret and must never ship to a browser.');
-    return disabledMonitor();
+    return disabledMonitor(options.getEnv);
   }
   const env = (name: string): string | undefined => guard(() => options.getEnv?.(`${ENV_PREFIX}_${name}`), undefined);
   const apiKey = options.apiKey ?? env('API_KEY');
   const ingestUrl = options.ingestUrl ?? env('INGEST_URL');
   if (apiKey === undefined || !KEY_RE.test(apiKey)) {
     warn('config', 'disabled: missing or malformed API key (expected sig_<test|live>_…)');
-    return disabledMonitor();
+    return disabledMonitor(options.getEnv);
   }
   const base = parseBase(ingestUrl);
   if (base === undefined) {
     warn('config', 'disabled: ingestUrl missing or not https (http allowed for localhost only)');
-    return disabledMonitor();
+    return disabledMonitor(options.getEnv);
   }
 
   const instance = guard(() => internals.uuid(), '');

@@ -25,7 +25,7 @@ New tunnel address each restart → update `SIGNAL_INGEST_URL` secret.
 | U4 | Copy prompt | Has `npm:@signal-sdk/monitor@0.1.0`; no key | |
 | U5 | "See the code" | Same import; Resend code too | |
 | U6 | Download fallback link | Gets `signal-sdk.mjs` | |
-| U7 | Vercel or custom project → Setup | File download step still there | |
+| U7 | Vercel or custom project → Setup | No file step; "See the code" shows the npm install line | |
 
 ## Builder trials (most important)
 Once per builder: Bolt, Lovable, Claude Code. Table for the app first:
@@ -106,6 +106,5 @@ Setup → Resend code. Table: `emails (resend_id text, status text)`.
 
 ## Not testable yet (do not mark as fail)
 - Hosted API / worker, egress firewall, `migrator` role: deployment phase.
-- Vercel (Phase 03) and custom backend (Phase 04) setup.
 - Missing-webhook detection, retry storm, weekly mail: not built.
 - Vercel free plan is non-commercial only: decide before charging.

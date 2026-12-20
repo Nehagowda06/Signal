@@ -88,10 +88,17 @@ Use a test key and start the app with `SIGNAL_DEPLOY_ENV=production` (on Vercel 
 | H4 | Leave one listed variable unset | Incident for the missing setting, naming the deployment | |
 | H5 | Look at every new screen and email | No URL path, query or value anywhere, only host names | |
 
+## I. CORS check (API monitors)
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| I1 | API monitors → Add monitor → "My website may call this API (CORS)", with your API address and your site address | Check passes if your API allows your site | |
+| I2 | Give a site address your API does not allow | After two checks: incident "Your API would refuse calls from your site", naming the origin and what the server sent | |
+| I3 | Allow it, wait for the next check | The incident resolves by itself | |
+
 ## E. Privacy
 | ID | Do | Expect | P/F |
 |---|---|---|---|
 | E1 | Trigger events, then read every page | No names, emails, amounts or card data from your events anywhere | |
 
 ## Not built yet (do not mark as fail)
-Route and error-rate tracking, sign-in failure spikes, CORS and redirect checks, preview vs production error rates, response-shape and third-party API checks.
+Route and error-rate tracking, sign-in failure spikes, redirect checks, preview vs production error rates, response-shape and third-party API checks.

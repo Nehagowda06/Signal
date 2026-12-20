@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   advanceMonitor, scrubText, type Assertion, type AssertionResult, type CheckClass, type CheckErrorCode, type EvidenceValue,
-  type Finding, type MonitorState, type StatusRange,
+  type CorsSpec, type Finding, type MonitorState, type StatusRange,
 } from '@signal/shared';
 import { enqueueAlert, recordFindings } from './detect';
 import type { Pool } from './pool';
@@ -21,13 +21,15 @@ export interface DueMonitor {
   latencyThresholdMs: number | null;
   assertions: Assertion[];
   configVersion: number;
+  /** Set for a CORS check (P3.6) only. */
+  cors?: CorsSpec;
   /** Fencing token: only the holder may record a result. */
   leaseId: string;
 }
 
 interface DueRow {
   id: string; project_id: string; environment_id: string; url: string; host: string; timeout_ms: number; expected_status: StatusRange[];
-  latency_threshold_ms: number | null; assertions: Assertion[]; config_version: number; lease_id: string;
+  latency_threshold_ms: number | null; assertions: Assertion[]; config_version: number; lease_id: string; cors: CorsSpec | null;
 }
 
 /**
@@ -51,13 +53,13 @@ export async function claimDueMonitors(
          claim_count = m.claim_count + 1
        FROM due WHERE m.id = due.id
        RETURNING m.id, m.project_id, m.environment_id, m.url, m.host, m.timeout_ms, m.expected_status, m.latency_threshold_ms, m.assertions,
-         m.config_version, m.lease_id`,
+         m.config_version, m.lease_id, m.cors`,
       [o.now.toISOString(), o.limit, o.leaseMs, o.workerId],
     );
     return r.rows.map((x): DueMonitor => ({
       id: x.id, projectId: x.project_id, environmentId: x.environment_id, url: x.url, host: x.host, timeoutMs: x.timeout_ms,
       expectedStatus: x.expected_status, latencyThresholdMs: x.latency_threshold_ms, assertions: x.assertions, configVersion: x.config_version,
-      leaseId: x.lease_id,
+      leaseId: x.lease_id, ...(x.cors === null ? {} : { cors: x.cors }),
     }));
   });
 }
@@ -148,6 +150,10 @@ export async function recordCheck(pool: Pool, m: DueMonitor, r: CheckOutcome, no
 // ---- core side: monitor state → incident --------------------------------------------------------------------
 
 export interface MonitorIncidentFacts {
+  kind: 'http' | 'cors_check';
+  /** CORS only: the first origin that failed the latest check, and what the server sent for it. */
+  origin?: string;
+  received?: string;
   id: string;
   environmentId: string;
   name: string;
@@ -166,15 +172,18 @@ export async function loadMonitorFacts(tx: WorkerTx, monitorId: string): Promise
   const r = await clientOf(tx).query<{
     id: string; environment_id: string; name: string; host: string; state: MonitorState; state_seq: number; state_changed_at: Date | null;
     last_class: CheckClass | null; last_status: number | null; last_ms: number | null; last_error_code: string | null; fail_streak: number;
+    kind: 'http' | 'cors_check'; cors: CorsSpec | null; assertions: AssertionResult[] | null;
   }>(
-    `SELECT id, environment_id, name, host, state, state_seq, state_changed_at, last_class, last_status, last_ms, last_error_code, fail_streak
-     FROM monitors WHERE id = $1 AND project_id = $2 AND kind = 'http'`, // a probe (P2.6) never opens an incident
+    `SELECT id, environment_id, name, host, state, state_seq, state_changed_at, last_class, last_status, last_ms, last_error_code, fail_streak, kind, cors,
+       (SELECT k.assertions FROM monitor_checks k WHERE k.monitor_id = monitors.id ORDER BY k.checked_at DESC, k.id LIMIT 1) AS assertions
+     FROM monitors WHERE id = $1 AND project_id = $2 AND kind <> 'endpoint_probe'`, // a probe (P2.6) never opens an incident
     [monitorId, tx.projectId],
   );
   const x = r.rows[0];
   if (!x) return null;
+  const failed = x.cors === null ? undefined : (x.assertions ?? []).find((a) => !a.ok);
   return {
-    id: x.id, environmentId: x.environment_id, name: x.name, host: x.host, state: x.state, stateSeq: x.state_seq, stateChangedAt: x.state_changed_at,
+    kind: x.kind, ...(failed === undefined ? {} : { origin: x.cors?.origins[failed.i] ?? '', received: failed.actual ?? '' }), id: x.id, environmentId: x.environment_id, name: x.name, host: x.host, state: x.state, stateSeq: x.state_seq, stateChangedAt: x.state_changed_at,
     lastClass: x.last_class, lastStatus: x.last_status, lastMs: x.last_ms, lastErrorCode: x.last_error_code, failStreak: x.fail_streak,
   };
 }
@@ -195,8 +204,10 @@ export async function syncMonitorIncident(tx: WorkerTx, m: MonitorIncidentFacts,
       monitor: scrubText(m.name, 80), target_host: scrubText(m.host, 120), consecutive_failures: m.failStreak,
       last_result: m.lastClass, last_error: m.lastErrorCode, last_status: m.lastStatus, last_ms: m.lastMs,
     };
+    if (m.origin !== undefined) evidence.origin = scrubText(m.origin, 200);
+    if (m.received !== undefined) evidence.received = scrubText(m.received, 200);
     const f: Finding = {
-      kind: 'monitor_down', subjectKey: m.id, severity: 'high', basis: 'evidence', confidence: 'high', linkKey: `m:${m.id}:${m.stateSeq}`,
+      kind: m.kind === 'cors_check' ? 'cors_misconfig' : 'monitor_down', subjectKey: m.id, severity: 'high', basis: 'evidence', confidence: 'high', linkKey: `m:${m.id}:${m.stateSeq}`,
       provider: 'monitor', eventId: null, deliveryId: null, seenAt: m.stateChangedAt ?? now, evidence,
     };
     const rec = await recordFindings(tx, m.environmentId, [f], now);
@@ -205,7 +216,7 @@ export async function syncMonitorIncident(tx: WorkerTx, m: MonitorIncidentFacts,
   if (m.state === 'up') {
     const r = await clientOf(tx).query<{ id: string }>(
       `UPDATE incidents SET status = 'resolved', resolved_at = $4, resolved_by = 'auto'
-       WHERE project_id = $1 AND environment_id = $2 AND kind = 'monitor_down' AND subject_key = $3 AND status IN ('open', 'acknowledged')
+       WHERE project_id = $1 AND environment_id = $2 AND kind IN ('monitor_down', 'cors_misconfig') AND subject_key = $3 AND status IN ('open', 'acknowledged')
        RETURNING id`,
       [tx.projectId, m.environmentId, m.id, now.toISOString()],
     );

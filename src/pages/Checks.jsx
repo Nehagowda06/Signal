@@ -5,7 +5,7 @@ import { Empty, ErrorState, Loading } from '../components/console/States';
 import { Button, Modal, PageHeading, StatusBadge } from '../components/UI';
 import { api } from '../lib/api';
 import { ago, formatTime, monitorLabel } from '../lib/format';
-import { ASSERTION_OPS, bodyOf, EMPTY_MONITOR, formOf, opNeedsValue, statusText } from '../lib/monitorForm';
+import { ASSERTION_OPS, bodyOf, CORS_METHODS, EMPTY_CORS, EMPTY_MONITOR, formOf, opNeedsValue, statusText } from '../lib/monitorForm';
 import { usePages } from '../lib/useLoad';
 import { useToast } from '../lib/useToast';
 
@@ -18,6 +18,8 @@ function MonitorForm({ monitor, onSubmit, onClose }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const many = (monitor?.assertions.length ?? 0) > 1;
+  const cors = form.type === 'cors';
+  const chooseType = event => setForm(current => (event.target.value === 'cors' ? { ...EMPTY_CORS, ...current, type: 'cors' } : { ...current, type: 'health' }));
   const set = key => event => setForm(current => ({ ...current, [key]: event.target.value }));
   const submit = async event => {
     event.preventDefault();
@@ -31,12 +33,24 @@ function MonitorForm({ monitor, onSubmit, onClose }) {
   };
   return <Modal title={monitor ? 'Edit API monitor' : 'Add an API monitor'} subtitle="A public web address that Signal visits on a schedule." onClose={onClose}>
     <form className="modal-form" onSubmit={submit}>
+      {!monitor && <label>What to check<select value={cors ? 'cors' : 'health'} onChange={chooseType}><option value="health">The address answers correctly</option><option value="cors">My website may call this API (CORS)</option></select></label>}
       <label>Monitor name<input required maxLength={80} value={form.name} onChange={set('name')} placeholder="e.g. Billing API"/></label>
       <label>Web address (starts with https://)<input required type="url" maxLength={2048} value={form.url} onChange={set('url')} placeholder="https://yourapp.com"/></label>
       <div className="form-grid-two">
         <label>Interval<select value={form.intervalSeconds} onChange={set('intervalSeconds')}>{INTERVALS.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
-        <label>Expected status<input required value={form.expected} onChange={set('expected')} placeholder="200-299"/></label>
+        {!cors && <label>Expected status<input required value={form.expected} onChange={set('expected')} placeholder="200-299"/></label>}
       </div>
+      {cors ? <>
+        <label>Your website's address (up to 3, separated by commas)<input required maxLength={700} value={form.origins} onChange={set('origins')} placeholder="https://yourapp.com"/></label>
+        <div className="form-grid-two">
+          <label>Request method<select value={form.method} onChange={set('method')}>{CORS_METHODS.map(m => <option key={m} value={m}>{m}</option>)}</select></label>
+          <label>Sends cookies?<select value={form.credentials} onChange={set('credentials')}><option value="no">No</option><option value="yes">Yes</option></select></label>
+        </div>
+        <label>Request headers your page sends (names only)<input maxLength={700} value={form.headers} onChange={set('headers')} placeholder="authorization, content-type"/></label>
+        <div className="form-note">Signal asks the way a browser does (an OPTIONS request from your site's address) and reads the answer. It is a check from Signal's server: a real browser may differ.</div>
+        {error && <div className="auth-error" role="alert">{error}</div>}
+        <div className="modal-actions"><Button onClick={onClose}>Cancel</Button><Button variant="blue" type="submit" disabled={busy}>{busy ? 'Saving…' : monitor ? 'Save' : 'Create monitor'}</Button></div>
+      </> : <>
       <label>Too slow after (milliseconds, optional)<input type="number" min={1} max={120000} value={form.latency} onChange={set('latency')}/></label>
       {many ? <div className="form-note">This monitor has {monitor.assertions.length} response checks set through the API. Editing here keeps them.</div> : <div className="form-grid-two">
         <label>Field in the answer to check (optional)<input maxLength={200} value={form.path} onChange={set('path')} placeholder="data.status"/></label>
@@ -46,6 +60,7 @@ function MonitorForm({ monitor, onSubmit, onClose }) {
       <div className="form-note">Public http(s) endpoints only. Signal sends a plain GET with no headers or credentials.</div>
       {error && <div className="auth-error" role="alert">{error}</div>}
       <div className="modal-actions"><Button onClick={onClose}>Cancel</Button><Button variant="blue" type="submit" disabled={busy}>{busy ? 'Saving…' : monitor ? 'Save' : 'Create monitor'}</Button></div>
+      </>}
     </form>
   </Modal>;
 }
@@ -94,7 +109,7 @@ function Body({ project, env }) {
   return <>
     <PageHeading eyebrow={`MONITORING / ${env.toUpperCase()}`} title="API monitors" subtitle="Signal visits your web addresses on a schedule and tells you when one stops working." actions={<><Button onClick={list.reload}><RefreshCw size={14}/> Refresh</Button><Button variant="blue" onClick={() => setDialog({ kind: 'form' })}><Plus size={14}/> Add monitor</Button></>}/>
     <div className="checks-card-list">{list.items.map(monitor => <article className={`api-check-card ${monitor.enabled ? '' : 'is-paused'}`} key={monitor.id}>
-      <div className="api-check-main"><div className="api-check-icon"><Globe2 size={17}/></div><div className="api-check-title"><div><h3>{monitor.name}</h3><StatusBadge value={monitorLabel(monitor)}/></div><p>{monitor.url}</p><span><span className="method-chip">GET</span> Expected <b>{statusText(monitor.expectedStatus)}</b></span></div></div>
+      <div className="api-check-main"><div className="api-check-icon"><Globe2 size={17}/></div><div className="api-check-title"><div><h3>{monitor.name}</h3><StatusBadge value={monitorLabel(monitor)}/></div><p>{monitor.url}</p>{monitor.cors ? <span><span className="method-chip">CORS</span> {monitor.cors.method} from <b>{monitor.cors.origins.join(', ')}</b></span> : <span><span className="method-chip">GET</span> Expected <b>{statusText(monitor.expectedStatus)}</b></span>}</div></div>
       <div className="api-check-stats">
         <div><small>RESPONSE TIME</small><b>{monitor.lastMs === null ? '—' : `${monitor.lastMs} ms`}</b></div>
         <div><small>LAST STATUS</small><b>{monitor.lastStatus ?? monitor.lastErrorCode ?? '—'}</b></div>

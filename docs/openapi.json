@@ -1461,6 +1461,47 @@
                   },
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "cors": {
+                    "type": "object",
+                    "properties": {
+                      "origins": {
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "GET",
+                          "POST",
+                          "PUT",
+                          "PATCH",
+                          "DELETE"
+                        ]
+                      },
+                      "headers": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9-]{1,64}$"
+                        }
+                      },
+                      "credentials": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "origins",
+                      "method",
+                      "headers",
+                      "credentials"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -1821,6 +1862,47 @@
                   },
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "cors": {
+                    "type": "object",
+                    "properties": {
+                      "origins": {
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "GET",
+                          "POST",
+                          "PUT",
+                          "PATCH",
+                          "DELETE"
+                        ]
+                      },
+                      "headers": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9-]{1,64}$"
+                        }
+                      },
+                      "credentials": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "origins",
+                      "method",
+                      "headers",
+                      "credentials"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false
@@ -3785,7 +3867,8 @@
                 "env_var_missing",
                 "email_status_not_applied",
                 "config_url_suspect",
-                "env_public_secret"
+                "env_public_secret",
+                "cors_misconfig"
               ]
             },
             "required": true
@@ -4899,7 +4982,8 @@
                 "env_var_missing",
                 "email_status_not_applied",
                 "config_url_suspect",
-                "env_public_secret"
+                "env_public_secret",
+                "cors_misconfig"
               ]
             }
           }
@@ -6932,6 +7016,47 @@
               "additionalProperties": false
             }
           },
+          "cors": {
+            "type": "object",
+            "properties": {
+              "origins": {
+                "minItems": 1,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "GET",
+                  "POST",
+                  "PUT",
+                  "PATCH",
+                  "DELETE"
+                ]
+              },
+              "headers": {
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9-]{1,64}$"
+                }
+              },
+              "credentials": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "origins",
+              "method",
+              "headers",
+              "credentials"
+            ],
+            "additionalProperties": false
+          },
           "failThreshold": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -7621,7 +7746,8 @@
               "env_var_missing",
               "email_status_not_applied",
               "config_url_suspect",
-              "env_public_secret"
+              "env_public_secret",
+              "cors_misconfig"
             ]
           },
           "enabled": {
@@ -8165,6 +8291,10 @@
                         "MON_BLOCKED",
                         "MON_INTERNAL",
                         "MON_FAILED",
+                        "NET_CORS_PREFLIGHT",
+                        "NET_CORS_ORIGIN",
+                        "NET_CORS_CREDENTIALS",
+                        "NET_CORS_ALLOW",
                         "CFG_NOT_RECEIVING",
                         "CFG_SIGNATURE_UNVERIFIED",
                         "CFG_MODE_MIXED",
@@ -8836,7 +8966,8 @@
                     "env_var_missing",
                     "email_status_not_applied",
                     "config_url_suspect",
-                    "env_public_secret"
+                    "env_public_secret",
+                    "cors_misconfig"
                   ]
                 },
                 "status": {
@@ -8930,7 +9061,8 @@
               "env_var_missing",
               "email_status_not_applied",
               "config_url_suspect",
-              "env_public_secret"
+              "env_public_secret",
+              "cors_misconfig"
             ]
           },
           "subjectKey": {
@@ -9069,6 +9201,10 @@
                   "MON_BLOCKED",
                   "MON_INTERNAL",
                   "MON_FAILED",
+                  "NET_CORS_PREFLIGHT",
+                  "NET_CORS_ORIGIN",
+                  "NET_CORS_CREDENTIALS",
+                  "NET_CORS_ALLOW",
                   "CFG_NOT_RECEIVING",
                   "CFG_SIGNATURE_UNVERIFIED",
                   "CFG_MODE_MIXED",
@@ -9150,7 +9286,8 @@
               "env_var_missing",
               "email_status_not_applied",
               "config_url_suspect",
-              "env_public_secret"
+              "env_public_secret",
+              "cors_misconfig"
             ]
           },
           "subjectKey": {
@@ -9289,6 +9426,10 @@
                   "MON_BLOCKED",
                   "MON_INTERNAL",
                   "MON_FAILED",
+                  "NET_CORS_PREFLIGHT",
+                  "NET_CORS_ORIGIN",
+                  "NET_CORS_CREDENTIALS",
+                  "NET_CORS_ALLOW",
                   "CFG_NOT_RECEIVING",
                   "CFG_SIGNATURE_UNVERIFIED",
                   "CFG_MODE_MIXED",
@@ -9357,6 +9498,10 @@
                   "MON_BLOCKED",
                   "MON_INTERNAL",
                   "MON_FAILED",
+                  "NET_CORS_PREFLIGHT",
+                  "NET_CORS_ORIGIN",
+                  "NET_CORS_CREDENTIALS",
+                  "NET_CORS_ALLOW",
                   "CFG_NOT_RECEIVING",
                   "CFG_SIGNATURE_UNVERIFIED",
                   "CFG_MODE_MIXED",

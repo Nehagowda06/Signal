@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CORS_ERROR_CODES } from './cors';
 import { scrubText } from './redact';
 
 // API health monitor vocabulary (P1.7), defined once. Used by db (stores), api (validates) and worker (runs).
@@ -13,12 +14,12 @@ export type FetchErrorCode = (typeof FETCH_ERROR_CODES)[number];
 
 /** Stored `error_code` of a check: fetch codes + judgement codes + our own. */
 export const CHECK_ERROR_CODES = [
-  ...FETCH_ERROR_CODES, 'status_mismatch', 'assertion_failed', 'slow', 'dns_unavailable', 'target_busy', 'internal_error',
+  ...FETCH_ERROR_CODES, 'status_mismatch', 'assertion_failed', 'slow', 'dns_unavailable', 'target_busy', 'internal_error', ...CORS_ERROR_CODES,
 ] as const;
 export type CheckErrorCode = (typeof CHECK_ERROR_CODES)[number];
 
 /** `endpoint_probe` (P2.6) = one GET at the declared webhook URL for the diagnosis. Never alerts, never a monitor_down incident. */
-export const MONITOR_KINDS = ['http', 'endpoint_probe'] as const;
+export const MONITOR_KINDS = ['http', 'endpoint_probe', 'cors_check'] as const;
 export type MonitorKind = (typeof MONITOR_KINDS)[number];
 
 export const MONITOR_STATES = ['unknown', 'up', 'down'] as const;

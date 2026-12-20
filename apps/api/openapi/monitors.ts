@@ -1,4 +1,4 @@
-import { CHECK_CLASSES, MONITOR_STATES, assertionSchema } from '@signal/shared';
+import { CHECK_CLASSES, MONITOR_STATES, assertionSchema, corsSpecSchema } from '@signal/shared';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { listQuery } from '../src/page';
@@ -9,7 +9,7 @@ import { body, envKind, inEnv, int, json, noContent, pageSchema, resourceErrors,
 const monitorSchema = z.strictObject({
   id: uuid, env: envKind, name: z.string(), url: z.string(), intervalSeconds: int, timeoutMs: int,
   expectedStatus: z.array(z.strictObject({ from: int, to: int })), latencyThresholdMs: int.nullable(),
-  assertions: z.array(assertionSchema), failThreshold: int, recoverThreshold: int, enabled: z.boolean(),
+  assertions: z.array(assertionSchema), cors: corsSpecSchema.optional(), failThreshold: int, recoverThreshold: int, enabled: z.boolean(),
   state: z.enum(MONITOR_STATES), lastCheckedAt: time.nullable(), lastClass: z.enum(CHECK_CLASSES).nullable(),
   lastStatus: int.nullable(), lastMs: int.nullable(), lastErrorCode: z.string().nullable(),
   nextRunAt: time, createdAt: time, updatedAt: time,

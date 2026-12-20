@@ -7,7 +7,7 @@ import { INCIDENT_KINDS, type IncidentKind } from './detect';
 /** Live defaults ON (spec P1.6 + `monitor_down` from P1.7 + `payment_not_applied` from P2.4 + `env_var_missing` from P2.5 + `email_status_not_applied` from P2.7). Others (slow, outbound_*) default OFF. */
 export const ALERT_DEFAULT_LIVE_KINDS: readonly IncidentKind[] = [
   'failed', 'incomplete', 'double_processed', 'signature_invalid', 'unverified', 'env_mismatch', 'monitor_down', 'payment_not_applied', 'env_var_missing', 'email_status_not_applied',
-  'config_url_suspect', 'env_public_secret',
+  'config_url_suspect', 'env_public_secret', 'cors_misconfig',
 ];
 
 /** Test environment alerts default OFF (I10). */

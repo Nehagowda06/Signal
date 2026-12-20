@@ -53,6 +53,7 @@ const LABEL: Record<IncidentKind, string> = {
   env_var_missing: 'A setting your function needs is not set',
   env_public_secret: 'A secret may be visible in the browser',
   config_url_suspect: 'An address in your settings looks wrong',
+  cors_misconfig: 'Your API would refuse calls from your site (CORS)',
   email_status_not_applied: 'An email status was reported but not recorded',
 };
 

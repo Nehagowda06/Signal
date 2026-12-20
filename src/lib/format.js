@@ -51,4 +51,5 @@ export const RULE_TEXT = {
   env_var_missing: 'A secret or setting your app needs is missing.',
   env_public_secret: 'A secret may be visible to visitors of your site.',
   config_url_suspect: 'A web address in your settings looks wrong.',
+  cors_misconfig: 'Your API would refuse calls from your website (CORS).',
 };

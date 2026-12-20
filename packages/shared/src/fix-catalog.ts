@@ -14,6 +14,8 @@ export const FIX_CODES = [
   'ENV_MODE_MISMATCH',
   'NET_NO_TIMEOUT', 'NET_TIMEOUT', 'NET_HTTP_ERROR', 'NET_SLOW',
   'MON_DOWN_STATUS', 'MON_SLOW', 'MON_ASSERT_FAIL', 'MON_DNS', 'MON_TLS', 'MON_UNREACHABLE', 'MON_RESPONSE', 'MON_BLOCKED', 'MON_INTERNAL', 'MON_FAILED',
+  // CORS checks (P3.6).
+  'NET_CORS_PREFLIGHT', 'NET_CORS_ORIGIN', 'NET_CORS_CREDENTIALS', 'NET_CORS_ALLOW',
   // Readiness checks (P1.11).
   'CFG_NOT_RECEIVING', 'CFG_SIGNATURE_UNVERIFIED', 'CFG_MODE_MIXED', 'CFG_NO_TIMEOUT', 'CFG_OUTCOME_MISSING', 'CFG_INCOMPLETE',
   'CFG_GATEWAY_BLOCKED', 'CFG_WRITES_BLOCKED', 'CFG_ENV_MISSING', 'CFG_NOT_IDEMPOTENT',
@@ -41,6 +43,10 @@ export interface Hint {
   /** The classifier could not name a specific cause: the text stays general on purpose. */
   generic?: boolean;
 }
+
+const CORS_FIELDS: Hint['fields'] = [
+  ['monitor', 'Monitor'], ['target_host', 'Host'], ['origin', 'Your site (origin)'], ['received', 'Server sent'], ['last_status', 'Status'], ['consecutive_failures', 'Failed checks in a row'],
+];
 
 const WEBHOOK_FIELDS = [['provider', 'Provider'], ['event_type', 'Event type']] as const;
 const ERROR_FIELDS = [['error_class', 'Error type'], ['error_code', 'Error code'], ['error_message', 'Error message']] as const;
@@ -399,6 +405,52 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
     ],
     fields: [...WEBHOOK_FIELDS, ...HOST_FIELD, ['ms', 'Time (ms)'], ['threshold_ms', 'Slow threshold (ms)']],
     notes: BACKGROUND_NOTES,
+  },
+  NET_CORS_PREFLIGHT: {
+    title: 'Your API refused the browser’s permission request',
+    observed: 'Signal sent the preflight (OPTIONS) request a browser sends before calling your API, and it was not answered with success.',
+    causes: [
+      'A sign-in check or middleware also runs for OPTIONS requests and answers 401 or 403.',
+      'The route has no OPTIONS handler and answers 404 or 405.',
+      'A redirect answers the preflight, which browsers refuse.',
+    ],
+    steps: [
+      'Let OPTIONS requests through before any sign-in check.',
+      'Answer OPTIONS on this route with status 204 and the Access-Control-Allow-* headers.',
+      'Run the check again. This is a check from Signal’s server: also try it in the browser.',
+    ],
+    fields: CORS_FIELDS,
+  },
+  NET_CORS_ORIGIN: {
+    title: 'Your API does not allow your site’s address',
+    observed: 'The answer had no Access-Control-Allow-Origin header for your origin, or a different value.',
+    causes: [
+      'CORS is not set up on this route, or only for the development address.',
+      'The allowed value differs in a small way: a trailing slash, http for https, or www missing.',
+    ],
+    steps: [
+      'Return Access-Control-Allow-Origin with exactly the origin shown, without a trailing slash.',
+      'If you allow several origins, pick the matching one per request and send Vary: Origin.',
+      'Run the check again.',
+    ],
+    fields: CORS_FIELDS,
+  },
+  NET_CORS_CREDENTIALS: {
+    title: 'Your API refuses requests that carry sign-in cookies',
+    observed: 'The monitor says your page sends credentials, and the answer does not permit that.',
+    causes: [
+      'Access-Control-Allow-Origin is * , which browsers refuse together with credentials.',
+      'Access-Control-Allow-Credentials: true is missing.',
+    ],
+    steps: ['Name the exact origin instead of * and send Access-Control-Allow-Credentials: true.', 'Run the check again.'],
+    fields: CORS_FIELDS,
+  },
+  NET_CORS_ALLOW: {
+    title: 'Your API does not allow this method or header',
+    observed: 'The preflight answer did not list the method or a header your page sends.',
+    causes: ['Access-Control-Allow-Methods or Access-Control-Allow-Headers is missing an entry, often authorization or content-type.'],
+    steps: ['List the method and every header your page sends in those two response headers.', 'Run the check again.'],
+    fields: CORS_FIELDS,
   },
   MON_DOWN_STATUS: {
     title: 'Your web address answered with an error',

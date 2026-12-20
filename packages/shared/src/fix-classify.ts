@@ -99,11 +99,11 @@ const REJECT_CODES: ReadonlyMap<string, FixCode> = new Map<string, FixCode>([
 
 /** Monitor check → code. `result` = check class, `error` = stored error_code. Exhaustive over CHECK_ERROR_CODES (tested). */
 export function classifyMonitorCheck(i: { result: string | null; error: string | null }): FixCode {
+  if (i.result === 'blocked_target') return 'MON_BLOCKED';
+  if (i.result === 'internal_error') return 'MON_INTERNAL';
   // A CORS answer has its own advice; anything else (unreachable, TLS …) is the same as for any monitored address.
   const cors = CORS_CODE.get(String(i.error));
   if (cors !== undefined) return cors;
-  if (i.result === 'blocked_target') return 'MON_BLOCKED';
-  if (i.result === 'internal_error') return 'MON_INTERNAL';
   switch (i.error) {
     case 'status_mismatch': return 'MON_DOWN_STATUS';
     case 'slow': return 'MON_SLOW';

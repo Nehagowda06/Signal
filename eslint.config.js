@@ -77,7 +77,7 @@ export default defineConfig(
   {
     // safeFetch = THE egress for customer-supplied URLs (I9): the only place allowed to use http/https/dns primitives
     // (+ its tests, which run local servers). Everything else must call it.
-    files: ['apps/worker/src/monitor/safe-fetch.ts', 'apps/worker/test/safe-fetch.test.ts', 'apps/worker/test/dns-servers.test.ts'],
+    files: ['apps/worker/src/monitor/safe-fetch.ts', 'apps/worker/test/safe-fetch.test.ts', 'apps/worker/test/cors-check.test.ts', 'apps/worker/test/dns-servers.test.ts'],
     rules: { 'no-restricted-imports': 'off', 'no-restricted-globals': 'off' },
   },
   {

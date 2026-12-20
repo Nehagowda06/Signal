@@ -131,6 +131,44 @@ app.post('/webhooks/stripe', express.raw({ type: 'application/json' }), async (r
   },
 };
 
+// GitHub keeps the event id and type in headers, so the code hands them to ctx.verify. Signature: X-Hub-Signature-256.
+export const GITHUB_SNIPPET = {
+  file: 'server.js (add to your Express app)',
+  code: `import { createHmac, timingSafeEqual } from 'node:crypto';
+import express from 'express';
+import { createMonitor } from '${SDK_PACKAGE}';
+
+const app = express(); // use your existing app if you have one
+const monitor = createMonitor({ getEnv: (name) => process.env[name] });
+await monitor.requireEnv(['GITHUB_WEBHOOK_SECRET']);
+
+function verifyGitHub(rawBody, header) {
+  const expected = Buffer.from('sha256=' + createHmac('sha256', process.env.GITHUB_WEBHOOK_SECRET).update(rawBody).digest('hex'));
+  const given = Buffer.from(String(header ?? ''));
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw new Error('signature verification failed');
+  return JSON.parse(rawBody.toString('utf8'));
+}
+
+const handle = monitor.webhook({ provider: 'github' }, async (ctx, rawBody, headers) => {
+  const payload = ctx.verify(() => verifyGitHub(rawBody, headers['x-hub-signature-256']), {
+    event: () => ({ event_id: headers['x-github-delivery'], event_type: headers['x-github-event'], livemode: null }),
+  });
+  await ctx.step('record_event', async () => {
+    // Put your database write or deploy action here (payload). Throw if it fails, so the failure is reported.
+  });
+});
+
+// Register BEFORE express.json(): verification needs the raw body. Set the webhook's content type to application/json.
+app.post('/webhooks/github', express.raw({ type: 'application/json' }), async (req, res) => {
+  try {
+    await handle(req.body, req.headers);
+    res.sendStatus(200);
+  } catch {
+    res.sendStatus(500); // GitHub does not send it again by itself
+  }
+});`,
+};
+
 export const CHECK_SNIPPET = `// Run once from server code (a temporary route or script), then remove it.
 console.log(await monitor.ping());          // key and URL work
 console.log(await monitor.sendTestEvent()); // one test delivery`;
@@ -156,6 +194,7 @@ export function installPrompt(workflow, builder) {
     'Keep monitor.requireEnv above the lines that use a secret, listing every secret the handler needs.',
     workflow === 'vercel' ? "On Next.js pass waitUntil: (promise) => after(promise), with after imported from 'next/server', so the report is sent after the response. Do not create clients that need a secret at the top of the file: a missing setting must not break the build." : '',
     workflow === 'custom' ? 'With Express, register the webhook route with express.raw BEFORE express.json(), because the signature is checked against the raw body.' : '',
+    workflow === 'custom' ? "For GitHub webhooks use provider 'github', check X-Hub-Signature-256, and pass { event: () => ({ event_id, event_type, livemode: null }) } to ctx.verify, taken from the X-GitHub-Delivery and X-GitHub-Event headers." : '',
     workflow === 'supabase' ? 'Set verify_jwt = false for the webhook function: Stripe sends no Supabase token, and the signature check replaces it.' : '',
     'Read SIGNAL_API_KEY and SIGNAL_INGEST_URL from server-side environment variables. Never use them in browser code and never log them.',
     BUILDER_NOTE[builder] ?? '',

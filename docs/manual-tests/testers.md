@@ -51,6 +51,16 @@ Add a Stripe test endpoint for your app, and set `SIGNAL_API_KEY`, `SIGNAL_INGES
 | C9 | Stop Signal from being reached (wrong `SIGNAL_INGEST_URL`), trigger | Your app still works and answers as before | | | |
 | C10 | Open an incident, copy the fix prompt, give it to your builder | The fix matches the fault you made | | | |
 
+## G. GitHub webhooks (custom project)
+Setup step 2 → "See the code" has the GitHub code (or use `examples/express-stripe`). Set `GITHUB_WEBHOOK_SECRET`; in the repository: Settings → Webhooks → Add webhook, content type `application/json`.
+
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| G1 | Push a commit | Event `push` in Webhook events, processed | |
+| G2 | Redeliver it from Recent Deliveries | Your app answers 200; note what Signal shows (GitHub does not document whether the id stays the same) | |
+| G3 | Wrong secret, push | Incident: a webhook failed its security check | |
+| G4 | Make the step throw, push | Incident; its fix steps say to redeliver from GitHub by hand | |
+
 ## D. Address checks
 | ID | Do | Expect | P/F |
 |---|---|---|---|
@@ -65,4 +75,4 @@ Add a Stripe test endpoint for your app, and set `SIGNAL_API_KEY`, `SIGNAL_INGES
 | E1 | Trigger events, then read every page | No names, emails, amounts or card data from your events anywhere | |
 
 ## Not built yet (do not mark as fail)
-Route and error-rate tracking, sign-in failure spikes, CORS and redirect checks, preview vs production, response-shape and third-party API checks, a GitHub guide.
+Route and error-rate tracking, sign-in failure spikes, CORS and redirect checks, preview vs production, response-shape and third-party API checks.

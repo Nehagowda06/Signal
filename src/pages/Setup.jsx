@@ -12,7 +12,7 @@ import { useProjects } from '../context/AppContext';
 import { api } from '../lib/api';
 import { config, isLocalAddress } from '../lib/config';
 import { formatTime } from '../lib/format';
-import { CHECK_SNIPPET, installPrompt, RESEND_SNIPPET, SDK_INSTALL, SNIPPETS } from '../lib/snippets';
+import { CHECK_SNIPPET, GITHUB_SNIPPET, installPrompt, RESEND_SNIPPET, SDK_INSTALL, SNIPPETS } from '../lib/snippets';
 import { useLoad } from '../lib/useLoad';
 import { useToast } from '../lib/useToast';
 
@@ -140,6 +140,10 @@ function SetupFlow({ project }) {
             <p>If your builder cannot load the npm package, <a href="/signal-sdk.mjs" download="signal-sdk.mjs">download signal-sdk.mjs</a>, put it next to your webhook code and change the import to <code>./signal-sdk.mjs</code>.</p>
             <div className="setup-code-head"><span><Terminal size={13}/> {snippet.file}</span><button onClick={() => copy(snippet.code, 'Code')}><Clipboard size={13}/>Copy code</button></div>
             <pre className="setup-code-block"><code>{snippet.code}</code></pre>
+            {project.workflow === 'custom' && <>
+              <div className="setup-code-head"><span><Terminal size={13}/> Also receiving GitHub webhooks? {GITHUB_SNIPPET.file}</span><button onClick={() => copy(GITHUB_SNIPPET.code, 'GitHub code')}><Clipboard size={13}/>Copy code</button></div>
+              <pre className="setup-code-block"><code>{GITHUB_SNIPPET.code}</code></pre>
+            </>}
             {isSupabase && <>
               <div className="setup-code-head"><span><Terminal size={13}/> Also using Resend? {RESEND_SNIPPET.file}</span><button onClick={() => copy(RESEND_SNIPPET.code, 'Resend code')}><Clipboard size={13}/>Copy code</button></div>
               <pre className="setup-code-block"><code>{RESEND_SNIPPET.code}</code></pre>

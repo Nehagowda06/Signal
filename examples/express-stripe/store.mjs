@@ -13,4 +13,5 @@ export const alreadyProcessed = (eventId) => processed.has(eventId);
 export const markProcessed = (eventId) => { processed.add(eventId); };
 export const applyPayment = (invoice) => write(invoice.customer, { paid: true });
 export const flagPaymentFailed = (invoice) => write(invoice.customer, { paid: false });
+export const recordPush = (push) => write(push.after === 'fail' ? 'cus_fail' : 'repository', { lastPush: push.after });
 export const syncSubscription = (subscription) => write(subscription.customer, { plan: subscription.status });

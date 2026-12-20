@@ -82,7 +82,8 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 |---|---|
 | P3.3 Next.js + Stripe quickstart | partial: `examples/nextjs-stripe` built and run in CI on the Node runtime with the published SDK; dashboard code, prompt and builder guides updated. Not done: Edge runtime (Next.js now deprecates it), crash-safe idempotency (needs a database in the example), not tried inside v0 or on a Vercel deploy |
 | P4 Express path | partial: `examples/express-stripe` built and run in CI; dashboard code, prompt and guides updated. Not the P4.1 adapter: the existing `webhook()` wrapper is used. Not tried in Cursor, Claude Code or Replit |
-| P3.1, P3.2, P3.4–P3.8, P4.1–P4.8 | not: request tracking, timeout hints, env/URL config checks, preview vs production, CORS, OAuth, auth failures, response shapes, third-party checks, GitHub, adapters, readiness for B/C, guided pages |
+| P4.5 GitHub | done on the Express path: route in `examples/express-stripe`, dashboard code, prompt line, redelivery step in fix guidance. Not: a configurable event list; severity is the existing `failed` = high |
+| P3.1, P3.2, P3.4–P3.8, P4.1–P4.4, P4.6–P4.8 | not: request tracking, timeout hints, env/URL config checks, preview vs production, CORS, OAuth, auth failures, response shapes, third-party checks, adapters, readiness for B/C, guided pages (GitHub done above) |
 
 ## To finish Phase 02 (needs real services, user)
 1. Stripe: events arrive (above). Still open: replace the doc-based fixtures with sanitized real events (P2.2).

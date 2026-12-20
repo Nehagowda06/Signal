@@ -7,10 +7,12 @@ import WebhookDiagnosis from '../components/console/WebhookDiagnosis';
 import { Button, PageHeading } from '../components/UI';
 import { api } from '../lib/api';
 import { ago, outcomeLabel } from '../lib/format';
-import { evidenceFor, RUN_QUERIES, TROUBLES } from '../lib/troubleshooting';
+import { APP_TROUBLES, evidenceFor, RUN_QUERIES, TROUBLES } from '../lib/troubleshooting';
 import { useLoad } from '../lib/useLoad';
 
-// Guided problems (P2.8). Event and subject text came from customer apps: rendered as text only.
+const ALL = [...TROUBLES, ...APP_TROUBLES];
+
+// Guided problems (P2.8, P3.8, P4.8). Event and subject text came from customer apps: rendered as text only.
 
 async function load(projectId, env) {
   const args = { projectId, env };
@@ -38,9 +40,9 @@ function Evidence({ trouble, data, env }) {
 
 export function TroubleList({ project, env, data }) {
   return <div className="settings-layout">
-    <aside className="settings-anchor">{TROUBLES.map(trouble => <a key={trouble.id} href={`#${trouble.id}`}>{trouble.title}</a>)}</aside>
+    <aside className="settings-anchor">{ALL.map(trouble => <a key={trouble.id} href={`#${trouble.id}`}>{trouble.title}</a>)}</aside>
     <div className="settings-main-column">
-      {TROUBLES.map((trouble, index) => <section className="settings-card" id={trouble.id} key={trouble.id}>
+      {ALL.map((trouble, index) => <section className="settings-card" id={trouble.id} key={trouble.id}>
         <div className="settings-card-head"><div><h3>{trouble.title}</h3><p>{trouble.symptom}</p></div><span className="settings-card-number">{String(index + 1).padStart(2, '0')}</span></div>
         {data && <Evidence trouble={trouble} data={data} env={env}/>}
         <div className="setup-guidance"><b>What to check</b><ul>{trouble.checks.map(check => <li key={check}>{check}</li>)}</ul></div>

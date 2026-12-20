@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { INCIDENT_KINDS } from '../packages/shared/src/detect';
 import { TroubleList } from '../src/pages/Troubleshooting';
-import { evidenceFor, RUN_QUERIES, TROUBLES } from '../src/lib/troubleshooting';
+import { APP_TROUBLES, evidenceFor, RUN_QUERIES, TROUBLES } from '../src/lib/troubleshooting';
 
 // Rendering only: without this the page would build a real sign-in client from whatever local env files exist.
 vi.mock('../src/lib/api', () => ({ api: {} }));
@@ -26,6 +26,15 @@ describe('troubleshooting page (P2.8)', () => {
       expect(item.checks.length).toBeGreaterThanOrEqual(3);
       for (const kind of item.kinds) expect(INCIDENT_KINDS).toContain(kind);
     }
+  });
+
+  it('adds the app and API problems of workflows B and C, with their own ids and only real incident kinds', () => {
+    expect(new Set([...TROUBLES, ...APP_TROUBLES].map(item => item.id)).size).toBe(TROUBLES.length + APP_TROUBLES.length);
+    for (const item of APP_TROUBLES) {
+      expect(item.checks.length).toBeGreaterThanOrEqual(3);
+      for (const kind of item.kinds) expect(INCIDENT_KINDS).toContain(kind);
+    }
+    expect(render(null)).toContain('CORS error after deployment');
   });
 
   it('matches incidents by kind, and by provider where the problem is about one', () => {

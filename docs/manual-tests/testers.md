@@ -121,6 +121,16 @@ This compares what you type: Signal does not check your sign-in provider.
 | L2 | Point it at a web page instead, call twice | "An outside API is answering unexpectedly", saying a web page came back | |
 | L3 | Point it back, call once | The incident resolves by itself | |
 
+## M. Health check, guides and setup (workflows B and C)
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| M1 | Project setup → step 04, on a new project | Nothing claims GOOD without data: unknown rows say what to do | |
+| M2 | After I2 (failing CORS), J2 (wrong redirect) or K2, run the health check again | The matching row says FIX THIS, with why and what to do | |
+| M3 | Fix the fault, wait for the incident to resolve, run again | The row turns GOOD | |
+| M4 | Vercel or custom project → setup step 02 → "Also watch your API routes" | A prompt and code are there; the prompt carries no key | |
+| M5 | Give that prompt to your builder, with signal-sdk.mjs added to the project | It uses the file, routes show under API monitors, the app behaves as before | |
+| M6 | Troubleshooting → open the new topics (CORS, timeouts, sign-in…) | Advice reads clearly; recorded incidents are listed under the matching topic | |
+
 ## E. Privacy
 | ID | Do | Expect | P/F |
 |---|---|---|---|

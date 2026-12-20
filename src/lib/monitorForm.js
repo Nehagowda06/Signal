@@ -1,7 +1,7 @@
 // Form ↔ API shape of a monitor. The server validates everything again; this only turns text into the right types.
 
 export const EMPTY_MONITOR = { name: '', url: '', intervalSeconds: '300', expected: '200-299', latency: '', path: '', op: 'exists', value: '' };
-export const EMPTY_CORS = { origins: '', method: 'GET', headers: 'authorization, content-type', credentials: 'no' };
+export const EMPTY_CORS = { origins: '', method: 'GET', headers: '', credentials: 'no' };
 export const CORS_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const words = text => String(text).split(/[\s,]+/).filter(Boolean);
 export const ASSERTION_OPS = ['exists', 'absent', 'eq', 'neq', 'contains', 'gt', 'gte', 'lt', 'lte', 'type'];

@@ -427,6 +427,15 @@ describe('undelivered alerts', () => {
     expect(r.body).not.toContain('@');
   });
 
+  it('a failed verification mail drops off once the address is verified; other failures stay', async () => {
+    const { app, u, pid, rid } = await setup();
+    const verify = await outbox(pid, rid, { status: 'failed', kind: 'verify', at: '2026-06-01T10:01:00Z' });
+    const alert = await outbox(pid, rid, { status: 'failed', at: '2026-06-01T10:00:00Z' });
+    expect((await list(app, u, pid)).items.map((x) => x.id)).toEqual([verify, alert]);
+    await q("UPDATE alert_recipients SET status = 'verified', verified_at = now() WHERE id = $1", [rid]);
+    expect((await list(app, u, pid)).items.map((x) => x.id)).toEqual([alert]);
+  });
+
   it("only the addressed project; another user → 404; their rows never leak", async () => {
     const a = await setup();
     const pid2 = await project(a.app, a.u);

@@ -276,7 +276,8 @@ export interface UndeliveredAlert {
 
 /**
  * Mails of one project that will not arrive: send failed, or the address is suppressed. Muted / unverified cancels are
- * intentional → not listed. A replayed job that succeeds flips failed → sent and drops off. Query: email_outbox_undelivered.
+ * intentional → not listed. A replayed job that succeeds flips failed → sent and drops off. A failed verification mail drops off
+ * once that address is verified (a later mail got through), so the warning does not outlive the problem. Query: email_outbox_undelivered.
  */
 export async function listUndeliveredAlerts(tx: UserTx, i: { projectId: string; after?: PageCursor | undefined; limit: number }): Promise<Paged<UndeliveredAlert>> {
   const r = await clientOf(tx).query<{
@@ -287,6 +288,8 @@ export async function listUndeliveredAlerts(tx: UserTx, i: { projectId: string; 
             created_at, updated_at, ${stamp('created_at')} AS cur_at, id AS cur_id
      FROM email_outbox
      WHERE project_id = $1 AND status IN ('failed', 'cancelled') AND (status = 'failed' OR last_error = $2)
+       AND NOT (kind = 'verify' AND status = 'failed' AND EXISTS (
+             SELECT 1 FROM alert_recipients r WHERE r.project_id = email_outbox.project_id AND r.id = email_outbox.recipient_id AND r.verified_at IS NOT NULL))
        AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
      ORDER BY created_at DESC, id DESC LIMIT $5`,
     [i.projectId, SUPPRESSED_REASON, i.after?.at ?? null, i.after?.id ?? null, i.limit + 1],

@@ -1,0 +1,16 @@
+{
+  "name": "signal-example-express-stripe",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@signal-sdk/monitor": "0.1.0",
+    "express": "5.3.0",
+    "stripe": "23.4.0"
+  },
+  "packageManager": "pnpm@10.28.0"
+}

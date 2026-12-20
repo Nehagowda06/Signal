@@ -1,0 +1,78 @@
+# Signal: tester checklist
+
+For the 2–3 people testing the hosted, non-commercial deployment. Updated as features are added.
+
+**Dashboard:** https://signal-api-webhooks.vercel.app · **Ingest address (`SIGNAL_INGEST_URL`):** https://signal-api-iota.vercel.app
+
+## Rules
+- Stripe **test mode** only. No real customers, cards or live keys.
+- Never paste a key or secret into an AI chat, a bug report or a screenshot.
+- Mark each row `P` (pass), `F` (fail) or `S` (skipped).
+
+## Report a bug
+Send: test ID · what you did · what you saw · what you expected · time (with timezone) · a screenshot with no keys in it.
+
+## A. Account and navigation
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| A1 | Sign up, confirm the email, sign in | Lands on Projects | |
+| A2 | Look at the project list | No side bar until you pick a project | |
+| A3 | Create a project (Supabase, Vercel or custom) | Setup opens; side bar appears | |
+| A4 | Press Ctrl K, search a page, a setting, an event | Results open the right place | |
+| A5 | Sign out, sign in again | Same projects; no one else's | |
+
+## B. Keys and alert emails (Settings)
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| B1 | API keys → Create new key | Spinner, then the key shown once; cannot close by clicking outside | |
+| B2 | Create a second key, then look for a third | Third is disabled (2 per environment) | |
+| B3 | Revoke one | Asks first; marked Revoked; your app using it stops reporting | |
+| B4 | Switch Test / Live in the top bar | Each has its own keys and data | |
+| B5 | Alert emails → Add recipient | Confirmation mail arrives (check spam); status "Waiting" | |
+| B6 | Click the link in the mail, confirm | Status "Confirmed" | |
+| B7 | Send a test alert | Mail arrives | |
+| B8 | Remove a recipient | Asks first; gone | |
+| B9 | Turn your network off, press Create or Add, turn it on | A clear message and "Try again"; no duplicate | |
+
+## C. Connect an app
+Pick at least one. No app yet? Copy `examples/nextjs-stripe` or `examples/express-stripe` from the repository.
+Add a Stripe test endpoint for your app, and set `SIGNAL_API_KEY`, `SIGNAL_INGEST_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` where the app runs.
+
+| ID | Do | Expect | Supabase | Vercel / Next.js | Express |
+|---|---|---|---|---|---|
+| C1 | Setup step 2 | Two steps (secrets, prompt); no file to add; guide for your builder | | | |
+| C2 | Paste the prompt into your builder | It installs version 0.1.0 and does not write its own copy | | | |
+| C3 | Deploy | App starts; no import or build error | | | |
+| C4 | `stripe trigger invoice.paid` | Your app answers 200; event in Webhook events within seconds | | | |
+| C5 | Remove `STRIPE_WEBHOOK_SECRET`, deploy, trigger | Incident: a setting your app needs is missing | | | |
+| C6 | Put a wrong signing secret, trigger | Incident: a webhook failed its security check | | | |
+| C7 | Make the database write fail (examples: `SIMULATE_FAILURE=true`), trigger | App answers 500; incident for the failed handler | | | |
+| C8 | Undo C7, resend the same event in Stripe | Processed; the incident resolves | | | |
+| C9 | Stop Signal from being reached (wrong `SIGNAL_INGEST_URL`), trigger | Your app still works and answers as before | | | |
+| C10 | Open an incident, copy the fix prompt, give it to your builder | The fix matches the fault you made | | | |
+
+## G. GitHub webhooks (custom project)
+Setup step 2 → "See the code" has the GitHub code (or use `examples/express-stripe`). Set `GITHUB_WEBHOOK_SECRET`; in the repository: Settings → Webhooks → Add webhook, content type `application/json`.
+
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| G1 | Push a commit | Event `push` in Webhook events, processed | |
+| G2 | Redeliver it from Recent Deliveries | Your app answers 200; note what Signal shows (GitHub does not document whether the id stays the same) | |
+| G3 | Wrong secret, push | Incident: a webhook failed its security check | |
+| G4 | Make the step throw, push | Incident; its fix steps say to redeliver from GitHub by hand | |
+
+## D. Address checks
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| D1 | API checks → add your app's public address | First result within a couple of minutes | |
+| D2 | Add an address that returns 404 | Fails; incident after repeated failures | |
+| D3 | Add `http://localhost` or a private address | Refused | |
+| D4 | Pause, edit, delete a check | Each takes effect | |
+
+## E. Privacy
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| E1 | Trigger events, then read every page | No names, emails, amounts or card data from your events anywhere | |
+
+## Not built yet (do not mark as fail)
+Route and error-rate tracking, sign-in failure spikes, CORS and redirect checks, preview vs production, response-shape and third-party API checks.

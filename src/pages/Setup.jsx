@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Circle, Clipboard, Download, KeyRound, ShieldCheck, Terminal } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Circle, Clipboard, KeyRound, ShieldCheck, Terminal } from 'lucide-react';
 import { Eyebrow } from '../components/UI';
 import BrandLogo from '../components/BrandLogo';
 import BuilderGuide from '../components/console/BuilderGuide';
@@ -12,13 +12,13 @@ import { useProjects } from '../context/AppContext';
 import { api } from '../lib/api';
 import { config, isLocalAddress } from '../lib/config';
 import { formatTime } from '../lib/format';
-import { CHECK_SNIPPET, installPrompt, RESEND_SNIPPET, SNIPPETS } from '../lib/snippets';
+import { CHECK_SNIPPET, GITHUB_SNIPPET, installPrompt, RESEND_SNIPPET, SDK_INSTALL, SNIPPETS } from '../lib/snippets';
 import { useLoad } from '../lib/useLoad';
 import { useToast } from '../lib/useToast';
 
 const steps = [
   { id: 'connect', label: 'Your app', hint: 'What you built it with' },
-  { id: 'install', label: 'Add Signal', hint: 'One file, one key, one prompt' },
+  { id: 'install', label: 'Add Signal', hint: 'One key, one prompt' },
   { id: 'verify', label: 'Test it', hint: 'Check Signal can hear your app' },
   { id: 'readiness', label: 'Health check', hint: 'What looks wrong so far' },
 ];
@@ -86,7 +86,7 @@ function SetupFlow({ project }) {
   const args = { projectId: project.id, env: environment };
   const status = useLoad(() => api.getSetupStatus(args), [project.id, environment, step]);
   const snippet = SNIPPETS[project.workflow] ?? SNIPPETS.custom;
-  const fromNpm = project.workflow === 'supabase'; // those snippets import the SDK from npm: no file step
+  const isSupabase = project.workflow === 'supabase'; // Deno imports from npm: by URL, everything else installs it
   const received = Boolean(status.data?.firstTestEventAt || status.data?.firstEventAt);
 
   useEffect(() => { setSecret(null); setPolls(0); }, [environment]);
@@ -115,7 +115,7 @@ function SetupFlow({ project }) {
     <div className="setup-topline"><Link to="/app/projects" className="back-link"><ArrowLeft size={14}/> Projects</Link><span>PROJECT SETUP <i/> {workflow?.number || '03'}</span></div>
     <div className="setup-project-head"><div><Eyebrow>CONNECT YOUR APPLICATION</Eyebrow><h1>{project.name}<span> / Setup</span></h1><p>Nothing is marked connected until Signal has actually received it.</p></div><div className="setup-env-switch" aria-label="Environment"><small>ENVIRONMENT</small><button className={environment === 'test' ? 'active' : ''} onClick={() => setEnvironment('test')}>Test</button><button className={environment === 'live' ? 'active live' : ''} onClick={() => setEnvironment('live')}>Live</button></div></div>
     <div className="setup-layout">
-      <aside className="setup-rail"><div className="setup-rail-title">YOUR SETUP <span>0{step + 1} / 0{steps.length}</span></div>{steps.map((item, index) => <button key={item.id} className={`setup-rail-step ${step === index ? 'active' : ''} ${step > index ? 'complete' : ''}`} onClick={() => setStep(index)}><span className="setup-rail-number">{step > index ? <Check size={13}/> : `0${index + 1}`}</span><span><b>{item.label}</b><small>{fromNpm && item.id === 'install' ? 'One key, one prompt' : item.hint}</small></span></button>)}<div className="setup-rail-help"><ShieldCheck size={16}/><span><b>Your secrets stay yours</b><small>Never paste signing secrets, API tokens or private keys into this dashboard.</small></span></div></aside>
+      <aside className="setup-rail"><div className="setup-rail-title">YOUR SETUP <span>0{step + 1} / 0{steps.length}</span></div>{steps.map((item, index) => <button key={item.id} className={`setup-rail-step ${step === index ? 'active' : ''} ${step > index ? 'complete' : ''}`} onClick={() => setStep(index)}><span className="setup-rail-number">{step > index ? <Check size={13}/> : `0${index + 1}`}</span><span><b>{item.label}</b><small>{item.hint}</small></span></button>)}<div className="setup-rail-help"><ShieldCheck size={16}/><span><b>Your secrets stay yours</b><small>Never paste signing secrets, API tokens or private keys into this dashboard.</small></span></div></aside>
       <main className="setup-panel">
         {step === 0 && <>
           <div className="setup-panel-heading"><span className="setup-step-kicker">STEP 01 / CONNECT</span><h2>What did you build with?</h2><p>It only changes the instructions you see.</p></div>
@@ -125,22 +125,26 @@ function SetupFlow({ project }) {
           <div className="setup-panel-actions"><span>You can change this any time.</span><button className="button button-blue" onClick={() => setStep(1)}>Continue <ArrowRight size={14}/></button></div>
         </>}
         {step === 1 && <>
-          <div className="setup-panel-heading"><span className="setup-step-kicker">STEP 02 / ADD SIGNAL</span><h2>Add Signal to your app.</h2><p>{fromNpm ? 'Save two secrets, then ask your AI builder to connect Signal. There is no file to download.' : 'Add one file, save two secrets, then ask your AI builder to connect them.'} Your app keeps working if Signal is down.</p></div>
-          {!fromNpm && <div className="setup-key-card"><div className="setup-key-icon"><Download size={17}/></div><div><b>1. Add this file to your app</b><p>Put it next to the code that receives your webhooks.</p></div><a className="button button-secondary" href="/signal-sdk.mjs" download="signal-sdk.mjs">Download signal-sdk.mjs</a></div>}
-          <div className="setup-key-card"><div className="setup-key-icon"><KeyRound size={17}/></div><div><b>{fromNpm ? 1 : 2}. Save two secrets where your app runs</b><p>Create your {environment} key. You will see it only once.</p>
+          <div className="setup-panel-heading"><span className="setup-step-kicker">STEP 02 / ADD SIGNAL</span><h2>Add Signal to your app.</h2><p>Save two secrets, then ask your AI builder to connect Signal. There is no file to download. Your app keeps working if Signal is down.</p></div>
+          <div className="setup-key-card"><div className="setup-key-icon"><KeyRound size={17}/></div><div><b>1. Save two secrets where your app runs</b><p>Create your {environment} key. You will see it only once.</p>
             <label className="setup-field"><span>Name for this key</span><input value={label} maxLength={60} onChange={event => setLabel(event.target.value)}/></label>
             {secret && <><small className="setup-success">Copy it now; it will not be shown again.</small><div className="setup-one-time-key"><code>{secret}</code><button type="button" onClick={() => copy(secret, 'Key')}>Copy key</button></div></>}
             <div><small>SIGNAL_API_KEY = the key you create here</small></div>
             <div><small>SIGNAL_INGEST_URL = <code>{config.ingestUrl}</code></small></div>
             {isLocalAddress(config.ingestUrl) && <div><small>This address works only on this computer. An app that is online cannot reach it: Signal needs a public address first.</small></div>}
           </div><button className="button button-secondary" disabled={busy} onClick={createKey}>Create {environment} key</button></div>
-          <div className="setup-ai-prompt"><b>{fromNpm ? 2 : 3}. Ask your AI builder to connect it</b><p>Copy this prompt and paste it into {BUILDERS.find(item => item.id === builder)?.name}. Your key is not in it.</p><button type="button" onClick={() => copy(installPrompt(project.workflow, builder), 'Prompt')}>Copy prompt for your AI builder <Clipboard size={12}/></button></div>
+          <div className="setup-ai-prompt"><b>2. Ask your AI builder to connect it</b><p>Copy this prompt and paste it into {BUILDERS.find(item => item.id === builder)?.name}. Your key is not in it.</p><button type="button" onClick={() => copy(installPrompt(project.workflow, builder), 'Prompt')}>Copy prompt for your AI builder <Clipboard size={12}/></button></div>
           <BuilderGuide workflow={project.workflow} builder={builder} name={BUILDERS.find(item => item.id === builder)?.name}/>
           <details className="setup-guidance"><summary>See the code, or add it yourself</summary>
-            {fromNpm && <p>If your builder cannot load the npm package, <a href="/signal-sdk.mjs" download="signal-sdk.mjs">download signal-sdk.mjs</a>, put it next to the function and change the import to <code>./signal-sdk.mjs</code>.</p>}
+            {!isSupabase && <p>Install the package: <code>{SDK_INSTALL}</code></p>}
+            <p>If your builder cannot load the npm package, <a href="/signal-sdk.mjs" download="signal-sdk.mjs">download signal-sdk.mjs</a>, put it next to your webhook code and change the import to <code>./signal-sdk.mjs</code>.</p>
             <div className="setup-code-head"><span><Terminal size={13}/> {snippet.file}</span><button onClick={() => copy(snippet.code, 'Code')}><Clipboard size={13}/>Copy code</button></div>
             <pre className="setup-code-block"><code>{snippet.code}</code></pre>
-            {project.workflow === 'supabase' && <>
+            {project.workflow === 'custom' && <>
+              <div className="setup-code-head"><span><Terminal size={13}/> Also receiving GitHub webhooks? {GITHUB_SNIPPET.file}</span><button onClick={() => copy(GITHUB_SNIPPET.code, 'GitHub code')}><Clipboard size={13}/>Copy code</button></div>
+              <pre className="setup-code-block"><code>{GITHUB_SNIPPET.code}</code></pre>
+            </>}
+            {isSupabase && <>
               <div className="setup-code-head"><span><Terminal size={13}/> Also using Resend? {RESEND_SNIPPET.file}</span><button onClick={() => copy(RESEND_SNIPPET.code, 'Resend code')}><Clipboard size={13}/>Copy code</button></div>
               <pre className="setup-code-block"><code>{RESEND_SNIPPET.code}</code></pre>
             </>}

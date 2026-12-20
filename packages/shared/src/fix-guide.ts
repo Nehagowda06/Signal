@@ -29,6 +29,12 @@ export interface FixGuide {
   notes: Partial<Record<Builder, string>>;
 }
 
+// Extra static step for a provider whose behaviour changes what the user must do. Dashboard and mail only, never the AI prompt.
+const PROVIDER_STEPS: Readonly<Record<string, string>> = {
+  github: 'GitHub does not send a failed delivery again by itself. In the repository: Settings → Webhooks → your webhook → Recent Deliveries → Redeliver (possible for 3 days).',
+};
+const REDELIVERY_KINDS: readonly IncidentKind[] = ['failed', 'incomplete'];
+
 const VALUE_MAX = 200;
 const cleanValue = (v: EvidenceValue): string => (v === null ? '-' : scrubText(String(v), VALUE_MAX));
 
@@ -40,8 +46,11 @@ export function fixGuide(i: { kind: IncidentKind; evidence: Readonly<Record<stri
     const v = i.evidence[key];
     if (v !== undefined) evidence.push({ key, label, value: cleanValue(v) });
   }
+  const provider = String(i.evidence.provider);
+  const extra = REDELIVERY_KINDS.includes(i.kind) && Object.hasOwn(PROVIDER_STEPS, provider) ? PROVIDER_STEPS[provider] : undefined;
   return {
-    v: FIX_CATALOG_VERSION, code: c.code, via: c.via, generic: h.generic === true, title: h.title, observed: h.observed, causes: h.causes, steps: h.steps,
+    v: FIX_CATALOG_VERSION, code: c.code, via: c.via, generic: h.generic === true, title: h.title, observed: h.observed, causes: h.causes,
+    steps: extra === undefined ? h.steps : [...h.steps, extra],
     evidence, notes: h.notes ?? {},
   };
 }

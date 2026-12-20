@@ -5,6 +5,10 @@
 // The SDK on npm, for Supabase Edge Functions: no file to add. Exact version on purpose; change it only AFTER that version is published.
 export const SDK_IMPORT = 'npm:@signal-sdk/monitor@0.1.0';
 
+// Vercel and Node apps install the same package with npm (their code imports it by name).
+export const SDK_PACKAGE = '@signal-sdk/monitor';
+export const SDK_INSTALL = 'npm install @signal-sdk/monitor@0.1.0';
+
 export const STEP_NAMES = ['apply_payment', 'sync_subscription', 'revoke_access', 'apply_refund', 'flag_payment_failed', 'email_status_update'];
 
 const STEP = `  // Name each step after what it does. Signal knows: apply_payment, sync_subscription, revoke_access, apply_refund,
@@ -77,15 +81,20 @@ ${SUPABASE_STEP}
 }));`,
   },
   vercel: {
-    file: 'app/api/webhooks/stripe/route.ts (put signal-sdk.mjs in lib/)',
-    code: `import { createMonitor } from '@/lib/signal-sdk.mjs';
-import { waitUntil } from '@vercel/functions';
+    file: 'app/api/webhooks/stripe/route.ts',
+    code: `import { after } from 'next/server';
+import { createMonitor } from '${SDK_PACKAGE}';
 import Stripe from 'stripe';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-const monitor = createMonitor({ getEnv: (name) => process.env[name], waitUntil });
+// waitUntil keeps the function alive after the response so the report is sent.
+const monitor = createMonitor({ getEnv: (name) => process.env[name], waitUntil: (promise) => after(promise) });
+let envCheck: Promise<string[]> | undefined;
 
 export const POST = monitor.webhook({ provider: 'stripe' }, async (ctx, req: Request) => {
+  // Tells Signal if a setting is missing (names only, never values).
+  envCheck ??= monitor.requireEnv(['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET']);
+  if ((await envCheck).length > 0) return new Response('not configured', { status: 500 });
+  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!); // inside: a missing key must not break the build
   const body = await req.text(); // raw body first, then verify
   const event = ctx.verify(() => stripe.webhooks.constructEvent(
     body, req.headers.get('stripe-signature')!, process.env.STRIPE_WEBHOOK_SECRET!));
@@ -94,14 +103,17 @@ ${STEP}
 });`,
   },
   custom: {
-    file: 'src/server.ts (Express shown; put signal-sdk.mjs next to it)',
+    file: 'server.js (Express shown)',
     code: `import express from 'express';
 import Stripe from 'stripe';
-import { createMonitor } from './signal-sdk.mjs';
+import { createMonitor } from '${SDK_PACKAGE}';
 
 const app = express(); // use your existing app if you have one
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const monitor = createMonitor({ getEnv: (name) => process.env[name] });
+// Tells Signal if a setting is missing (names only). Keep it above the lines that use them.
+await monitor.requireEnv(['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET']);
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+
 const handle = monitor.webhook({ provider: 'stripe' }, async (ctx, rawBody, signature) => {
   const event = ctx.verify(() => stripe.webhooks.constructEvent(rawBody, signature, process.env.STRIPE_WEBHOOK_SECRET));
 ${STEP}
@@ -117,6 +129,44 @@ app.post('/webhooks/stripe', express.raw({ type: 'application/json' }), async (r
   }
 });`,
   },
+};
+
+// GitHub keeps the event id and type in headers, so the code hands them to ctx.verify. Signature: X-Hub-Signature-256.
+export const GITHUB_SNIPPET = {
+  file: 'server.js (add to your Express app)',
+  code: `import { createHmac, timingSafeEqual } from 'node:crypto';
+import express from 'express';
+import { createMonitor } from '${SDK_PACKAGE}';
+
+const app = express(); // use your existing app if you have one
+const monitor = createMonitor({ getEnv: (name) => process.env[name] });
+await monitor.requireEnv(['GITHUB_WEBHOOK_SECRET']);
+
+function verifyGitHub(rawBody, header) {
+  const expected = Buffer.from('sha256=' + createHmac('sha256', process.env.GITHUB_WEBHOOK_SECRET).update(rawBody).digest('hex'));
+  const given = Buffer.from(String(header ?? ''));
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw new Error('signature verification failed');
+  return JSON.parse(rawBody.toString('utf8'));
+}
+
+const handle = monitor.webhook({ provider: 'github' }, async (ctx, rawBody, headers) => {
+  const payload = ctx.verify(() => verifyGitHub(rawBody, headers['x-hub-signature-256']), {
+    event: () => ({ event_id: headers['x-github-delivery'], event_type: headers['x-github-event'], livemode: null }),
+  });
+  await ctx.step('record_event', async () => {
+    // Put your database write or deploy action here (payload). Throw if it fails, so the failure is reported.
+  });
+});
+
+// Register BEFORE express.json(): verification needs the raw body. Set the webhook's content type to application/json.
+app.post('/webhooks/github', express.raw({ type: 'application/json' }), async (req, res) => {
+  try {
+    await handle(req.body, req.headers);
+    res.sendStatus(200);
+  } catch {
+    res.sendStatus(500); // GitHub does not send it again by itself
+  }
+});`,
 };
 
 export const CHECK_SNIPPET = `// Run once from server code (a temporary route or script), then remove it.
@@ -136,12 +186,15 @@ export function installPrompt(workflow, builder) {
   return [
     workflow === 'supabase'
       ? `Add reliability monitoring to my webhook handler with the SDK imported from '${SDK_IMPORT}'. Use exactly that import: keep the version, do not swap in another package and do not write the library yourself. If it will not load, stop and show me the error.`
-      : 'Add reliability monitoring to my webhook handler using the file signal-sdk.mjs that I added to the project. If you cannot find that file, stop and ask me for it: do not write it yourself.',
+      : `Add reliability monitoring to my webhook handler with the npm package ${SDK_PACKAGE}. Install exactly this version: ${SDK_INSTALL} (or the same with pnpm or yarn), and import createMonitor from '${SDK_PACKAGE}'. Do not swap in another package and do not write the library yourself. If it will not install or load, stop and show me the error: I can then add the file signal-sdk.mjs from Signal for you to import instead.`,
     'Keep the existing business logic and error responses. Verify the signature on the raw body with ctx.verify.',
     'Wrap each database write or outbound call in ctx.step or ctx.fetch, and throw when a write returns an error.',
     `Use these exact step names where one fits: ${STEP_NAMES.join(', ')}.`,
     workflow === 'supabase' ? 'Report each Supabase write with ctx.db(stepName, await ...select(), { expectRows: 1 }) instead of ctx.step, so a write that changes no row is noticed.' : '',
-    workflow === 'supabase' ? 'Keep monitor.requireEnv above the lines that use a secret, listing every secret the function needs.' : '',
+    'Keep monitor.requireEnv above the lines that use a secret, listing every secret the handler needs.',
+    workflow === 'vercel' ? "On Next.js pass waitUntil: (promise) => after(promise), with after imported from 'next/server', so the report is sent after the response. Do not create clients that need a secret at the top of the file: a missing setting must not break the build." : '',
+    workflow === 'custom' ? 'With Express, register the webhook route with express.raw BEFORE express.json(), because the signature is checked against the raw body.' : '',
+    workflow === 'custom' ? "For GitHub webhooks use provider 'github', check X-Hub-Signature-256, and pass { event: () => ({ event_id, event_type, livemode: null }) } to ctx.verify, taken from the X-GitHub-Delivery and X-GitHub-Event headers." : '',
     workflow === 'supabase' ? 'Set verify_jwt = false for the webhook function: Stripe sends no Supabase token, and the signature check replaces it.' : '',
     'Read SIGNAL_API_KEY and SIGNAL_INGEST_URL from server-side environment variables. Never use them in browser code and never log them.',
     BUILDER_NOTE[builder] ?? '',

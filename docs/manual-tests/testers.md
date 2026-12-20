@@ -69,10 +69,29 @@ Setup step 2 → "See the code" has the GitHub code (or use `examples/express-st
 | D3 | Add `http://localhost` or a private address | Refused | |
 | D4 | Pause, edit, delete a check | Each takes effect | |
 
+## H. Settings and address checks
+Needs `checkConfig()`, which the npm package does not have yet: use the downloaded `signal-sdk.mjs` (Setup → "Cannot install packages?"). Example:
+
+```js
+await monitor.checkConfig({
+  env: ['STRIPE_WEBHOOK_SECRET', 'NEXT_PUBLIC_FAKE_SECRET'],
+  urls: { APP_URL: process.env.APP_URL },
+}, (name) => process.env[name]);
+```
+Use a test key and start the app with `SIGNAL_DEPLOY_ENV=production` (on Vercel this is picked up by itself).
+
+| ID | Do | Expect | P/F |
+|---|---|---|---|
+| H1 | Set `APP_URL=http://localhost:3000` and start | Incident "An address in your settings looks wrong"; Settings → Secrets lists `APP_URL: localhost` with a warning | |
+| H2 | Set `APP_URL` to your real https address, start again | The incident resolves by itself | |
+| H3 | Set any value in `NEXT_PUBLIC_FAKE_SECRET` | Incident "A secret may be visible in the browser"; the value appears nowhere | |
+| H4 | Leave one listed variable unset | Incident for the missing setting, naming the deployment | |
+| H5 | Look at every new screen and email | No URL path, query or value anywhere, only host names | |
+
 ## E. Privacy
 | ID | Do | Expect | P/F |
 |---|---|---|---|
 | E1 | Trigger events, then read every page | No names, emails, amounts or card data from your events anywhere | |
 
 ## Not built yet (do not mark as fail)
-Route and error-rate tracking, sign-in failure spikes, CORS and redirect checks, preview vs production, response-shape and third-party API checks.
+Route and error-rate tracking, sign-in failure spikes, CORS and redirect checks, preview vs production error rates, response-shape and third-party API checks.

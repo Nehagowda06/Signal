@@ -9,7 +9,7 @@ export const FIX_CATALOG_VERSION = 2;
 export const FIX_CODES = [
   'SIG_INVALID', 'SIG_MISSING_HEADER', 'SIG_BODY_NOT_RAW', 'SIG_TIMESTAMP_TOLERANCE', 'SIG_UNVERIFIED',
   'PROC_UNHANDLED', 'PROC_STEP_FAILED', 'PROC_DB_ERROR', 'PROC_DB_ZERO_ROWS', 'PROC_STEP_MISSING', 'PROC_INCOMPLETE', 'PROC_SLOW',
-  'ENV_VAR_MISSING',
+  'ENV_VAR_MISSING', 'ENV_PUBLIC_PREFIX_SECRET', 'ENV_URL_SUSPECT',
   'DUP_DOUBLE_PROCESSED',
   'ENV_MODE_MISMATCH',
   'NET_NO_TIMEOUT', 'NET_TIMEOUT', 'NET_HTTP_ERROR', 'NET_SLOW',
@@ -260,8 +260,37 @@ export const HINTS: Readonly<Record<FixCode, Hint>> = {
       'Check the spelling and case against the name in the code.',
       'Call the function again (or wait for its next start) and check that this incident clears.',
     ],
-    fields: [['name', 'Variable name'], ['reported_at', 'Reported at']],
+    fields: [['name', 'Variable name'], ['deploy_env', 'Reported by'], ['reported_at', 'Reported at']],
     notes: SECRET_NOTES,
+  },
+  ENV_PUBLIC_PREFIX_SECRET: {
+    title: 'A secret may be visible to everyone who opens your site',
+    observed: 'Your app reported a setting whose name starts with a browser-visible prefix and reads like a secret. Only the name was sent.',
+    causes: [
+      'The variable was given a public prefix (NEXT_PUBLIC_, VITE_ or similar) so that code in the browser could read it, which also publishes its value.',
+      'The value behind the name may be harmless: Signal judges the name only and never sees the value.',
+    ],
+    steps: [
+      'Look at what the value is. If it is a secret, treat it as leaked: create a new one at the provider and revoke the old one.',
+      'Rename the variable without the public prefix and use it only in server code (a route handler or server function).',
+      'Deploy again, then close this incident.',
+    ],
+    fields: [['name', 'Variable name'], ['deploy_env', 'Reported by'], ['reported_at', 'Reported at']],
+  },
+  ENV_URL_SUSPECT: {
+    title: 'A web address in your settings looks wrong for where the app runs',
+    observed: 'Your app reported the host name and scheme of an address in its settings. Signal never sees the path or the value, and cannot see the address registered at your payment or email provider.',
+    causes: [
+      'A local or tunnel address was left over from development.',
+      'A preview address was used where the published address belongs.',
+      'The address uses http where https is needed.',
+    ],
+    steps: [
+      'Change the setting with the label shown to your published https address, for this deployment.',
+      'Check the matching address at the provider by hand (webhook endpoint, redirect address): Signal cannot read it.',
+      'Deploy or restart, so the app reports the new address and this incident clears.',
+    ],
+    fields: [['label', 'Setting'], ['host', 'Host name'], ['reason', 'Why it looks wrong'], ['deploy_env', 'Reported by'], ['reported_at', 'Reported at']],
   },
   PROC_INCOMPLETE: {
     title: 'A webhook started processing and never finished',

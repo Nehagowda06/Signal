@@ -34,8 +34,12 @@ async function facts(c: PoolClient, environmentId: string, now: Date, windowMs: 
        max(first_received_at) FILTER (WHERE signature = 'valid') AS last_verified_at,
        count(*) FILTER (WHERE outcome = 'skipped_duplicate')::int AS repeats_skipped,
        (SELECT count(*)::int FROM recent r, jsonb_array_elements(r.steps) s WHERE s->'ok' = 'true'::jsonb AND (s->>'rows')::numeric > 0) AS confirmed_writes,
-       (SELECT count(*)::int FROM config_reports WHERE environment_id = $1) AS settings_checked,
-       (SELECT count(*)::int FROM config_reports WHERE environment_id = $1 AND NOT present) AS settings_missing
+       (SELECT count(DISTINCT name)::int FROM (SELECT name FROM config_reports WHERE environment_id = $1
+          UNION ALL SELECT name FROM config_deploy_reports WHERE environment_id = $1 AND deploy_env <> 'development') s) AS settings_checked,
+       (SELECT count(DISTINCT name)::int FROM (
+          SELECT c.name FROM config_reports c WHERE c.environment_id = $1 AND NOT c.present AND NOT EXISTS (
+            SELECT 1 FROM config_deploy_reports d WHERE d.environment_id = $1 AND d.name = c.name AND d.reported_at >= c.reported_at)
+          UNION ALL SELECT name FROM config_deploy_reports WHERE environment_id = $1 AND deploy_env <> 'development' AND NOT present) s) AS settings_missing
      FROM recent`,
     [environmentId, new Date(now.getTime() - windowMs).toISOString(), new Date(now.getTime() - OUTCOME_SETTLE_MS).toISOString()],
   );

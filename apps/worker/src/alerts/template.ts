@@ -51,6 +51,8 @@ const LABEL: Record<IncidentKind, string> = {
   monitor_down: 'API monitor reports your API as down',
   payment_not_applied: 'Webhook finished but a required step did not run',
   env_var_missing: 'A setting your function needs is not set',
+  env_public_secret: 'A secret may be visible in the browser',
+  config_url_suspect: 'An address in your settings looks wrong',
   email_status_not_applied: 'An email status was reported but not recorded',
 };
 

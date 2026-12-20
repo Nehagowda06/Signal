@@ -8,6 +8,34 @@ export const PROVIDER_RE = /^(?:stripe|resend|github|custom:[a-z0-9][a-z0-9_-]{0
 /** Environment-variable names `requireEnv` accepts (a copy of the server's pattern: a test pins both). */
 export const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,99}$/;
 export const ENV_NAMES_MAX = 50;
+export const URL_LABELS_MAX = 20;
+const URL_LABEL_RE = /^[A-Za-z0-9_]{1,64}$/;
+const HOST_RE = /^[a-z0-9.:-]{1,253}$/;
+// A value without "://" is read only when it looks like a host name, so that a token passed by mistake is never sent as one.
+const BARE_HOST_RE = /^(?:localhost|(?:[a-z0-9-]{1,63}\.)+[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(?:[/?#].*)?$/i;
+
+export interface UrlReport {
+  label: string;
+  host: string;
+  scheme: 'http' | 'https' | 'other';
+}
+
+/** Host name and scheme of an address, or undefined when it cannot be read as one. Nothing else of the value leaves here. */
+export function urlReport(label: string, value: unknown): UrlReport | undefined {
+  if (!URL_LABEL_RE.test(label) || typeof value !== 'string') return undefined;
+  const text = value.trim();
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
+  if (!withScheme && !BARE_HOST_RE.test(text)) return undefined;
+  try {
+    const u = new URL(withScheme ? text : `https://${text}`);
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    if (!HOST_RE.test(host)) return undefined;
+    const scheme = !withScheme ? 'other' : u.protocol === 'https:' ? 'https' : u.protocol === 'http:' ? 'http' : 'other';
+    return { label, host, scheme };
+  } catch {
+    return undefined; // not an address: reported as nothing, the caller is warned
+  }
+}
 export const LIMITS = { maxSteps: 20, maxCalls: 50, maxErrorMessage: 500, maxMs: 3_600_000, maxBatch: 25, maxBodyBytes: 60_000 } as const;
 
 interface Globals {

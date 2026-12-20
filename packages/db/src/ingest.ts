@@ -18,7 +18,7 @@ export interface ApplyContext {
 export interface ApplyResult {
   newDeliveries: number;
   eventTypeOverflow: number;
-  /** Environment-variable names of config reports that did not fit under the per-environment cap (I14: counted, not silent). */
+  /** Environment-variable names and addresses of config reports that did not fit under the per-environment cap (I14: counted, not silent). */
   configOverflow: number;
 }
 
@@ -190,6 +190,25 @@ ON CONFLICT (environment_id, name) DO UPDATE SET
   missing_since = CASE WHEN EXCLUDED.present THEN NULL WHEN config_reports.present THEN EXCLUDED.reported_at ELSE config_reports.missing_since END
 WHERE config_reports.reported_at <= EXCLUDED.reported_at`;
 
+// P3.4: the same rule per deployment kind, so a preview copy and production never overwrite each other.
+const UPSERT_CONFIG_DEPLOY = `
+INSERT INTO config_deploy_reports (project_id, environment_id, deploy_env, name, present, reported_at, missing_since, sdk_instance)
+SELECT $1, $2, t.deploy_env, t.name, t.present, $3::timestamptz, CASE WHEN t.present THEN NULL ELSE $3::timestamptz END, t.instance
+FROM unnest($4::text[], $5::text[], $6::boolean[], $7::uuid[]) AS t(deploy_env, name, present, instance)
+ON CONFLICT (environment_id, deploy_env, name) DO UPDATE SET
+  present = EXCLUDED.present, reported_at = EXCLUDED.reported_at, sdk_instance = EXCLUDED.sdk_instance,
+  missing_since = CASE WHEN EXCLUDED.present THEN NULL WHEN config_deploy_reports.present THEN EXCLUDED.reported_at ELSE config_deploy_reports.missing_since END
+WHERE config_deploy_reports.reported_at <= EXCLUDED.reported_at`;
+
+const UPSERT_CONFIG_URL = `
+INSERT INTO config_url_reports (project_id, environment_id, deploy_env, label, host, scheme, reported_at, changed_at, sdk_instance)
+SELECT $1, $2, t.deploy_env, t.label, t.host, t.scheme, $3::timestamptz, $3::timestamptz, t.instance
+FROM unnest($4::text[], $5::text[], $6::text[], $7::text[], $8::uuid[]) AS t(deploy_env, label, host, scheme, instance)
+ON CONFLICT (environment_id, deploy_env, label) DO UPDATE SET
+  host = EXCLUDED.host, scheme = EXCLUDED.scheme, reported_at = EXCLUDED.reported_at, sdk_instance = EXCLUDED.sdk_instance,
+  changed_at = CASE WHEN config_url_reports.host = EXCLUDED.host AND config_url_reports.scheme = EXCLUDED.scheme THEN config_url_reports.changed_at ELSE EXCLUDED.reported_at END
+WHERE config_url_reports.reported_at <= EXCLUDED.reported_at`;
+
 // Event row is DERIVED from valid deliveries (I5/I6): recomputed under a per-event lock, so it depends only on the
 // final delivery set, never on arrival order. No valid delivery left → row removed.
 const REFRESH_EVENT = `
@@ -312,25 +331,56 @@ export async function applyBatch(tx: IngestTx, records: readonly IngestRecord[],
     await c.query(UPSERT_HEALTH, [tx.projectId, tx.environmentId, r.sdk_instance, r.dropped, r.retried, r.last_error_code ?? null, nowIso]);
   }
 
-  // 4b. config reports (P2.5): names only. Same batch, later record wins per name. Cap per environment under a lock (sorted names →
-  // consistent row order); names over the cap are dropped and counted. The state job is deduped while pending and reads CURRENT rows,
-  // so a replayed or reordered batch cannot make it decide differently.
+  // 4b. config reports (P2.5, P3.4): names, labels and host names only. Same batch, later record wins per key. Caps per environment
+  // under one lock (sorted keys → consistent row order); what is over a cap is dropped and counted. The state job is deduped while
+  // pending and reads CURRENT rows, so a replayed or reordered batch cannot make it decide differently.
   let configOverflow = 0;
   const configRecords = records.filter((r): r is ConfigRecord => r.kind === 'config');
   if (configRecords.length > 0) {
-    const latest = new Map<string, { present: boolean; instance: string }>();
-    for (const r of configRecords) for (const n of r.checked) latest.set(n, { present: !r.missing.includes(n), instance: r.sdk_instance });
+    const names = new Map<string, { name: string; present: boolean; instance: string }>();
+    const scoped = new Map<string, { deploy: string; name: string; present: boolean; instance: string }>();
+    const urls = new Map<string, { deploy: string; label: string; host: string; scheme: string; instance: string }>();
+    for (const r of configRecords) {
+      for (const n of r.checked) {
+        const row = { name: n, present: !r.missing.includes(n), instance: r.sdk_instance };
+        if (r.deploy_env === undefined) names.set(n, row);
+        else scoped.set(`${r.deploy_env} ${n}`, { ...row, deploy: r.deploy_env });
+      }
+      const deploy = r.deploy_env ?? 'unknown';
+      for (const u of r.urls ?? []) urls.set(`${deploy} ${u.label}`, { deploy, label: u.label, host: u.host, scheme: u.scheme, instance: r.sdk_instance });
+    }
     await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 5))', [`config:${tx.environmentId}`]);
-    const names = [...latest.keys()].sort();
-    const known = new Set((await c.query<{ name: string }>('SELECT name FROM config_reports WHERE environment_id = $1 AND name = ANY($2::text[])', [tx.environmentId, names])).rows.map((x) => x.name));
-    const total = await c.query<{ n: string }>('SELECT count(*) AS n FROM config_reports WHERE environment_id = $1', [tx.environmentId]);
-    let room = CONFIG_LIMITS.maxNamesPerEnvironment - Number(total.rows[0]?.n ?? 0);
-    const kept = names.filter((n) => known.has(n) || room-- > 0);
-    configOverflow = names.length - kept.length;
-    if (kept.length > 0) {
+
+    // Keeps the keys that are already stored plus new ones while there is room.
+    const capped = async <T>(wanted: Map<string, T>, cap: number, storedSql: string): Promise<T[]> => {
+      if (wanted.size === 0) return [];
+      const stored = new Set((await c.query<{ key: string }>(storedSql, [tx.environmentId])).rows.map((x) => x.key));
+      let room = cap - stored.size;
+      const keys = [...wanted.keys()].sort().filter((k) => stored.has(k) || room-- > 0);
+      configOverflow += wanted.size - keys.length;
+      return keys.map((k) => wanted.get(k) as T);
+    };
+    const legacy = await capped(names, CONFIG_LIMITS.maxNamesPerEnvironment, 'SELECT name AS key FROM config_reports WHERE environment_id = $1');
+    const perDeploy = await capped(scoped, CONFIG_LIMITS.maxNamesPerEnvironment, "SELECT deploy_env || ' ' || name AS key FROM config_deploy_reports WHERE environment_id = $1");
+    const addresses = await capped(urls, CONFIG_LIMITS.maxUrlsPerEnvironment, "SELECT deploy_env || ' ' || label AS key FROM config_url_reports WHERE environment_id = $1");
+
+    if (legacy.length > 0) {
       await c.query(UPSERT_CONFIG, [
-        tx.projectId, tx.environmentId, nowIso, kept, kept.map((n) => latest.get(n)?.present === true), kept.map((n) => latest.get(n)?.instance ?? ''),
+        tx.projectId, tx.environmentId, nowIso, legacy.map((x) => x.name), legacy.map((x) => x.present), legacy.map((x) => x.instance),
       ]);
+    }
+    if (perDeploy.length > 0) {
+      await c.query(UPSERT_CONFIG_DEPLOY, [
+        tx.projectId, tx.environmentId, nowIso, perDeploy.map((x) => x.deploy), perDeploy.map((x) => x.name), perDeploy.map((x) => x.present), perDeploy.map((x) => x.instance),
+      ]);
+    }
+    if (addresses.length > 0) {
+      await c.query(UPSERT_CONFIG_URL, [
+        tx.projectId, tx.environmentId, nowIso, addresses.map((x) => x.deploy), addresses.map((x) => x.label), addresses.map((x) => x.host),
+        addresses.map((x) => x.scheme), addresses.map((x) => x.instance),
+      ]);
+    }
+    if (legacy.length + perDeploy.length + addresses.length > 0) {
       await c.query(
         `INSERT INTO jobs (project_id, queue, payload, dedupe_key, run_after, created_at)
          VALUES ($1, 'config', jsonb_build_object('environment_id', $2::text), 'config:' || $2::text, $3::timestamptz, $3::timestamptz)

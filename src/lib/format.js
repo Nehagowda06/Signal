@@ -49,4 +49,6 @@ export const RULE_TEXT = {
   payment_not_applied: 'A payment or plan change was not saved.',
   email_status_not_applied: 'Your app did not record what happened to an email.',
   env_var_missing: 'A secret or setting your app needs is missing.',
+  env_public_secret: 'A secret may be visible to visitors of your site.',
+  config_url_suspect: 'A web address in your settings looks wrong.',
 };

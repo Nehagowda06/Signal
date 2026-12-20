@@ -8,6 +8,8 @@ export const INCIDENT_KINDS = [
   'env_var_missing',
   // P2.7: Resend reported the email event (delivered / bounced), but the app step `email_status_update` did not run or failed.
   'email_status_not_applied',
+  // P3.4: a reported address looks wrong where it runs; a secret-looking name sits under a prefix that browsers receive.
+  'config_url_suspect', 'env_public_secret',
 ] as const;
 export type IncidentKind = (typeof INCIDENT_KINDS)[number];
 
@@ -25,7 +27,7 @@ export const SEVERITY_BY_KIND: Readonly<Record<IncidentKind, Severity>> = {
   failed: 'high', signature_invalid: 'medium', unverified: 'high', double_processed: 'high', incomplete: 'high',
   slow: 'low', env_mismatch: 'high', outbound_no_timeout: 'low', outbound_timeout: 'medium', outbound_http_error: 'medium',
   outbound_slow: 'low', monitor_down: 'high', payment_not_applied: 'high', env_var_missing: 'high',
-  email_status_not_applied: 'high',
+  email_status_not_applied: 'high', config_url_suspect: 'medium', env_public_secret: 'high',
 };
 
 export type EvidenceValue = string | number | boolean | null;

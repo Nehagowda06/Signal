@@ -3783,7 +3783,9 @@
                 "monitor_down",
                 "payment_not_applied",
                 "env_var_missing",
-                "email_status_not_applied"
+                "email_status_not_applied",
+                "config_url_suspect",
+                "env_public_secret"
               ]
             },
             "required": true
@@ -4895,7 +4897,9 @@
                 "monitor_down",
                 "payment_not_applied",
                 "env_var_missing",
-                "email_status_not_applied"
+                "email_status_not_applied",
+                "config_url_suspect",
+                "env_public_secret"
               ]
             }
           }
@@ -5891,7 +5895,6 @@
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             },
                             "checked": {
-                              "minItems": 1,
                               "maxItems": 50,
                               "type": "array",
                               "items": {
@@ -5905,6 +5908,45 @@
                               "items": {
                                 "type": "string",
                                 "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$"
+                              }
+                            },
+                            "deploy_env": {
+                              "type": "string",
+                              "enum": [
+                                "production",
+                                "preview",
+                                "development",
+                                "unknown"
+                              ]
+                            },
+                            "urls": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z0-9_]{1,64}$"
+                                  },
+                                  "host": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9.:-]{1,253}$"
+                                  },
+                                  "scheme": {
+                                    "type": "string",
+                                    "enum": [
+                                      "http",
+                                      "https",
+                                      "other"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "host",
+                                  "scheme"
+                                ]
                               }
                             }
                           },
@@ -7577,7 +7619,9 @@
               "monitor_down",
               "payment_not_applied",
               "env_var_missing",
-              "email_status_not_applied"
+              "email_status_not_applied",
+              "config_url_suspect",
+              "env_public_secret"
             ]
           },
           "enabled": {
@@ -8103,6 +8147,8 @@
                         "PROC_INCOMPLETE",
                         "PROC_SLOW",
                         "ENV_VAR_MISSING",
+                        "ENV_PUBLIC_PREFIX_SECRET",
+                        "ENV_URL_SUSPECT",
                         "DUP_DOUBLE_PROCESSED",
                         "ENV_MODE_MISMATCH",
                         "NET_NO_TIMEOUT",
@@ -8209,6 +8255,15 @@
                       "type": "null"
                     }
                   ]
+                },
+                "deployEnv": {
+                  "type": "string",
+                  "enum": [
+                    "production",
+                    "preview",
+                    "development",
+                    "unknown"
+                  ]
                 }
               },
               "required": [
@@ -8219,13 +8274,75 @@
               ],
               "additionalProperties": false
             }
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "host": {
+                  "type": "string"
+                },
+                "scheme": {
+                  "type": "string",
+                  "enum": [
+                    "http",
+                    "https",
+                    "other"
+                  ]
+                },
+                "deployEnv": {
+                  "type": "string",
+                  "enum": [
+                    "production",
+                    "preview",
+                    "development",
+                    "unknown"
+                  ]
+                },
+                "reportedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "local_host",
+                        "tunnel_host",
+                        "preview_host",
+                        "plain_http"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "host",
+                "scheme",
+                "deployEnv",
+                "reportedAt",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
-          "items"
+          "items",
+          "urls"
         ],
         "additionalProperties": false,
-        "description": "Environment variable names a function reported. Names only, never values. Missing first."
+        "description": "Setting names and address host names a function reported. Never values or paths. Missing and wrong-looking first."
       },
       "Delivery": {
         "type": "object",
@@ -8717,7 +8834,9 @@
                     "monitor_down",
                     "payment_not_applied",
                     "env_var_missing",
-                    "email_status_not_applied"
+                    "email_status_not_applied",
+                    "config_url_suspect",
+                    "env_public_secret"
                   ]
                 },
                 "status": {
@@ -8809,7 +8928,9 @@
               "monitor_down",
               "payment_not_applied",
               "env_var_missing",
-              "email_status_not_applied"
+              "email_status_not_applied",
+              "config_url_suspect",
+              "env_public_secret"
             ]
           },
           "subjectKey": {
@@ -8930,6 +9051,8 @@
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
                   "ENV_VAR_MISSING",
+                  "ENV_PUBLIC_PREFIX_SECRET",
+                  "ENV_URL_SUSPECT",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",
@@ -9025,7 +9148,9 @@
               "monitor_down",
               "payment_not_applied",
               "env_var_missing",
-              "email_status_not_applied"
+              "email_status_not_applied",
+              "config_url_suspect",
+              "env_public_secret"
             ]
           },
           "subjectKey": {
@@ -9146,6 +9271,8 @@
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
                   "ENV_VAR_MISSING",
+                  "ENV_PUBLIC_PREFIX_SECRET",
+                  "ENV_URL_SUSPECT",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",
@@ -9212,6 +9339,8 @@
                   "PROC_INCOMPLETE",
                   "PROC_SLOW",
                   "ENV_VAR_MISSING",
+                  "ENV_PUBLIC_PREFIX_SECRET",
+                  "ENV_URL_SUSPECT",
                   "DUP_DOUBLE_PROCESSED",
                   "ENV_MODE_MISMATCH",
                   "NET_NO_TIMEOUT",

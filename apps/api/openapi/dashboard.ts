@@ -1,5 +1,5 @@
 import { DELIVERY_OUTCOME_FILTERS } from '@signal/db';
-import { BUILDERS, FIX_CODES, INCIDENT_KINDS, READINESS_CHECK_IDS, READINESS_STATUSES, SEVERITIES } from '@signal/shared';
+import { BUILDERS, DEPLOY_ENVS, URL_SCHEMES, FIX_CODES, INCIDENT_KINDS, READINESS_CHECK_IDS, READINESS_STATUSES, SEVERITIES } from '@signal/shared';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { deliveriesQuery, incidentsQuery, promptQuery } from '../src/routes/dashboard';
@@ -78,8 +78,12 @@ const readinessSchema = z.strictObject({
 }).meta({ id: 'Readiness', description: '`unknown` is not `pass`. `observed` is evidence; `causes` are hypotheses.' });
 
 const functionSettings = z.strictObject({
-  items: z.array(z.strictObject({ name: z.string(), present: z.boolean(), reportedAt: time, missingSince: time.nullable() })),
-}).meta({ id: 'FunctionSettings', description: 'Environment variable names a function reported. Names only, never values. Missing first.' });
+  items: z.array(z.strictObject({ name: z.string(), present: z.boolean(), reportedAt: time, missingSince: time.nullable(), deployEnv: z.enum(DEPLOY_ENVS).optional() })),
+  urls: z.array(z.strictObject({
+    label: z.string(), host: z.string(), scheme: z.enum(URL_SCHEMES), deployEnv: z.enum(DEPLOY_ENVS), reportedAt: time,
+    reason: z.enum(['local_host', 'tunnel_host', 'preview_host', 'plain_http']).nullable(),
+  })),
+}).meta({ id: 'FunctionSettings', description: 'Setting names and address host names a function reported. Never values or paths. Missing and wrong-looking first.' });
 
 const page = (item: z.ZodType) => z.strictObject({ items: z.array(item), nextCursor: nstr });
 const byDelivery = z.object({ projectId: uuid, env: envKind, deliveryId: uuid });

@@ -1,11 +1,11 @@
 import { rejectReasonFor } from '@signal/shared/sig-patterns';
 import { Transport } from './transport';
 import type {
-  DbOptions, EnvGetter, EventMeta, FetchOptions, FlushResult, Internals, Monitor, MonitorOptions, MonitorStats, PingResult, TestEventResult, VerifyOptions,
+  DbOptions, ConfigSpec, EnvGetter, EventMeta, FetchOptions, FlushResult, Internals, Monitor, MonitorOptions, MonitorStats, PingResult, TestEventResult, VerifyOptions,
   WebhookContext, WebhookOptions,
 } from './types';
 import {
-  ENV_NAMES_MAX, ENV_NAME_RE, ENV_PREFIX, KEY_RE, LIMITS, PROVIDER_RE, VERSION, clampMs, contentClass, detectRuntime, errorInfo, g, hostOf, isBrowser, isThenable, judgeDbResult, safeId, safeSeconds, safeType, slug,
+  ENV_NAMES_MAX, ENV_NAME_RE, ENV_PREFIX, URL_LABELS_MAX, urlReport, KEY_RE, LIMITS, PROVIDER_RE, VERSION, clampMs, contentClass, detectRuntime, errorInfo, g, hostOf, isBrowser, isThenable, judgeDbResult, safeId, safeSeconds, safeType, slug,
 } from './util';
 
 const DEPLOY_ENVS = new Set(['production', 'preview', 'development', 'unknown']);
@@ -110,6 +110,7 @@ function disabledMonitor(getEnv?: EnvGetter): Monitor {
     edge: (_o, handler) => async (request, ...rest) => handler(request, NOOP_CTX, ...rest),
     // Not sending, but still answering locally: a missing variable is worth knowing about even when reporting is off.
     requireEnv: (names, getter) => Promise.resolve(checkEnv(names, getter ?? getEnv, (_c, message) => { warnRaw(undefined, message); }).missing),
+    checkConfig: (spec, getter) => Promise.resolve(checkEnv((spec as ConfigSpec | undefined)?.env ?? [], getter ?? getEnv, (_c, message) => { warnRaw(undefined, message); }).missing),
     ping: () => Promise.resolve({ ok: false, error: 'disabled' }),
     sendTestEvent: () => Promise.resolve({ ok: false, deliveryId: '' }),
     flush: () => Promise.resolve({ pending: 0, dropped: 0 }),
@@ -166,7 +167,8 @@ function build(options: MonitorOptions): Monitor {
   const instance = guard(() => internals.uuid(), '');
   const releaseRaw = options.release ?? env('RELEASE');
   const release = releaseRaw !== undefined && /^[A-Za-z0-9._\-+/@:]{1,64}$/.test(releaseRaw) ? releaseRaw : undefined;
-  const deployRaw = options.deployEnv ?? env('DEPLOY_ENV');
+  // Vercel says which deployment this is in VERCEL_ENV (production | preview | development).
+  const deployRaw = options.deployEnv ?? env('DEPLOY_ENV') ?? guard(() => options.getEnv?.('VERCEL_ENV'), undefined);
   const deployEnv = deployRaw !== undefined && DEPLOY_ENVS.has(deployRaw) ? deployRaw : undefined;
   const runtime = detectRuntime();
   const requestMs = pos(options.timeouts?.requestMs, 3000, 100, 30_000);
@@ -251,11 +253,18 @@ function build(options: MonitorOptions): Monitor {
     return (request, ...rest) => wrapped(request, ...rest);
   }
 
-  async function requireEnv(names: readonly string[], getter?: EnvGetter): Promise<string[]> {
+  async function checkConfig(spec: ConfigSpec, getter?: EnvGetter): Promise<string[]> {
     try {
-      const { checked, missing } = checkEnv(names, getter ?? options.getEnv, warn);
-      if (checked.length > 0 && !closed) {
-        transport.enqueue({ kind: 'config', sdk_instance: instance, checked, missing });
+      const names = (spec as ConfigSpec | undefined)?.env ?? [];
+      const { checked, missing } = names.length > 0 ? checkEnv(names, getter ?? options.getEnv, warn) : { checked: [], missing: [] };
+      const given = Object.entries((spec as ConfigSpec | undefined)?.urls ?? {}).filter(([, value]) => value !== undefined && value !== '');
+      const urls = given.map(([label, value]) => urlReport(label, value)).filter((u) => u !== undefined).slice(0, URL_LABELS_MAX);
+      if (urls.length < given.length) warn('config', `checkConfig(): ${given.length - urls.length} address(es) ignored (not an address, a label other than letters, digits and _, or over ${URL_LABELS_MAX})`);
+      if ((checked.length > 0 || urls.length > 0) && !closed) {
+        transport.enqueue({
+          kind: 'config', sdk_instance: instance, checked, missing,
+          ...(deployEnv === undefined ? {} : { deploy_env: deployEnv }), ...(urls.length === 0 ? {} : { urls }),
+        });
         await deliver();
       }
       return missing;
@@ -264,6 +273,8 @@ function build(options: MonitorOptions): Monitor {
       return [];
     }
   }
+
+  const requireEnv = (names: readonly string[], getter?: EnvGetter): Promise<string[]> => checkConfig({ env: Array.isArray(names) ? names : [] }, getter);
 
   async function guardAsync(fn: () => Promise<void>): Promise<void> {
     try {
@@ -580,6 +591,7 @@ function build(options: MonitorOptions): Monitor {
     webhook,
     edge,
     requireEnv,
+    checkConfig,
     ping,
     sendTestEvent,
     flush,

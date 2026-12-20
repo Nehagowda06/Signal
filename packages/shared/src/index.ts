@@ -20,3 +20,4 @@ export * from './fix-classify';
 export * from './fix-guide';
 export * from './sig-patterns';
 export * from './step-rules';
+export * from './config-checks';

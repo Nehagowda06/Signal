@@ -107,6 +107,13 @@ export interface WebhookContext {
 /** Reads one environment variable: `(n) => Deno.env.get(n)` / `(n) => process.env[n]`. May throw (e.g. a runtime without permission): that name is then not judged. */
 export type EnvGetter = (name: string) => string | undefined;
 
+export interface ConfigSpec {
+  /** Names of environment variables the app needs. */
+  env?: readonly string[];
+  /** Addresses from your settings, keyed by a label you choose. Only the host name and scheme are sent. */
+  urls?: Readonly<Record<string, string | undefined>>;
+}
+
 export interface FlushResult {
   /** Records still buffered or in flight when flush returned. */
   pending: number;
@@ -153,6 +160,12 @@ export interface Monitor {
    * Without `getter` it uses the `getEnv` option. A name the getter throws on is not judged. Returns the missing names; never throws.
    */
   requireEnv(names: readonly string[], getter?: EnvGetter): Promise<string[]>;
+  /**
+   * Like requireEnv, and also checks addresses: Signal flags a localhost, tunnel, preview or http address where the app is deployed.
+   * Sends names, labels, host names and schemes: never a value, path, query or credential. Returns the missing names; never throws.
+   * `await monitor.checkConfig({ env: ['STRIPE_SECRET_KEY'], urls: { APP_URL: process.env.APP_URL } })`
+   */
+  checkConfig(spec: ConfigSpec, getter?: EnvGetter): Promise<string[]>;
   /** Proves the key + URL work and which environment the key feeds. Never throws. */
   ping(): Promise<PingResult>;
   /** Sends one synthetic delivery (ignored by detectors) and waits for the server to accept it. Never throws. */

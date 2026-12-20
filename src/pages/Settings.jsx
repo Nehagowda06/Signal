@@ -94,13 +94,22 @@ function StepRules({ project, env, notify }) {
   </Card>;
 }
 
+const ADDRESS_REASON = { local_host: 'Points at the machine itself (localhost)', tunnel_host: 'Points at a temporary tunnel', preview_host: 'Points at a preview or development address', plain_http: 'Uses http, not https' };
+const from = deploy => (deploy && deploy !== 'unknown' ? ` · ${deploy}` : '');
+
 function FunctionSettings({ project, env }) {
   const names = useLoad(() => api.listFunctionSettings({ projectId: project.id, env }), [project.id, env]);
   const items = names.data?.items ?? [];
+  const urls = names.data?.urls ?? [];
   return <Card id="function-settings" title="Secrets your app needs" subtitle={`For ${env}. Which secrets your app said it has or is missing. Signal gets the names only, never a value.`}>
-    <div className="notification-options">{items.map(item => <Row key={item.name} title={item.name} detail={item.present ? `Reported ${formatTime(item.reportedAt)}` : `Missing since ${formatTime(item.missingSince)}`}><StatusBadge value={item.present ? 'Set' : 'Missing'}/></Row>)}</div>
+    <div className="notification-options">{items.map(item => <Row key={`${item.deployEnv ?? ''}:${item.name}`} title={item.name} detail={`${item.present ? `Reported ${formatTime(item.reportedAt)}` : `Missing since ${formatTime(item.missingSince)}`}${from(item.deployEnv)}`}><StatusBadge value={item.present ? 'Set' : 'Missing'}/></Row>)}</div>
     <State state={names} what="your function settings"/>
     {!names.loading && !names.error && items.length === 0 && <Empty title="No names reported yet">Add monitor.requireEnv() with the names your function needs, then deploy it.</Empty>}
+    {urls.length > 0 && <>
+      <h3>Addresses in your settings</h3>
+      <div className="notification-options">{urls.map(u => <Row key={`${u.deployEnv}:${u.label}`} title={`${u.label}: ${u.host}`} detail={`${u.reason ? ADDRESS_REASON[u.reason] : `Reported ${formatTime(u.reportedAt)}`}${from(u.deployEnv)}`}><StatusBadge value={u.reason ? 'Warning' : 'Valid'}/></Row>)}</div>
+      <p><small>Signal sees the host name only. It cannot read the webhook or redirect address saved at your payment or email provider: check that one there.</small></p>
+    </>}
   </Card>;
 }
 

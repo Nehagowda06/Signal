@@ -1,6 +1,6 @@
-# @signal-sdk/monitor (v0.1.0)
+# @signal-sdk/monitor (v0.2.0)
 
-Reports what happens **inside** your webhook handler (verified? processed? failed? double-processed?), not just that the provider delivered it.
+Reports what happens **inside** your webhook handler (verified? processed? failed? double-processed?), not just that the provider delivered it. From 0.2.0 it can also watch API routes, outside API replies and configured addresses.
 Server-side only. **Zero runtime dependencies. Web-standard APIs only.** Runs on Node ≥20, Deno, Bun, Vercel Node + Edge, Supabase Edge Functions.
 
 **Fail-open by design:** it never throws into your code, rethrows your handler's *original* error, never reads the request body, never holds your signing secret, and drops (and counts) telemetry rather than slow you down or grow memory. In a browser it disables itself.
@@ -33,6 +33,11 @@ export const POST = monitor.webhook({ provider: 'stripe' }, async (ctx, req: Req
 | `ctx.fetch(label, url, init?, {timeoutMs?})` | `fetch` + report of **host only** (never path/query), status, ms, `timeout_set`. Timeouts are opt-in: the SDK never changes yours. |
 | `monitor.edge({provider}, (request, ctx, ...rest) => Response)` | `webhook()` for `Deno.serve` / `serve`: returns `(request) => Promise<Response>`. Your Response comes back as the same object (status ≥ 400 = failed); a throw is recorded and rethrown unchanged. Never reads the body. |
 | `monitor.requireEnv(names, getter?)` | Call once at start: `const missing = await monitor.requireEnv(['STRIPE_SECRET_KEY'], (n) => Deno.env.get(n))`. Reports which names have no value (names only, never values) and returns them. Opens an `env_var_missing` incident; clears when a later start finds it set. |
+| `monitor.checkConfig({env?, urls?}, getter?)` | `requireEnv()` plus address checks: Signal flags a localhost, tunnel, preview or http address in a deployed app. Sends names, labels, host names and schemes, never a value, path or query. |
+| `monitor.route({name}, handler)` / `monitor.nodeRoute(…)` | Tracks an API route (`Request → Response`, or Node `(req, res)`): declared route name, method, status, time. Never the real path, query or body. `shape: true` adds JSON key names and types, never values. |
+| `monitor.express()` / `monitor.fastify()` | The same for every route: `app.use(monitor.express())` before your routes, or `await app.register(monitor.fastify())`. |
+| `{ expect: { status?, contentType?, shape? } }` on `ctx.fetch` / `monitor.fetch` | Says what your app needs from an outside API. Judged in your app; only the verdict and key names are sent. `monitor.fetch` is for calls outside a webhook handler. |
+| `webhook({provider, adapter})` | `adapter` reads event identity for a provider whose events are not Stripe-shaped. |
 | `monitor.ping()` / `sendTestEvent()` / `flush()` / `close()` | Check key+URL; send one synthetic delivery; send now (bounded); flush then stop. |
 
 A `GET`, `HEAD` or `OPTIONS` request runs your handler but is not reported: providers deliver with `POST`, and an uptime or address check must not count as a bad signature.
@@ -54,7 +59,7 @@ Buffer ≤ 500 records / 256 KB (overflow drops **oldest**, counted → `sdk_hea
 - `captureUnhandled: true` is **opt-in** and adds an unhandled-rejection listener (changes host crash semantics).
 
 ## Build / test
-`pnpm --filter @signal-sdk/monitor build` → `dist/signal-sdk.mjs`, `dist/signal-sdk.min.mjs` (single file, ≈ 8 KB gzip, budget 15 KB), `dist/index.d.ts`. Pin the exact version when pasting.
+`pnpm --filter @signal-sdk/monitor build` → `dist/signal-sdk.mjs`, `dist/signal-sdk.min.mjs` (single file, ≈ 13 KB gzip, budget 15 KB), `dist/index.d.ts`. Pin the exact version when pasting.
 Tests run the built bundle on Node 20/22/24, Deno and Bun, plus an edge-like context with only web globals.
 
 ## Licence

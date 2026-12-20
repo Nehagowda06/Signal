@@ -38,7 +38,7 @@ describe('webhook wrapper', () => {
     expect(kinds(stub.records).sort()).toEqual(['call', 'finish', 'start', 'verified']);
     const [start] = ofKind(stub.records, 'start');
     expect(start).toMatchObject({ provider: 'stripe', release: 'v1.2.3', deploy_env: 'production' });
-    expect(start?.sdk?.version).toBe('0.1.0');
+    expect(start?.sdk?.version).toBe('0.2.0');
     expect(ofKind(stub.records, 'verified')[0]).toMatchObject({ event_id: 'evt_1Abc', event_type: 'invoice.paid', livemode: false, object_type: 'invoice', object_id: 'in_123' });
     const [fin] = ofKind(stub.records, 'finish');
     expect(fin).toMatchObject({ outcome: 'processed', signature: 'valid', http_status_returned: 200 });

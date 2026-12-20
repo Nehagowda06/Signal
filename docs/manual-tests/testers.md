@@ -41,7 +41,7 @@ Add a Stripe test endpoint for your app, and set `SIGNAL_API_KEY`, `SIGNAL_INGES
 | ID | Do | Expect | Supabase | Vercel / Next.js | Express |
 |---|---|---|---|---|---|
 | C1 | Setup step 2 | Two steps (secrets, prompt); no file to add; guide for your builder | | | |
-| C2 | Paste the prompt into your builder | It installs version 0.1.0 and does not write its own copy | | | |
+| C2 | Paste the prompt into your builder | It installs version 0.2.0 and does not write its own copy | | | |
 | C3 | Deploy | App starts; no import or build error | | | |
 | C4 | `stripe trigger invoice.paid` | Your app answers 200; event in Webhook events within seconds | | | |
 | C5 | Remove `STRIPE_WEBHOOK_SECRET`, deploy, trigger | Incident: a setting your app needs is missing | | | |
@@ -104,7 +104,7 @@ Use a test key and start the app with `SIGNAL_DEPLOY_ENV=production` (on Vercel 
 
 This compares what you type: Signal does not check your sign-in provider.
 
-## K. API route tracking (needs the downloaded SDK file; npm 0.1.0 does not have it)
+## K. API route tracking (the code shown imports the downloaded SDK file; npm 0.2.0 has the same calls)
 | ID | Do | Expect | P/F |
 |---|---|---|---|
 | K1 | Wrap one API route: `export const POST = monitor.route({ name: "/api/test" }, handler)` (Express: `app.use(monitor.express())`), deploy, call it a few times | Calls appear under API routes within a minute | |

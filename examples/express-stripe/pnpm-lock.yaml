@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@signal-sdk/monitor':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       express:
         specifier: 5.3.0
         version: 5.3.0
@@ -20,8 +20,8 @@ importers:
 
 packages:
 
-  '@signal-sdk/monitor@0.1.0':
-    resolution: {integrity: sha512-6lGqd246mQP+7+2fpSrAwc6TbW6NiftEbAieuCQOSY2pREbeYrg+HBKl2GNBBjp5ZvAE2L3g/E44G70AFgLrqg==}
+  '@signal-sdk/monitor@0.2.0':
+    resolution: {integrity: sha512-2LiOIoJZHCG4X32Dtq0o5U8tngVgyVHIGs1BeJLAbyQL55ra5rz9uMsIr5mlUQ7NCQfcDcGzukCAojmevM8niA==}
 
   accepts@2.0.0:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
@@ -288,7 +288,7 @@ packages:
 
 snapshots:
 
-  '@signal-sdk/monitor@0.1.0': {}
+  '@signal-sdk/monitor@0.2.0': {}
 
   accepts@2.0.0:
     dependencies:

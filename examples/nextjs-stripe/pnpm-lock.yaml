@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@signal-sdk/monitor':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       next:
         specifier: 16.5.3
         version: 16.5.3(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -298,8 +298,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@signal-sdk/monitor@0.1.0':
-    resolution: {integrity: sha512-6lGqd246mQP+7+2fpSrAwc6TbW6NiftEbAieuCQOSY2pREbeYrg+HBKl2GNBBjp5ZvAE2L3g/E44G70AFgLrqg==}
+  '@signal-sdk/monitor@0.2.0':
+    resolution: {integrity: sha512-2LiOIoJZHCG4X32Dtq0o5U8tngVgyVHIGs1BeJLAbyQL55ra5rz9uMsIr5mlUQ7NCQfcDcGzukCAojmevM8niA==}
 
   '@swc/helpers@0.5.24':
     resolution: {integrity: sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==}
@@ -611,7 +611,7 @@ snapshots:
   '@next/swc-win32-x64-msvc@16.5.3':
     optional: true
 
-  '@signal-sdk/monitor@0.1.0': {}
+  '@signal-sdk/monitor@0.2.0': {}
 
   '@swc/helpers@0.5.24': {}
 

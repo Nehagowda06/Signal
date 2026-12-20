@@ -81,6 +81,14 @@ export function promptValue(v: string, max: number = PROMPT_LIMITS.valueChars): 
   return scrubText(v, max).replace(/[`~<>]/g, "'");
 }
 
+// Kinds that do not come from a webhook delivery: the closing instructions must not talk about signatures or provider test events.
+const NOT_WEBHOOK: ReadonlySet<IncidentKind> = new Set<IncidentKind>([
+  'monitor_down', 'config_url_suspect', 'env_public_secret', 'cors_misconfig', 'oauth_config_inconsistent',
+  'route_errors', 'route_slow', 'route_incomplete', 'auth_failure_spike', 'response_inconsistent',
+  // These two are reported by webhook handlers and by other code alike.
+  'env_var_missing', 'third_party_unexpected',
+]);
+
 export function buildFixPrompt(i: PromptInput): string {
   const { guide } = i;
   const make = i.random ?? randomFence;
@@ -92,6 +100,7 @@ export function buildFixPrompt(i: PromptInput): string {
   const open = `<<<UNTRUSTED-DATA-${fence}`;
   const close = `UNTRUSTED-DATA-${fence}>>>`;
   const notes = guide.notes[i.builder];
+  const webhook = !NOT_WEBHOOK.has(i.kind);
   const out = [
     `Fix request for ${BUILDER_LABEL[i.builder]}`,
     '',
@@ -106,11 +115,11 @@ export function buildFixPrompt(i: PromptInput): string {
     close,
     '',
     'What I want you to do:',
-    '1. Find the root cause in my code. Start from the webhook handler or the route that returned the problem.',
+    webhook ? '1. Find the root cause in my code. Start from the webhook handler or the route that returned the problem.' : '1. Find the root cause in my code or my deployment settings. Start from what the data above names.',
     '2. Make the smallest change that fixes it. No unrelated changes, no refactors.',
-    '3. Keep signature verification and idempotency (skip events already handled) in place.',
+    webhook ? '3. Keep signature verification and idempotency (skip events already handled) in place.' : '3. Do not remove sign-in, permission or signature checks to make the problem go away.',
     '4. Never put secrets (API keys, signing secrets) in code or logs. Read them from environment variables or the platform\'s secret storage.',
-    '5. Tell me in a few lines what you changed and how I can test it with the provider\'s test event.',
+    webhook ? '5. Tell me in a few lines what you changed and how I can test it with the provider\'s test event.' : '5. Tell me in a few lines what you changed and how I can test it.',
     ...(notes === undefined ? [] : ['', `Note for ${BUILDER_LABEL[i.builder]}: ${notes}`]),
   ].join('\n');
   return out.slice(0, PROMPT_LIMITS.totalChars);

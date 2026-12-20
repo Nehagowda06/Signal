@@ -1,7 +1,7 @@
 // Web-standard only: no Buffer/process/fs/node:* (runs on Node, Deno, Vercel Node + Edge). Every helper here must not throw.
 import { scrubText } from '@signal/shared/redact';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export const ENV_PREFIX = 'SIGNAL';
 export const KEY_RE = /^sig_(?:test|live)_[A-Za-z0-9_-]{43}$/;
 export const PROVIDER_RE = /^(?:stripe|resend|github|custom:[a-z0-9][a-z0-9_-]{0,39})$/;

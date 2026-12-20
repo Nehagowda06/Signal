@@ -1,6 +1,6 @@
 {
   "name": "@signal-sdk/monitor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Signal webhook monitor SDK: reports what happens INSIDE your handler. Server-side only. Zero dependencies.",
   "license": "MIT",
   "publishConfig": { "access": "public" },

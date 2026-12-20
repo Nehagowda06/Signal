@@ -92,7 +92,7 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 | P4.4 outside API checks, P4.6 provider adapter | done, deployed 2026-12-20 (live migrations applied): `expect` on `ctx.fetch`/`monitor.fetch`, incident `third_party_unexpected` after 2 wrong replies in a row, migration `1765362400000`; unexpected keys alone are not a mismatch |
 | P3.2 Next/Vercel adapter | done, deployed 2026-12-20 (live migrations applied): `waitUntil`, `maxDurationSeconds` (near the limit → `route_slow`, never finished → `route_incomplete`), `monitor.nodeRoute` for Pages Router. Not tried on Vercel |
 | P3.8, P4.7, P4.8 guides, prompts, health checks | done, deployed 2026-12-20 (live migrations applied): six new health checks, eleven troubleshooting topics, route prompt and code for Vercel and custom setups (import the downloaded file) |
-| P3 and P4 exit | not: example apps that provoke every fault (only the webhook examples exist), not tried in v0, Cursor, Claude Code or Replit, SDK 0.2.0 not published |
+| P3 and P4 exit | partial: `apps/api/test/p3p4-exit.test.ts` provokes all 13 faults of both phase lists with the SDK against the real API, database and worker jobs; each raises its incident with a hint and a copy-fix-prompt. Not: a deployed example app (Next handlers are called directly, Express is a stand-in), not tried in v0, Cursor, Claude Code or Replit, SDK 0.2.0 not published |
 
 ## Lovable trial (2026-12-20)
 - Lovable built a Stripe webhook function, then took the dashboard's prompt unchanged: `npm:@signal-sdk/monitor@0.1.0` loaded and the function deployed. It asked for the two Signal secrets in its own form. Not done: secrets not entered, so no event seen from that app. Bolt not tried.

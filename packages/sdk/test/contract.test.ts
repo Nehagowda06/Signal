@@ -22,6 +22,10 @@ describe('SDK ↔ server contract constants', () => {
     for (const k of keys) expect(KEY_RE.test(k), k).toBe(parseApiKey(k) !== null);
   });
 
+  it('the npm proof function imports this version: the edge tests serve only the one built here', () => {
+    const source = readFileSync(new URL('../../../examples/supabase-stripe/supabase/functions/proof-npm/index.ts', import.meta.url), 'utf8');
+    expect(source).toContain(`'npm:@signal-sdk/monitor@${VERSION}'`);
+  });
   it('VERSION equals package.json version', () => {
     expect(VERSION).toBe((JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version);
   });

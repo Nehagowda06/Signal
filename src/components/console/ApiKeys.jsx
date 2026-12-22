@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Check, Copy, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button, Modal } from '../UI';
 import { api } from '../../lib/api';
 import { createdByAttempt } from '../../lib/action';
@@ -11,6 +12,13 @@ import { ActionButton, ConfirmDialog, Failure, goneIsDone } from './Dialogs';
 import { Empty, ErrorState, Loading } from './States';
 
 const ACTIVE_LIMIT = 2;
+export const keysFull = activeCount => activeCount >= ACTIVE_LIMIT;
+
+/** Setup says so before the click: the server would refuse a third key. */
+export function KeyLimitNote({ env, activeKeys, justCreated }) {
+  if (!keysFull(activeKeys) || justCreated) return null;
+  return <div><small role="status">Two {env} keys are already active. Use one you saved, or <Link to="/app/settings#credentials">revoke one in Settings</Link> to create another.</small></div>;
+}
 
 /** Name → creating → the secret, shown once. The dialog cannot be closed by accident while it matters. */
 function CreateKeyDialog({ project, env, known, onChanged, onClose, notify }) {
@@ -73,7 +81,7 @@ export default function ApiKeys({ project, env, notify }) {
   const keys = usePages(cursor => api.listApiKeys({ projectId: project.id, env, query: { limit: 10, cursor } }), [project.id, env]);
   const [creating, setCreating] = useState(null);
   const [revoking, setRevoking] = useState(null);
-  const full = keys.items.filter(key => !key.revokedAt).length >= ACTIVE_LIMIT;
+  const full = keysFull(keys.items.filter(key => !key.revokedAt).length);
   return <section className="settings-card" id="credentials">
     <div className="settings-card-head"><div><h3>{env === 'live' ? 'Live' : 'Test'} API keys</h3><p>Your app uses a key to send reports to Signal. Test and live keys are separate: switch in the top bar.</p></div>
       <Button variant="blue" disabled={full || !keys.loaded} onClick={() => setCreating(new Set(keys.items.map(key => key.id)))}><Plus size={13}/> Create new key</Button></div>

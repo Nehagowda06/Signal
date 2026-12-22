@@ -55,6 +55,12 @@ $$);
 ```
 Look: `select jobid, jobname, schedule from cron.job;` · answers: `select status_code, created from net._http_response order by created desc limit 5;` (kept 6 hours) · stop: `select cron.unschedule('signal-tick-worker');`. The secrets sit in `cron.job` (database owner only): rotate by re-running `cron.schedule` with the same name.
 
+pg_cron never clears its own run history (two jobs a minute, about 1.5 MB a day). Add once:
+
+```sql
+select cron.schedule('signal-cron-history-cleanup', '17 3 * * *', $$delete from cron.job_run_details where coalesce(end_time, start_time) < now() - interval '7 days'$$);
+```
+
 ## Check it works
 1. `https://<API address>/healthz` → `{"status":"ok"}`; `/readyz` → `{"status":"ready"}` once the first worker tick has written its heartbeat.
 2. Worker tick by hand (needs the secret, keep it out of shell history): `POST https://<WORKER address>/api` with `Authorization: Bearer <secret>` → 200 `{rounds, jobsStarted, …}`; without it → 401.

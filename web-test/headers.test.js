@@ -6,7 +6,7 @@ describe('dashboard hosting headers', () => {
   const headers = Object.fromEntries(config.headers.find(rule => rule.source === '/(.*)').headers.map(item => [item.key, item.value]));
 
   it('every page: no framing, HTTPS only, no sniffing, no referrer', () => {
-    expect(headers['Content-Security-Policy']).toBe("frame-ancestors 'none'");
+    expect(headers['Content-Security-Policy']).toBe("frame-ancestors 'none'; script-src 'self'; object-src 'none'; base-uri 'self'");
     expect(headers['Strict-Transport-Security']).toMatch(/max-age=\d{7,}/);
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
     expect(headers['Referrer-Policy']).toBe('no-referrer');

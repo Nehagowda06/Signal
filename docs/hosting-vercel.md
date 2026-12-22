@@ -66,7 +66,7 @@ Look: `select jobid, jobname, schedule from cron.job;` · answers: `select statu
 
 ## Known limits
 - Detection, alerts and monitor checks run about once a minute; a monitor's interval rounds up to the next tick.
-- Per-IP limits (`req.ip`) see Vercel's address until `TRUSTED_PROXIES` is set to a range of /8 or narrower; per-key limits still work. Limits are per instance, not shared.
+- Per-IP limits (`req.ip`) use the address Vercel writes into `X-Forwarded-For` (the serverless entry believes that one hop; Vercel replaces anything the caller sent). Limits are per instance, not shared.
 - Free Supabase pauses a project after a week with no activity: keep using it (or the testers do).
 - Vercel Hobby: non-commercial, may be disabled without notice; when real users arrive, move to a paid host (same code, no rewrite).
 - No network egress filter. safeFetch (address pinning, private ranges refused) is the only layer.

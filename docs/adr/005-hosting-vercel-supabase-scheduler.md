@@ -6,5 +6,5 @@ Status: PROPOSED 2026-12-15 (user asked for the pick; build on a branch, no depl
 - Roles stay split: one project each for api / worker_core / worker_monitor, each with only its own database URL.
 - Cost of the pick: Vercel Hobby is "personal or non-commercial use" and may disable a project without notice; a paid host is the planned move (same code). Work happens once a minute: alerts and incidents can lag up to about a minute. Free-plan monitor load: about 5-minute intervals for 30 monitors, not 1-minute.
 - Limits that hold: tick endpoint needs a 32+ character bearer secret and fails closed (503 without one); ticks may overlap or be missed (leases + idempotent upkeep). No network egress filter (same as the PC today); safeFetch is layer 1 only.
-- Not changed: tables, queue, detectors, alerts, SDK. Per-IP rate limits see Vercel's address until TRUSTED_PROXIES is known; limits are per instance (see docs/hosting-vercel.md).
+- Not changed: tables, queue, detectors, alerts, SDK. Per-IP rate limits read the one hop Vercel writes (serverless entry only); limits are per instance (see docs/hosting-vercel.md).
 - Undo: delete the 3 projects and `select cron.unschedule(...)` the two jobs; nothing else depends on them.

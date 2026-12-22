@@ -26,6 +26,8 @@ export interface AppDeps {
   /** Dashboard JWT verifier (token → verified user). */
   verifyToken: (token: string) => Promise<VerifiedUser>;
   clock?: Clock;
+  /** True only behind a platform that itself writes X-Forwarded-For (Vercel). */
+  platformProxy?: boolean;
 }
 
 const REQUEST_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -51,13 +53,15 @@ function toAppError(err: unknown): AppError {
   return new PermanentError('internal_error', { cause: err });
 }
 
-function createServer(config: Config, logger: Logger) {
+function createServer(config: Config, logger: Logger, platformProxy: boolean) {
   return fastify({
     loggerInstance: logger,
     genReqId: pickRequestId,
     bodyLimit: config.bodyLimitBytes,
     // Per-IP limits use req.ip. Behind a tunnel or proxy the peer is the proxy, so only the listed ones may name the client.
-    trustProxy: config.trustedProxies.length > 0 ? [...config.trustedProxies] : false,
+    // platformProxy (serverless entry only): the platform overwrites X-Forwarded-For, so exactly that one hop is believed.
+    // A function, not the number 1: this Fastify version ignores a bare hop count.
+    trustProxy: platformProxy ? (_peer: string, hop: number) => hop < 1 : config.trustedProxies.length > 0 ? [...config.trustedProxies] : false,
   });
 }
 
@@ -66,7 +70,7 @@ export type App = ReturnType<typeof createServer>;
 export function buildApp(deps: AppDeps): App {
   const { config, pool, logger, verifyToken } = deps;
   const clock = deps.clock ?? systemClock;
-  const app = createServer(config, logger);
+  const app = createServer(config, logger, deps.platformProxy === true);
   installAuthz(app, pool); // before any route: every route must declare config.authz
 
   app.addHook('onRequest', (req: FastifyRequest, reply, done) => {

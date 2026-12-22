@@ -6,7 +6,7 @@ import { createTokenVerifier } from './auth/verifier';
 import { loadConfig } from './config';
 
 /** Config → logger → database pool → token verifier → app. Shared by the long-running server (main.ts) and the serverless entry (vercel.ts). */
-export function assembleApi(): { app: App; config: Config; logger: Logger; pool: Pool } {
+export function assembleApi(host: { platformProxy?: boolean } = {}): { app: App; config: Config; logger: Logger; pool: Pool } {
   const config = loadConfig();
   const logger = createLogger({ level: config.logLevel, name: 'api' });
 
@@ -33,7 +33,7 @@ export function assembleApi(): { app: App; config: Config; logger: Logger; pool:
       cooldownDuration: config.authJwksCooldownMs,
     }),
   });
-  const app = buildApp({ config, pool, logger, verifyToken });
+  const app = buildApp({ config, pool, logger, verifyToken, platformProxy: host.platformProxy === true });
   app.addHook('onClose', async () => {
     await pool.end();
   });

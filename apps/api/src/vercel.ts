@@ -11,7 +11,8 @@ let booting: Promise<{ app: App }> | undefined;
 function boot(): Promise<{ app: App }> {
   booting ??= (async (): Promise<{ app: App }> => {
     try {
-      const { app } = assembleApi();
+      // Vercel replaces any X-Forwarded-For a caller sends with the real address: without it every caller shares one limit.
+      const { app } = assembleApi({ platformProxy: true });
       await app.ready();
       return { app };
     } catch (err) {

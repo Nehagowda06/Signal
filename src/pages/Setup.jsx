@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Circle, Clipboard, KeyRound, ShieldCheck, Terminal } from 'lucide-react';
 import { Eyebrow } from '../components/UI';
 import BrandLogo from '../components/BrandLogo';
+import { KeyLimitNote, keysFull } from '../components/console/ApiKeys';
 import BuilderGuide from '../components/console/BuilderGuide';
 import { ErrorState, Loading } from '../components/console/States';
 import WebhookDiagnosis from '../components/console/WebhookDiagnosis';
@@ -109,7 +110,7 @@ function SetupFlow({ project }) {
       const created = await api.createApiKey({ ...args, body: { label: label.trim() || 'setup' } });
       setSecret(created.secret);
       status.reload();
-    } catch (error) { notify(error.message); }
+    } catch (error) { notify(error.message); status.reload(); } // another tab may have taken the last slot
     finally { setBusy(false); }
   };
 
@@ -130,11 +131,12 @@ function SetupFlow({ project }) {
           <div className="setup-panel-heading"><span className="setup-step-kicker">STEP 02 / ADD SIGNAL</span><h2>Add Signal to your app.</h2><p>Save two secrets, then ask your AI builder to connect Signal. There is no file to download. Your app keeps working if Signal is down.</p></div>
           <div className="setup-key-card"><div className="setup-key-icon"><KeyRound size={17}/></div><div><b>1. Save two secrets where your app runs</b><p>Create your {environment} key. You will see it only once.</p>
             <label className="setup-field"><span>Name for this key</span><input value={label} maxLength={60} onChange={event => setLabel(event.target.value)}/></label>
+            <KeyLimitNote env={environment} activeKeys={status.data?.activeKeys} justCreated={Boolean(secret)}/>
             {secret && <><small className="setup-success">Copy it now; it will not be shown again.</small><div className="setup-one-time-key"><code>{secret}</code><button type="button" onClick={() => copy(secret, 'Key')}>Copy key</button></div></>}
             <div><small>SIGNAL_API_KEY = the key you create here</small></div>
             <div><small>SIGNAL_INGEST_URL = <code>{config.ingestUrl}</code></small></div>
             {isLocalAddress(config.ingestUrl) && <div><small>This address works only on this computer. An app that is online cannot reach it: Signal needs a public address first.</small></div>}
-          </div><button className="button button-secondary" disabled={busy} onClick={createKey}>Create {environment} key</button></div>
+          </div><button className="button button-secondary" disabled={busy || keysFull(status.data?.activeKeys)} onClick={createKey}>Create {environment} key</button></div>
           <div className="setup-ai-prompt"><b>2. Ask your AI builder to connect it</b><p>Copy this prompt and paste it into {BUILDERS.find(item => item.id === builder)?.name}. Your key is not in it.</p><button type="button" onClick={() => copy(installPrompt(project.workflow, builder), 'Prompt')}>Copy prompt for your AI builder <Clipboard size={12}/></button></div>
           <BuilderGuide workflow={project.workflow} builder={builder} name={BUILDERS.find(item => item.id === builder)?.name}/>
           <details className="setup-guidance"><summary>See the code, or add it yourself</summary>

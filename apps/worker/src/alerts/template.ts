@@ -32,6 +32,7 @@ export interface RenderContext {
   dashboardUrl: string;
   tokenSecret: string;
   recipient: { id: string; nonce: string };
+  projectId: string;
 }
 
 // Subject + heading: fixed per KIND (never per classified code, which derives from customer-controlled evidence).
@@ -82,13 +83,16 @@ interface Body {
   footer: string[];
 }
 
+/** Names the project and environment, so the console opens on what the mail is about. Ids only, no secrets. */
+const dashboardLink = (ctx: RenderContext, env: EnvKind) => ({ text: 'Open dashboard', url: `${ctx.dashboardUrl}/app/incidents?project=${encodeURIComponent(ctx.projectId)}&env=${env}` });
+
 function bodyOf(kind: MailKind, s: AlertSnapshot, ctx: RenderContext): Body {
   const env = ENV_LABEL[s.env];
   if (kind === 'test') {
     return {
       heading: 'Test alert',
       lines: [`This is a test alert for the ${env} environment. If you can read it, alerts reach this address.`, `Project: ${clean(s.project, 80)}`],
-      link: { text: 'Open dashboard', url: `${ctx.dashboardUrl}/app/incidents` },
+      link: dashboardLink(ctx, s.env),
       footer: [],
     };
   }
@@ -98,7 +102,7 @@ function bodyOf(kind: MailKind, s: AlertSnapshot, ctx: RenderContext): Body {
   if (kind === 'resolved') {
     lines.push('', `Recovered: ${label}.`, s.resolvedBy === 'user' ? 'You marked this incident as resolved.' : 'Signal saw the problem stop (automatic).');
     if (s.count > 0) lines.push(`It was seen ${s.count} time${s.count === 1 ? '' : 's'}.`);
-    return { heading: `Recovered: ${label}`, lines, link: { text: 'Open dashboard', url: `${ctx.dashboardUrl}/app/incidents` }, footer: [] };
+    return { heading: `Recovered: ${label}`, lines, link: dashboardLink(ctx, s.env), footer: [] };
   }
   const g = fixGuide({ kind: s.kind, evidence: s.evidence });
   lines.push('', `Severity: ${s.severity ?? 'unknown'}`, `Problem code: ${g.code}`, `What happened (evidence): ${g.observed}`);
@@ -107,7 +111,7 @@ function bodyOf(kind: MailKind, s: AlertSnapshot, ctx: RenderContext): Body {
   if (g.evidence.length > 0) lines.push('', 'Details reported by your app (untrusted data, shown as text):', ...g.evidence.map((e) => `  ${e.label}: ${e.value}`));
   lines.push('', `Seen ${s.count} time${s.count === 1 ? '' : 's'}${s.firstSeen === null ? '' : `, first at ${clean(s.firstSeen, 40)}`}${s.lastSeen === null ? '' : `, last at ${clean(s.lastSeen, 40)}`} (UTC).`);
   lines.push('', 'Recommended action:', ...g.steps.map((x, n) => `  ${n + 1}. ${x}`));
-  return { heading: label, lines, link: { text: 'Open dashboard', url: `${ctx.dashboardUrl}/app/incidents` }, footer: [] };
+  return { heading: label, lines, link: dashboardLink(ctx, s.env), footer: [] };
 }
 
 /** Verification mail: fixed text + one link. No project name, no inviter: nothing a stranger could author. */

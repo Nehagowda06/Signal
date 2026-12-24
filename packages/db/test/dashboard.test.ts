@@ -296,6 +296,17 @@ describe('deliveries list + detail', () => {
 });
 
 describe('overview + setup + monitor history', () => {
+  it('overview: a paused monitor is neither up nor down, whatever it last saw', async () => {
+    const t = await tenant();
+    for (const [name, enabled, state] of [['paused up', false, 'up'], ['paused down', false, 'down'], ['running', true, 'up']] as const) {
+      await q(`INSERT INTO monitors (project_id, environment_id, name, url, host, interval_s, timeout_ms, expected_status, assertions, fail_threshold, recover_threshold, enabled, next_run_at, state)
+               VALUES ($1, $2, $3, 'https://example.com/', 'example.com', 300, 10000, '[{"from":200,"to":299}]', '[]', 2, 2, $4, now(), $5)`, [t.projectId, t.environmentId, name, enabled, state]);
+    }
+    const o = await as(t, (tx) => getOverview(tx, { projectId: t.projectId, env: 'test', now: NOW }));
+    expect(o.monitors.byState).toEqual({ up: 1 });
+    expect(o.monitors.down).toEqual([]);
+  });
+
   it('overview: real traffic only (synthetic out), 24h ⊂ 7d, incidents/monitors/sdk/usage scoped to the environment', async () => {
     const t = await tenant();
     const live = await envId(t.projectId, 'live');

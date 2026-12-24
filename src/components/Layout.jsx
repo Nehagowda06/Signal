@@ -6,7 +6,7 @@ import { useAuth, useProjects } from '../context/AppContext';
 import ProjectBanners from './console/ProjectBanners';
 import TopSearch from './TopSearch';
 import ChooseProject from './console/ChooseProject';
-import { shellState } from '../lib/navState';
+import { linkTarget, shellState } from '../lib/navState';
 
 const nav = [
   { label: 'Projects', to: '/app/projects', icon: FolderKanban },
@@ -29,6 +29,13 @@ export default function Layout() {
   const { activeProject, environment, setEnvironment, projects, selected, selectProject, loading } = useProjects();
   const { showSidebar, needsChoice } = shellState(location.pathname, { selected, projectCount: projects.length, loading });
   const title = nav.find(n => n.to === location.pathname)?.label || (location.pathname.endsWith('/settings') ? 'Settings' : location.pathname.endsWith('/new') ? 'New project' : location.pathname.endsWith('/setup') ? 'Project setup' : 'Workspace');
+
+  // A link from an alert mail opens on the project and environment it is about.
+  useEffect(() => {
+    const target = linkTarget(location.search);
+    if (target.projectId) selectProject(target.projectId);
+    if (target.env) setEnvironment(target.env);
+  }, [location.search]);
 
   useEffect(() => {
     const closeOnOutside = event => {

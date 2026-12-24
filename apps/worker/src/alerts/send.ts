@@ -65,7 +65,7 @@ export function mailHandler(d: MailDeps): JobHandler {
     try {
       const body = await renderMail(o.kind, o.snapshot as unknown as AlertSnapshot, {
         publicApiUrl: d.mail.publicApiUrl, dashboardUrl: d.mail.dashboardUrl, tokenSecret: d.mail.tokenSecret,
-        recipient: { id: recipient.id, nonce: recipient.nonce },
+        recipient: { id: recipient.id, nonce: recipient.nonce }, projectId: job.projectId,
       });
       let providerId: string | null;
       try {

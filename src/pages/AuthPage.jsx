@@ -6,6 +6,7 @@ import { useAuth } from '../context/AppContext';
 import { authRules, configError } from '../lib/config';
 import { ACCOUNT_EXISTS, returnedWithCode, returnedWithError } from '../lib/auth';
 import { useLoad } from '../lib/useLoad';
+import { returnPath } from '../lib/navState';
 
 const PROVIDER_FAILED = 'Sign-in with that account did not finish. Try again or use your email.';
 const HAS_ACCOUNT = 'You already have an account with this email. Sign in below, or use “Forgot password?”. If you first used Google or GitHub, continue with that.';
@@ -22,7 +23,7 @@ export default function AuthPage({ mode = 'sign-in' }) {
   const [email, setEmail] = useState(location.state?.existingEmail ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const destination = location.state?.from?.pathname || '/app/projects';
+  const destination = returnPath(location.state?.from);
   const providers = useLoad(() => enabledProviders(), []).data ?? [];
   const cameBackEmpty = returnedWithError(location.search, location.hash) || (ready && returnedWithCode(location.search));
 

@@ -75,13 +75,13 @@ Then `node signal-manual.mjs <kind> [event-id]`.
 ## Account
 | ID | Do | Expect | P/F |
 |---|---|---|---|
-| A1 | Sign up with a new email | Code screen; 6-digit code arrives; code signs you in | |
-| A2 | Wrong code | Refused, clear message | |
-| A3 | Sign up again with same email | Goes to sign-in, says account exists | |
-| A4 | Sign in with wrong password | Refused; does not say if email exists | |
-| A5 | Forgot password → code → new password | Signed in; old password no longer works | |
-| A6 | Sign out, then open `/app/projects` | Sent to sign-in | |
-| A7 | Google / GitHub button (only if shown) | Signs in | |
+| A1 | Sign up with a new email | Code screen; 6-digit code arrives; code signs you in | PASS |
+| A2 | Wrong code | Refused, clear message | PASS |
+| A3 | Sign up again with same email | Goes to sign-in, says account exists | PASS |
+| A4 | Sign in with wrong password | Refused; does not say if email exists | PASS |
+| A5 | Forgot password → code → new password | Signed in; old password no longer works | PASS |
+| A6 | Sign out, then open `/app/projects` | Sent to sign-in | PASS |
+| A7 | Google / GitHub button (only if shown) | GitHub works; Google redirects to Vercel | PARTIAL |
 
 ## Projects and keys
 | ID | Do | Expect | P/F |

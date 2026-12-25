@@ -1,6 +1,6 @@
 # Manual tests: Phase 01 (shared core)
 
-> **Which setup:** the steps below were written for running everything on your own PC (`docs/local-tunnel.md`). The hosted setup (`docs/hosting-vercel.md`) is live: dashboard https://signal-api-webhooks.vercel.app, API https://signal-api-iota.vercel.app. When testing the hosted setup, skip the local start commands and no tunnel is needed: use the dashboard address in your browser and set `SIGNAL_INGEST_URL` to the API address.
+> **Which setup:** The steps below were written for running everything on your own PC (`docs/local-tunnel.md`). The hosted setup (`docs/hosting-vercel.md`) is live: dashboard https://signal-api-webhooks.vercel.app, API https://signal-api-iota.vercel.app. When testing the hosted setup, skip the local start commands and no tunnel is needed: use the dashboard address in your browser and set `SIGNAL_INGEST_URL` to the API address.
 
 ## Rules
 - Test keys and test data only. Never paste a key, password or secret into chat or a file.
@@ -90,67 +90,69 @@ Then `node signal-manual.mjs <kind> [event-id]`.
 | P1-2 | Create a Supabase project | Opens Setup; Test and Live exist | |
 | P1-3 | Project name `<img src=x onerror=alert(1)>` | Shown as text, no popup | |
 | P1-4 | Settings (profile menu) → rename | New name everywhere | |
-| P1-10 | Settings → App keys → create test key | Key shown once | |
-| P1-11 | Reload page | Full key gone; only prefix | |
-| P1-12 | Create a 2nd, then 3rd key | 3rd refused: two already active | |
-| P1-13 | DevTools → Application → storage; check URLs | No key stored or in URL | |
-| P1-14 | Revoke a spare key, run `ping` with it | Not `ok: true`; no events accepted | |
+| P1-10 | Settings → App keys → create test key | Key shown once | PASS |
+| P1-11 | Reload page | Full key gone; only prefix | PASS |
+| P1-12 | Create a 2nd, then 3rd key | 3rd refused: two already active | PASS |
+| P1-13 | DevTools → Application → storage; check URLs | No key stored or in URL | PASS |
+| P1-14 | Revoke a spare key, run `ping` with it | Not `ok: true`; no events accepted | PASS |
 
 ## Events and incidents
 Order matters: E3 before E10/E11.
 
 | ID | Command after `node signal-manual.mjs` | Expect | P/F |
 |---|---|---|---|
-| E1 | `ping` | `ok: true`; Setup step 3 shows ping received | |
-| E2 | `test` | Test event received; no incident | |
-| E3 | `ok evt_a` | Events: verified, processed; no incident | |
-| E4 | `dup evt_a` | Listed as duplicate handled; no incident | |
-| E5 | `ok evt_a` again | "The same event was handled twice" | |
-| E6 | `fail evt_b` | "One step of handling a webhook failed" | |
-| E7 | `ok evt_b` | E6 incident resolves by itself | |
-| E8 | `badsig` | "A webhook failed its security check"; no verified event | |
-| E9 | `unverified` | "Your app trusted a webhook without checking who sent it" | |
-| E10 | `zerorows evt_c` | "Your database changed nothing, and showed no error" | |
-| E11 | `skipstep evt_d` | "…part of the work was skipped" | |
-| E12 | `livemode evt_e` | "Test and live are mixed up" | |
-| E13 | `hang evt_f`, wait ~7 min | "…started processing and never finished" | |
-| E14 | `missingenv` | "A secret or setting your app needs is missing"; Settings → Secrets: Missing | |
-| E15 | `envset` | E14 resolves; shows Set | |
-| E16 | Switch to Live | None of the above shown | |
+| E1 | `ping` | `ok: true`; Setup step 3 shows ping received | PASS |
+| E2 | `test` | Test event received; no incident | PASS |
+| E3 | `ok evt_a` | Events: verified, processed; no incident | PASS |
+| E4 | `dup evt_a` | Listed as duplicate handled; no incident | PASS |
+| E5 | `ok evt_a` again | "The same event was handled twice" | PASS |
+| E6 | `fail evt_b` | "One step of handling a webhook failed" | PASS |
+| E7 | `ok evt_b` | E6 incident resolves by itself | PASS |
+| E8 | `badsig` | "A webhook failed its security check"; no verified event | PASS |
+| E9 | `unverified` | "Your app trusted a webhook without checking who sent it" | PASS |
+| E10 | `zerorows evt_c` | "Your database changed nothing, and showed no error" | PASS |
+| E11 | `skipstep evt_d` | "…part of the work was skipped" | PASS |
+| E12 | `livemode evt_e` | "Test and live are mixed up" | PASS |
+| E13 | `hang evt_f`, wait ~7 min | "…started processing and never finished" | PASS |
+| E14 | `missingenv` | "A secret or setting your app needs is missing"; Settings → Secrets: Missing | PASS |
+| E15 | `envset` | E14 resolves; shows Set | PASS |
+| E16 | Switch to Live | None of the above shown | PASS |
 
 ## Screens
 | ID | Do | Expect | P/F |
 |---|---|---|---|
-| S1 | Overview | Counts match events sent; open problems counted; `test` not counted | |
-| S2 | Events: each tab, event-type search, source filter, flag filter, reset | Only matching rows | |
-| S3 | Click a failed event | Steps, error, explanation, fix prompt | |
-| S4 | Incident → "How to fix" | Plain cause and steps; guesses marked "not confirmed"; codes under Technical details | |
-| S5 | Copy fix prompt for each builder | No key, secret or personal data in it | |
-| S6 | "I've seen it", then "Mark resolved" | Status changes; moves to Resolved tab | |
-| S7 | Settings → Activity | Key create / revoke listed | |
-| S8 | Narrow window (phone width) | Menu opens; nothing cut off | |
+| S1 | Overview | Counts match events sent; open problems counted; `test` not counted | PASS |
+| S2 | Events: each tab, event-type search, source filter, flag filter, reset | Only matching rows | FAIL |
+| S3 | Click a failed event | Steps, error, explanation, fix prompt | PASS |
+| S4 | Incident → "How to fix" | Plain cause and steps; guesses marked "not confirmed"; codes under Technical details | PASS |
+| S5 | Copy fix prompt for each builder | No key, secret or personal data in it | PASS |
+| S6 | "I've seen it", then "Mark resolved" | Status changes; moves to Resolved tab | PASS |
+| S7 | Settings → Activity | Key create / revoke listed | PASS |
+| S8 | Narrow window (phone width) | Menu opens; nothing cut off | PASS |
+
+**S2 issue found:** The "Reports that disagree" filter did not show `evt_e10_zerorows`, even though its event details displayed the `db_zero_rows` flag. The "Test/live mix-up", "Test events", and "Failed security check" filters returned their expected events. This needs investigation.
 
 ## API checks (monitors)
 | ID | Do | Expect | P/F |
 |---|---|---|---|
-| M1 | Add `https://example.com`, expected `200-299` → Run now | Operational; History shows 200 + time | |
-| M2 | Add `http://localhost:3001` and `http://192.168.1.1` | Both refused | |
-| M3 | Edit M1 expected to `500`, Run now twice (a minute apart) | Down; "Your web address answered with an error" | |
-| M4 | Set back to `200-299`, Run now twice | Recovers; incident resolved | |
-| M5 | Pause, Resume, Edit (save unchanged), Delete | Each works; unchanged save keeps status | |
-| M6 | Field check: `https://api.github.com`, field `current_user_url`, "is there" | Passes; wrong field name fails | |
+| M1 | Add `https://example.com`, expected `200-299` → Run now | Operational; History shows 200 + time | PASS |
+| M2 | Add `http://localhost:3001` and `http://192.168.1.1` | Both refused | PASS |
+| M3 | Edit M1 expected to `500`, Run now twice (a minute apart) | Down; "Your web address answered with an error" | PASS |
+| M4 | Set back to `200-299`, Run now twice | Recovers; incident resolved | PASS |
+| M5 | Pause, Resume, Edit (save unchanged), Delete | Each works; unchanged save keeps status | PASS |
+| M6 | Field check: `https://api.github.com`, field `current_user_url`, "is there" | Passes; wrong field name fails | PASS |
 
 ## Email alerts (optional)
 Set up first: `docs/local-tunnel.md` → "Email alerts". Links need `PUBLIC_API_URL`. Test alerts are off by default.
 
 | ID | Do | Expect | P/F |
 |---|---|---|---|
-| N1 | Add recipient | Confirm mail; page says waiting | |
-| N2 | Open link, press confirm | Status Confirmed | |
-| N3 | Send a test alert | Mail arrives | |
-| N4 | Turn on a test rule, cause that problem | One mail, not one per event | |
-| N5 | Resolve it | One recovery mail | |
-| N6 | Mute link in mail | Muted; no more mail | |
+| N1 | Add recipient | Confirm mail; page says waiting | SKIPPED |
+| N2 | Open link, press confirm | Status Confirmed | SKIPPED |
+| N3 | Send a test alert | Mail arrives | SKIPPED |
+| N4 | Turn on a test rule, cause that problem | One mail, not one per event | SKIPPED |
+| N5 | Resolve it | One recovery mail | SKIPPED |
+| N6 | Mute link in mail | Muted; no more mail | SKIPPED |
 
 ## Isolation and deletion
 | ID | Do | Expect | P/F |
@@ -158,6 +160,6 @@ Set up first: `docs/local-tunnel.md` → "Email alerts". Links need `PUBLIC_API_
 | X1 | 2nd account (private window) opens 1st account's `/app/projects/<id>/setup` | Not found | PASS |
 | X2 | 2nd account's lists | Nothing from 1st account | PASS |
 | X3 | Delete a throwaway project (type its name) | Gone; its key no longer accepted | PASS |
-| X4 | Delete the 2nd account (type DELETE) | Signed out; cannot see old data | |
+| X4 | Delete the 2nd account (type DELETE) | Signed out; cannot see old data | SKIPPED — avoided deleting a real account |
 
 Delete `signal-manual.mjs` when done.

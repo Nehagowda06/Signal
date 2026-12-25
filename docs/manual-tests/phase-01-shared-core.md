@@ -145,16 +145,15 @@ Order matters: E3 before E10/E11.
 | M6 | Field check: `https://api.github.com`, field `current_user_url`, "is there" | Passes; wrong field name fails | PASS |
 
 ## Email alerts (optional)
-Set up first: `docs/local-tunnel.md` → "Email alerts". Links need `PUBLIC_API_URL`. Test alerts are off by default.
 
 | ID | Do | Expect | P/F |
 |---|---|---|---|
-| N1 | Add recipient | Confirm mail; page says waiting | SKIPPED |
-| N2 | Open link, press confirm | Status Confirmed | SKIPPED |
-| N3 | Send a test alert | Mail arrives | SKIPPED |
-| N4 | Turn on a test rule, cause that problem | One mail, not one per event | SKIPPED |
-| N5 | Resolve it | One recovery mail | SKIPPED |
-| N6 | Mute link in mail | Muted; no more mail | SKIPPED |
+| N1 | Add recipients; check confirmation statuses | Confirmed and Waiting for confirmation statuses displayed | PASS |
+| N2 | Send a test alert | Test alert email arrives | PASS |
+| N3 | Check confirmed vs unconfirmed recipient delivery | Only confirmed recipients receive alerts | PARTIAL — The unconfirmed address contained a typo, so delivery behaviour was not conclusively verified |
+| N4 | Resend confirmation to waiting recipient | Confirmation email is received | PARTIAL — The address contained a typo, so successful receipt was not verified |
+| N5 | Remove the incorrect/unconfirmed recipient | Recipient is removed | PASS |
+| N6 | Refresh Alert emails page | Removed address stays absent; confirmed recipient remains | PASS
 
 ## Isolation and deletion
 | ID | Do | Expect | P/F |

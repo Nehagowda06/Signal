@@ -155,8 +155,8 @@ Set up first: `docs/local-tunnel.md` → "Email alerts". Links need `PUBLIC_API_
 ## Isolation and deletion
 | ID | Do | Expect | P/F |
 |---|---|---|---|
-| X1 | 2nd account (private window) opens 1st account's `/app/projects/<id>/setup` | Not found | |
-| X2 | 2nd account's lists | Nothing from 1st account | |
+| X1 | 2nd account (private window) opens 1st account's `/app/projects/<id>/setup` | Not found | PASS |
+| X2 | 2nd account's lists | Nothing from 1st account | PASS |
 | X3 | Delete a throwaway project (type its name) | Gone; its key no longer accepted | PASS |
 | X4 | Delete the 2nd account (type DELETE) | Signed out; cannot see old data | |
 

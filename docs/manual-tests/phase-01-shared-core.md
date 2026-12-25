@@ -88,7 +88,7 @@ Then `node signal-manual.mjs <kind> [event-id]`.
 |---|---|---|---|
 | P1-1 | New project, 1-letter name | Cannot continue | PASS |
 | P1-2 | Create a Supabase project | Opens Setup; Test and Live exist | PASS |
-| P1-3 | Project name `<img src=x onerror=alert(1)>` | Shown as text, no popup | |
+| P1-3 | Project name `<img src=x onerror=alert(1)>` | Shown as text, no popup | PASS |
 | P1-4 | Settings (profile menu) → rename | New name everywhere | PASS |
 | P1-10 | Settings → App keys → create test key | Key shown once | PASS |
 | P1-11 | Reload page | Full key gone; only prefix | PASS |
@@ -96,7 +96,7 @@ Then `node signal-manual.mjs <kind> [event-id]`.
 | P1-13 | DevTools → Application → storage; check URLs | No key stored or in URL | PASS |
 | P1-14 | Revoke a spare key, run `ping` with it | Not `ok: true`; no events accepted | PASS |
 
-**P1-3 note:** The test name was accepted and no alert appeared. Confirm that the full string was displayed literally as text before marking PASS.
+**P1-3 result:** The full HTML-like string `<img src=x onerror=alert(1)>` appeared literally as the project name. No JavaScript alert executed.
 
 ## Events and incidents
 Order matters: E3 before E10/E11.

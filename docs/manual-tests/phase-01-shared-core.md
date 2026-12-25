@@ -81,20 +81,22 @@ Then `node signal-manual.mjs <kind> [event-id]`.
 | A4 | Sign in with wrong password | Refused; does not say if email exists | PASS |
 | A5 | Forgot password → code → new password | Signed in; old password no longer works | PASS |
 | A6 | Sign out, then open `/app/projects` | Sent to sign-in | PASS |
-| A7 | Google / GitHub button (only if shown) | GitHub works; Google redirects to Vercel | PARTIAL |
+| A7 | Google / GitHub button (only if shown) | GitHub works; Google redirects to Vercel deployment access-request page | PARTIAL |
 
 ## Projects and keys
 | ID | Do | Expect | P/F |
 |---|---|---|---|
-| P1-1 | New project, 1-letter name | Cannot continue | |
-| P1-2 | Create a Supabase project | Opens Setup; Test and Live exist | |
+| P1-1 | New project, 1-letter name | Cannot continue | PASS |
+| P1-2 | Create a Supabase project | Opens Setup; Test and Live exist | PASS |
 | P1-3 | Project name `<img src=x onerror=alert(1)>` | Shown as text, no popup | |
-| P1-4 | Settings (profile menu) → rename | New name everywhere | |
+| P1-4 | Settings (profile menu) → rename | New name everywhere | PASS |
 | P1-10 | Settings → App keys → create test key | Key shown once | PASS |
 | P1-11 | Reload page | Full key gone; only prefix | PASS |
 | P1-12 | Create a 2nd, then 3rd key | 3rd refused: two already active | PASS |
 | P1-13 | DevTools → Application → storage; check URLs | No key stored or in URL | PASS |
 | P1-14 | Revoke a spare key, run `ping` with it | Not `ok: true`; no events accepted | PASS |
+
+**P1-3 note:** The test name was accepted and no alert appeared. Confirm that the full string was displayed literally as text before marking PASS.
 
 ## Events and incidents
 Order matters: E3 before E10/E11.
@@ -130,7 +132,7 @@ Order matters: E3 before E10/E11.
 | S7 | Settings → Activity | Key create / revoke listed | PASS |
 | S8 | Narrow window (phone width) | Menu opens; nothing cut off | PASS |
 
-**S2 issue found:** The "Reports that disagree" filter did not show `evt_e10_zerorows`, even though its event details displayed the `db_zero_rows` flag. The "Test/live mix-up", "Test events", and "Failed security check" filters returned their expected events. This needs investigation.
+**S2 issue found:** The "Reports that disagree" filter did not show `evt_e10_zerorows`, even though its event details displayed the `db_zero_rows` flag. The "Test/live mix-up", "Test events", and "Failed security check" filters returned their expected events. The project containing this test event was later deleted, so the issue could not be retested.
 
 ## API checks (monitors)
 | ID | Do | Expect | P/F |

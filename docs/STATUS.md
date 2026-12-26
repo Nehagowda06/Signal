@@ -106,7 +106,8 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 
 ## Demo apps (2026-12-26, user request; branch p3/demo-apps)
 - demos/: one app per workflow, buttons make mistakes on purpose; web test runs every button with the real SDK. Demo A function deployed to the test project (public, demo events only).
-- Not: Vercel projects not created; Signal projects/keys for the demos not set; nothing seen in the dashboard yet.
+- Live: signal-demo-supabase / -saas / -bot .vercel.app (2026-12-26); pages and buttons answer.
+- Not: Signal projects/keys for the demos not set; nothing seen in the dashboard yet.
 
 ## To finish Phase 02 (needs real services, user)
 1. Stripe: events arrive (above). Still open: replace the doc-based fixtures with sanitized real events (P2.2).

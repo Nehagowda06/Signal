@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes Shop</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; color: #14171f; background: #f7f8fa; }
+  h1 { margin: 4px 0; font-size: 26px; }
+  .tag { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #5b6272; }
+  button { display: block; width: 100%; text-align: left; margin: 10px 0; padding: 12px 14px; border: 1px solid #d9dce3; border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+  button:hover { border-color: #1d4ed8; }
+  button:disabled { opacity: .5; cursor: wait; }
+  button b { display: block; }
+  button small { color: #5b6272; }
+  #log { list-style: none; padding: 0; }
+  #log li { padding: 8px 0; border-top: 1px solid #d9dce3; }
+  a { color: #1d4ed8; }
+</style>
+</head>
+<body>
+<div class="tag">Demo A · Lovable / Bolt + Supabase + Stripe + Resend</div>
+<h1>Notes Shop</h1>
+<p>A pretend shop whose payment and email webhooks run in a Supabase Edge Function. Nothing is charged, no email is sent.</p>
+<p><a href="https://signal-api-webhooks.vercel.app/app/incidents" target="_blank" rel="noopener">Open Signal incidents</a> (switch to Test)</p>
+<div id="buttons"></div>
+<ul id="log" aria-live="polite"></ul>
+<script src="/config.js"></script>
+<script>
+  const ENDPOINT = window.DEMO_ENDPOINT;
+  const BUTTONS = [
+    {
+      "scenario": "ok",
+      "title": "1. A customer pays",
+      "shows": "a processed event, no problem"
+    },
+    {
+      "scenario": "not_upgraded",
+      "title": "2. Paid, but the account was not upgraded",
+      "shows": "your database changed nothing, and showed no error"
+    },
+    {
+      "scenario": "twice",
+      "title": "3. The same payment arrives twice",
+      "shows": "the same event was handled twice"
+    },
+    {
+      "scenario": "email_ok",
+      "title": "4. An email is delivered and saved",
+      "shows": "a processed event, no problem"
+    },
+    {
+      "scenario": "email_not_saved",
+      "title": "5. Email \"delivered\", app never updated",
+      "shows": "your database changed nothing, and showed no error"
+    },
+    {
+      "scenario": "forged",
+      "title": "6. A fake payment message",
+      "shows": "a webhook failed its security check"
+    }
+  ];
+  const log = document.getElementById('log');
+  let failedId = ''; // the last failed event, so "the provider tries again" can send the same one
+
+  function say(text) {
+    const item = document.createElement('li');
+    item.textContent = text;
+    log.prepend(item);
+  }
+
+  async function press(button, spec) {
+    button.disabled = true;
+    try {
+      const query = new URLSearchParams({ scenario: spec.scenario });
+      if (spec.retry) {
+        if (!failedId) return say('Press the failing button first, then this one.');
+        query.set('id', failedId);
+      }
+      const res = await fetch(ENDPOINT + '?' + query, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) return say('The demo did not run: ' + res.status);
+      if (spec.keep) failedId = data.id;
+      const signal = { received: 'Signal received it.', off: 'Signal is not connected: set SIGNAL_API_KEY and SIGNAL_INGEST_URL.',
+        'not received': 'Signal did not receive it: check the key and address.' }[data.signal] || '';
+      say(spec.title + ' → app answered ' + data.answers.join(', ') + '. ' + signal);
+    } catch {
+      say('The demo could not be reached.');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  for (const spec of BUTTONS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const title = document.createElement('b');
+    title.textContent = spec.title;
+    const hint = document.createElement('small');
+    hint.textContent = 'Signal shows: ' + spec.shows;
+    button.append(title, hint);
+    button.addEventListener('click', () => press(button, spec));
+    document.getElementById('buttons').append(button);
+  }
+</script>
+</body>
+</html>

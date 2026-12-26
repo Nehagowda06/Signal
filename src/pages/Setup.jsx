@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Circle, Clipboard, KeyRound, ShieldCheck, Terminal } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, CircleAlert, CircleDashed, KeyRound, ShieldCheck, Terminal } from 'lucide-react';
 import { Eyebrow } from '../components/UI';
 import BrandLogo from '../components/BrandLogo';
 import { KeyLimitNote, keysFull } from '../components/console/ApiKeys';
 import BuilderGuide from '../components/console/BuilderGuide';
+import CopyButton from '../components/console/CopyButton';
 import { ErrorState, Loading } from '../components/console/States';
 import WebhookDiagnosis from '../components/console/WebhookDiagnosis';
 import { BUILDERS } from '../components/console/FixPrompt';
@@ -34,11 +35,13 @@ const NOTES = {
 };
 
 function Status({ done, title, detail }) {
-  return <div className="setup-check-row"><span className={`setup-check-status ${done ? 'pass' : 'unknown'}`}>{done ? <CheckCircle2 size={15}/> : <Circle size={15}/>}</span><span><b>{title}</b><small>{detail}</small></span><em className={done ? 'pass' : 'unknown'}>{done ? 'DONE' : 'WAITING'}</em></div>;
+  return <div className="setup-check-row"><span className={`setup-check-status ${done ? 'pass' : 'unknown'}`}>{done ? <CheckCircle2 size={15}/> : <CircleDashed size={15}/>}</span><span><b>{title}</b><small>{detail}</small></span><em className={done ? 'pass' : 'unknown'}>{done ? 'DONE' : 'WAITING'}</em></div>;
 }
 
 const TONE = { pass: 'pass', fail: 'unknown', unknown: 'unknown' };
 const WORD = { pass: 'GOOD', fail: 'FIX THIS', unknown: 'NOT SURE' };
+// Read-only marks: a plain ring would look like something to tick.
+const MARK = { pass: CheckCircle2, fail: CircleAlert, unknown: CircleDashed };
 
 /** Recomputes on open. Unknown is shown as unknown, never as done. */
 function Readiness({ projectId, env }) {
@@ -48,8 +51,8 @@ function Readiness({ projectId, env }) {
   const { summary, checks } = run.data;
   return <>
     <p>{summary.pass} good, {summary.fail} to fix, {summary.unknown} not sure. “Not sure” means your app has not sent enough yet.</p>
-    <div className="setup-check-list">{checks.map(check => <div className="setup-check-row" key={check.id}>
-      <span className={`setup-check-status ${TONE[check.status]}`}>{check.status === 'pass' ? <CheckCircle2 size={15}/> : <Circle size={15}/>}</span>
+    <div className="setup-check-list">{checks.map(check => { const Mark = MARK[check.status] ?? CircleDashed; return <div className="setup-check-row" key={check.id}>
+      <span className={`setup-check-status ${TONE[check.status]}`}><Mark size={15}/></span>
       <span><b>{check.title}</b>
         {check.observed && <small>{check.observed}</small>}
         {check.evidence.length > 0 && <small>{check.evidence.map(item => `${item.label}: ${item.key.startsWith('last_') ? formatTime(item.value) : item.value}`).join(' · ')}</small>}
@@ -58,7 +61,7 @@ function Readiness({ projectId, env }) {
         <details><summary><small>What this check cannot see</small></summary><small>{check.cannotKnow}</small></details>
       </span>
       <em className={TONE[check.status]}>{WORD[check.status]}</em>
-    </div>)}</div>
+    </div>; })}</div>
     <button className="button button-secondary" onClick={run.reload}>Run checks again</button>
   </>;
 }
@@ -103,6 +106,7 @@ function SetupFlow({ project }) {
   const copy = async (text, what) => {
     const copied = await copyText(text);
     notify(copied ? `${what} copied.` : 'Clipboard unavailable. Select the text and copy it.');
+    return copied;
   };
   const createKey = async () => {
     setBusy(true);
@@ -132,31 +136,31 @@ function SetupFlow({ project }) {
           <div className="setup-key-card"><div className="setup-key-icon"><KeyRound size={17}/></div><div><b>1. Save two secrets where your app runs</b><p>Create your {environment} key. You will see it only once.</p>
             <label className="setup-field"><span>Name for this key</span><input value={label} maxLength={60} onChange={event => setLabel(event.target.value)}/></label>
             <KeyLimitNote env={environment} activeKeys={status.data?.activeKeys} justCreated={Boolean(secret)}/>
-            {secret && <><small className="setup-success">Copy it now; it will not be shown again.</small><div className="setup-one-time-key"><code>{secret}</code><button type="button" onClick={() => copy(secret, 'Key')}>Copy key</button></div></>}
+            {secret && <><small className="setup-success">Copy it now; it will not be shown again.</small><div className="setup-one-time-key"><code>{secret}</code><CopyButton plain label="Copy key" onCopy={() => copy(secret, 'Key')}/></div></>}
             <div><small>SIGNAL_API_KEY = the key you create here</small></div>
             <div><small>SIGNAL_INGEST_URL = <code>{config.ingestUrl}</code></small></div>
             {isLocalAddress(config.ingestUrl) && <div><small>This address works only on this computer. An app that is online cannot reach it: Signal needs a public address first.</small></div>}
           </div><button className="button button-secondary" disabled={busy || keysFull(status.data?.activeKeys)} onClick={createKey}>Create {environment} key</button></div>
-          <div className="setup-ai-prompt"><b>2. Ask your AI builder to connect it</b><p>Copy this prompt and paste it into {BUILDERS.find(item => item.id === builder)?.name}. Your key is not in it.</p><button type="button" onClick={() => copy(installPrompt(project.workflow, builder), 'Prompt')}>Copy prompt for your AI builder <Clipboard size={12}/></button></div>
+          <div className="setup-ai-prompt"><b>2. Ask your AI builder to connect it</b><p>Copy this prompt and paste it into {BUILDERS.find(item => item.id === builder)?.name}. Your key is not in it.</p><CopyButton trailing label="Copy prompt for your AI builder" onCopy={() => copy(installPrompt(project.workflow, builder), 'Prompt')}/></div>
           <BuilderGuide workflow={project.workflow} builder={builder} name={BUILDERS.find(item => item.id === builder)?.name}/>
           <details className="setup-guidance"><summary>See the code, or add it yourself</summary>
-            {!isSupabase && <p>Install the package: <code>{SDK_INSTALL}</code></p>}
+            {!isSupabase && <p>Install the package: <code>{SDK_INSTALL}</code>. With pnpm or Yarn, use <code>pnpm add</code> or <code>yarn add</code> and the same package name.</p>}
             <p>If your builder cannot load the npm package, <a href="/signal-sdk.mjs" download="signal-sdk.mjs">download signal-sdk.mjs</a>, put it next to your webhook code and change the import to <code>./signal-sdk.mjs</code>.</p>
-            <div className="setup-code-head"><span><Terminal size={13}/> {snippet.file}</span><button onClick={() => copy(snippet.code, 'Code')}><Clipboard size={13}/>Copy code</button></div>
+            <div className="setup-code-head"><span><Terminal size={13}/> {snippet.file}</span><CopyButton onCopy={() => copy(snippet.code, 'Code')}/></div>
             <pre className="setup-code-block"><code>{snippet.code}</code></pre>
             {project.workflow === 'custom' && <>
-              <div className="setup-code-head"><span><Terminal size={13}/> Also receiving GitHub webhooks? {GITHUB_SNIPPET.file}</span><button onClick={() => copy(GITHUB_SNIPPET.code, 'GitHub code')}><Clipboard size={13}/>Copy code</button></div>
+              <div className="setup-code-head"><span><Terminal size={13}/> Also receiving GitHub webhooks? {GITHUB_SNIPPET.file}</span><CopyButton onCopy={() => copy(GITHUB_SNIPPET.code, 'GitHub code')}/></div>
               <pre className="setup-code-block"><code>{GITHUB_SNIPPET.code}</code></pre>
             </>}
             {isSupabase && <>
-              <div className="setup-code-head"><span><Terminal size={13}/> Also using Resend? {RESEND_SNIPPET.file}</span><button onClick={() => copy(RESEND_SNIPPET.code, 'Resend code')}><Clipboard size={13}/>Copy code</button></div>
+              <div className="setup-code-head"><span><Terminal size={13}/> Also using Resend? {RESEND_SNIPPET.file}</span><CopyButton onCopy={() => copy(RESEND_SNIPPET.code, 'Resend code')}/></div>
               <pre className="setup-code-block"><code>{RESEND_SNIPPET.code}</code></pre>
             </>}
           </details>
           {routes && <details className="setup-guidance"><summary>Also watch your API routes (optional)</summary>
             <p>Shows failing and slow routes, refused sign-ins and unexpected answers from outside APIs. It needs <a href="/signal-sdk.mjs" download="signal-sdk.mjs">signal-sdk.mjs</a> in your project: the npm package does not have this yet.</p>
-            <button type="button" onClick={() => copy(routePrompt(project.workflow, builder), 'Prompt')}>Copy route prompt for your AI builder <Clipboard size={12}/></button>
-            <div className="setup-code-head"><span><Terminal size={13}/> {routes.file}</span><button onClick={() => copy(routes.code, 'Route code')}><Clipboard size={13}/>Copy code</button></div>
+            <CopyButton trailing label="Copy route prompt for your AI builder" onCopy={() => copy(routePrompt(project.workflow, builder), 'Prompt')}/>
+            <div className="setup-code-head"><span><Terminal size={13}/> {routes.file}</span><CopyButton onCopy={() => copy(routes.code, 'Route code')}/></div>
             <pre className="setup-code-block"><code>{routes.code}</code></pre>
           </details>}
           <div className="setup-panel-actions"><span>Publish your app, then test it.</span><button className="button button-blue" onClick={() => setStep(2)}>Test it <ArrowRight size={14}/></button></div>
@@ -172,7 +176,7 @@ function SetupFlow({ project }) {
           {!received && polls >= MAX_POLLS && <button className="button button-secondary" onClick={() => setPolls(0)}>Check again</button>}
           <details className="setup-guidance"><summary>Test without a payment (needs a line of code)</summary>
             <p>Ask your AI builder to run these two lines once in your published app.</p>
-            <div className="setup-code-head"><span><Terminal size={13}/> connection check</span><button onClick={() => copy(CHECK_SNIPPET, 'Code')}><Clipboard size={13}/>Copy</button></div>
+            <div className="setup-code-head"><span><Terminal size={13}/> connection check</span><CopyButton label="Copy" onCopy={() => copy(CHECK_SNIPPET, 'Code')}/></div>
             <pre className="setup-code-block"><code>{CHECK_SNIPPET}</code></pre>
             {status.data && <div className="setup-check-list">
               <Status done={Boolean(status.data.pingSeenAt)} title="Ping received" detail={status.data.pingSeenAt ? formatTime(status.data.pingSeenAt) : 'monitor.ping() has not reached us'}/>

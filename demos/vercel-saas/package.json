@@ -1,0 +1,8 @@
+{
+  "name": "signal-demo-vercel-saas",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@signal-sdk/monitor": "0.2.0"
+  }
+}

@@ -16,7 +16,7 @@ const EGRESS_MODULES = [
 
 export default defineConfig(
   { ignores: ['src/lib/api-types.d.ts', 'public/**', '**/dist/**', '**/node_modules/**', '**/coverage/**', 'vite.config.js',
-    'examples/**', 'apps/api/test/fixtures/**', 'deploy/**'] }, // Deno code: type-checked by `deno check` in apps/api/test/edge-example*.test.ts and p2-exit.test.ts
+    'examples/**', 'apps/api/test/fixtures/**', 'deploy/**', 'demos/**/*.ts'] }, // Deno code: type-checked by `deno check` in apps/api/test/edge-example*.test.ts and p2-exit.test.ts
   js.configs.recommended,
   {
     files: ['src/**/*.{js,jsx}', 'web-test/**/*.{js,jsx}'],
@@ -24,6 +24,12 @@ export default defineConfig(
     rules: { eqeqeq: ['error', 'always'], 'no-eval': 'error', 'no-implied-eval': 'error', 'no-new-func': 'error',
       'no-unused-vars': ['error', { varsIgnorePattern: '^React$' }],
     },
+  },
+  {
+    // Demo apps: plain JavaScript on web-standard APIs, run by Vercel functions and a Supabase Edge Function.
+    files: ['demos/**/*.js', 'web-test/demos.test.js'],
+    languageOptions: { globals: Object.fromEntries(['window', 'process', 'fetch', 'Request', 'Response', 'URL', 'URLSearchParams', 'TextEncoder', 'crypto'].map((name) => [name, 'readonly'])) },
+    rules: { eqeqeq: ['error', 'always'], 'no-eval': 'error', 'no-implied-eval': 'error', 'no-new-func': 'error' },
   },
   {
     // Frozen marketing page: carries unused icon imports; harmless, left untouched.

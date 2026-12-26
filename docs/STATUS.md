@@ -99,6 +99,11 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 ## Lovable trial (2026-12-20)
 - Lovable built a Stripe webhook function, then took the dashboard's prompt unchanged: `npm:@signal-sdk/monitor@0.1.0` loaded and the function deployed. It asked for the two Signal secrets in its own form. Not done: secrets not entered, so no event seen from that app. Bolt not tried.
 
+## Tester results (2026-12-25; report 2026-12-26)
+- Passed: Phase 01 list (A7 partial, S2 queried, N3/N4 partial, X4 skipped), Setup + key + screen checks, live SDK smoke test.
+- Fixed: GitHub Express code clashed with the Stripe code; copy buttons showed no 'Copied'; wording and status marks. Google/GitHub sign-in returned to the protected Vercel address: Supabase Site URL + redirect list changed 2026-12-26 (checked by redirect probe, not yet by a real sign-in).
+- Not a bug: S2 ('Reports that disagree' is not the db_zero_rows flag). Open: tester's server.js needed to check two SDK reports (unknown event names, missing res.json).
+
 ## To finish Phase 02 (needs real services, user)
 1. Stripe: events arrive (above). Still open: replace the doc-based fixtures with sanitized real events (P2.2).
 2. Real Resend events, same place.

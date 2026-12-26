@@ -104,6 +104,10 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 - Fixed: GitHub Express code clashed with the Stripe code; copy buttons showed no 'Copied'; wording and status marks. Google/GitHub sign-in returned to the protected Vercel address: Supabase Site URL + redirect list changed 2026-12-26 (checked by redirect probe, not yet by a real sign-in).
 - Not a bug: S2 ('Reports that disagree' is not the db_zero_rows flag). Open: tester's server.js needed to check two SDK reports (unknown event names, missing res.json).
 
+## Demo apps (2026-12-26, user request; branch p3/demo-apps)
+- demos/: one app per workflow, buttons make mistakes on purpose; web test runs every button with the real SDK. Demo A function deployed to the test project (public, demo events only).
+- Not: Vercel projects not created; Signal projects/keys for the demos not set; nothing seen in the dashboard yet.
+
 ## To finish Phase 02 (needs real services, user)
 1. Stripe: events arrive (above). Still open: replace the doc-based fixtures with sanitized real events (P2.2).
 2. Real Resend events, same place.

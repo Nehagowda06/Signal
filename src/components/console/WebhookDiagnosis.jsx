@@ -52,7 +52,7 @@ function Answer({ projectId, env }) {
     <div className="setup-check-row"><span><b>Endpoint check</b>
       <small>{d.probe.configured ? `${d.probe.url} · ${probeLine(d.probe)}` : 'Not set up. It sends one GET to your webhook URL and tells a missing, protected, crashing or unreachable address apart from a provider that sends nothing.'}</small>
       <label className="setup-field"><span>{d.probe.configured ? 'Change the webhook URL' : 'Webhook URL'}</span>
-        <input value={url} maxLength={2048} placeholder="https://your-project.supabase.co/functions/v1/stripe-webhook" onChange={event => setUrl(event.target.value)}/></label>
+        <input value={url} maxLength={2048} placeholder="e.g. https://your-project.supabase.co/functions/v1/stripe-webhook" onChange={event => setUrl(event.target.value)}/></label>
       <span>
         <button className="button button-secondary" disabled={busy} onClick={save}>{d.probe.configured ? 'Save URL' : 'Add check'}</button>
         {d.probe.configured && <> <button className="button button-secondary" disabled={busy} onClick={() => act(() => api.runDiagnosisProbe(args), 'Scheduled. Press Refresh in a minute.')}>Check again</button>

@@ -114,6 +114,7 @@ const monitor = createMonitor({ getEnv: (name) => process.env[name] });
 await monitor.requireEnv(['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET']);
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
+// Your function gets ctx first, then whatever you pass to handle().
 const handle = monitor.webhook({ provider: 'stripe' }, async (ctx, rawBody, signature) => {
   const event = ctx.verify(() => stripe.webhooks.constructEvent(rawBody, signature, process.env.STRIPE_WEBHOOK_SECRET));
 ${STEP}
@@ -132,14 +133,19 @@ app.post('/webhooks/stripe', express.raw({ type: 'application/json' }), async (r
 };
 
 // GitHub keeps the event id and type in headers, so the code hands them to ctx.verify. Signature: X-Hub-Signature-256.
+// The part below GITHUB_PART_MARK is safe to paste under the Stripe code: it declares nothing the Stripe code declares.
+export const GITHUB_PART_MARK = '// ----- GitHub part -----';
 export const GITHUB_SNIPPET = {
   file: 'server.js (add to your Express app)',
-  code: `import { createHmac, timingSafeEqual } from 'node:crypto';
+  code: `// Only GitHub? Copy all of this. Already have the Stripe code above in server.js? Copy only from "GitHub part" down.
 import express from 'express';
 import { createMonitor } from '${SDK_PACKAGE}';
 
 const app = express(); // use your existing app if you have one
 const monitor = createMonitor({ getEnv: (name) => process.env[name] });
+
+${GITHUB_PART_MARK}
+import { createHmac, timingSafeEqual } from 'node:crypto';
 await monitor.requireEnv(['GITHUB_WEBHOOK_SECRET']);
 
 function verifyGitHub(rawBody, header) {
@@ -149,7 +155,7 @@ function verifyGitHub(rawBody, header) {
   return JSON.parse(rawBody.toString('utf8'));
 }
 
-const handle = monitor.webhook({ provider: 'github' }, async (ctx, rawBody, headers) => {
+const handleGitHub = monitor.webhook({ provider: 'github' }, async (ctx, rawBody, headers) => {
   const payload = ctx.verify(() => verifyGitHub(rawBody, headers['x-hub-signature-256']), {
     event: () => ({ event_id: headers['x-github-delivery'], event_type: headers['x-github-event'], livemode: null }),
   });
@@ -161,7 +167,7 @@ const handle = monitor.webhook({ provider: 'github' }, async (ctx, rawBody, head
 // Register BEFORE express.json(): verification needs the raw body. Set the webhook's content type to application/json.
 app.post('/webhooks/github', express.raw({ type: 'application/json' }), async (req, res) => {
   try {
-    await handle(req.body, req.headers);
+    await handleGitHub(req.body, req.headers);
     res.sendStatus(200);
   } catch {
     res.sendStatus(500); // GitHub does not send it again by itself

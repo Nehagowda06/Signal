@@ -107,7 +107,8 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 ## Demo apps (2026-12-26, user request; branch p3/demo-apps)
 - demos/: one app per workflow, buttons make mistakes on purpose; web test runs every button with the real SDK. Demo A function deployed to the test project (public, demo events only).
 - Live: signal-demo-supabase / -saas / -bot .vercel.app (2026-12-26); pages and buttons answer.
-- Not: Signal projects/keys for the demos not set; nothing seen in the dashboard yet.
+- Verified live: 3 Signal demo projects + test keys connected. Expected problems shown: Notes Shop 4, Pro Plan 5, Deploy Bot 5; retry resolved its problem (Pro Plan, Deploy Bot).
+- Not: uptime check (API monitor) on the bot; unused spare test keys not revoked.
 
 ## To finish Phase 02 (needs real services, user)
 1. Stripe: events arrive (above). Still open: replace the doc-based fixtures with sanitized real events (P2.2).

@@ -70,13 +70,13 @@ export function ConfirmEmail() {
     attempt(() => verifySignupCode({ email: email.trim(), code }));
   };
 
-  return <AuthShell title="Confirm your email." lead={`Enter the code we emailed you. It works for ${authRules.codeMinutes} minutes, and you can read the email on any device.`}>
+  return <AuthShell title="Confirm your email." lead={`Enter the code we emailed you. It works for ${authRules.codeMinutes} minutes, and you can read the email on any device. Not in your inbox? Check your spam folder.`}>
     <form onSubmit={submit}>
       <EmailField email={email} setEmail={setEmail}/>
       <CodeField code={code} setCode={setCode}/>
       <Messages error={error} notice={notice}/>
       <Submit busy={busy}>Confirm</Submit>
-      <ResendButton email={email} busy={busy} send={() => attempt(() => resendSignupCode(email.trim()), 'If that address is waiting for confirmation, a new code is on its way.')}/>
+      <ResendButton email={email} busy={busy} send={() => attempt(() => resendSignupCode(email.trim()), 'If that address is waiting for confirmation, a new code is on its way. Check your spam folder too.')}/>
     </form>
     <div className="auth-switch">No code? You may already have an account. <Link to="/auth/forgot-password">Reset your password</Link></div>
     <BackToSignIn/>
@@ -143,13 +143,13 @@ export function ResetPassword() {
     </AuthShell>;
   }
 
-  return <AuthShell title="Enter your reset code." lead={`${location.state?.sent ? 'If that address has an account, a code is on its way.' : 'Enter the code from your email.'} It works for ${authRules.codeMinutes} minutes, on any device.`}>
+  return <AuthShell title="Enter your reset code." lead={`${location.state?.sent ? 'If that address has an account, a code is on its way.' : 'Enter the code from your email.'} It works for ${authRules.codeMinutes} minutes, on any device. Not in your inbox? Check your spam folder.`}>
     <form onSubmit={verify}>
       <EmailField email={email} setEmail={setEmail}/>
       <CodeField code={code} setCode={setCode}/>
       <Messages error={error} notice={notice}/>
       <Submit busy={busy}>Check code</Submit>
-      <ResendButton email={email} busy={busy} send={() => attempt(() => sendResetCode(email.trim()), 'If that address has an account, a new code is on its way.')}/>
+      <ResendButton email={email} busy={busy} send={() => attempt(() => sendResetCode(email.trim()), 'If that address has an account, a new code is on its way. Check your spam folder too.')}/>
     </form>
     <BackToSignIn/>
   </AuthShell>;

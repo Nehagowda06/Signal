@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Button, Modal } from '../UI';
 import { api } from '../../lib/api';
-import { ADDED, hasConfirmedRecipient, NO_CONFIRMED, RESENT, TEST_QUEUED } from '../../lib/alertMessages';
+import { ADDED, hasConfirmedRecipient, NO_CONFIRMED, RESENT, SPAM_HINT, TEST_QUEUED } from '../../lib/alertMessages';
 import { useAction } from '../../lib/useAction';
 import { usePages } from '../../lib/useLoad';
 import { ActionButton, ConfirmDialog, Failure, goneIsDone, Spinner } from './Dialogs';
@@ -17,7 +17,7 @@ function AddDialog({ project, onAdded, onClose }) {
     event.preventDefault();
     if (await action.run(() => api.addAlertRecipient({ projectId: project.id, body: { email: email.trim() } }))) onAdded();
   };
-  return <Modal title="Add an alert recipient" subtitle="We email a confirmation link first." onClose={action.busy ? undefined : onClose}>
+  return <Modal title="Add an alert recipient" subtitle="We send a confirmation email first. It may land in spam." onClose={action.busy ? undefined : onClose}>
     <form className="modal-form" onSubmit={add}>
       <label>Email address<input autoFocus type="email" required maxLength={254} value={email} disabled={action.busy} onChange={event => setEmail(event.target.value)} placeholder="alerts@yourcompany.com"/></label>
       <Failure failure={action.failure}/>
@@ -52,6 +52,7 @@ export default function AlertRecipients({ project, env, notify }) {
   return <section className="settings-card" id="notifications">
     <div className="settings-card-head"><div><h3>Alert emails</h3><p>Each address confirms by email before anything is sent to it.</p></div>
       <div className="card-actions"><RowButton busyLabel="Sending…" onRun={sendTest} notify={notify} disabled={!list.loaded}>Send a test alert</RowButton><Button variant="blue" onClick={() => setAdding(true)}><Plus size={13}/> Add recipient</Button></div></div>
+    <p className="card-note">{SPAM_HINT}</p>
     {list.items.length > 0 && <div className="table-wrap"><table className="data-table">
       <thead><tr><th>Email</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>{list.items.map(item => { const [kind, text] = status(item); return <tr key={item.id}>

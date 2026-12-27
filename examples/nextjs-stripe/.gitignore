@@ -1,3 +1,4 @@
 .next/
 next-env.d.ts
 app/api/dashboard-snippet/
+app/api/dashboard-route-snippet/

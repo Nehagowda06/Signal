@@ -1,17 +1,30 @@
-// Stands in for your database. Replace these with your real writes, and let them THROW when a write fails.
-// Real apps: make "already processed" a unique constraint on the event id, written in the same transaction
-// (a serverless function keeps nothing in memory between instances).
-const processed = new Set<string>();
-const accounts = new Map<string, object>();
+// The one database write of this example: change the subscription and mark the event as done in ONE transaction.
+// Uses the SQL function `apply_stripe_event` (README: Database) through Supabase's REST address: no extra package needed.
+// Another database? Keep the shape: insert the event id (unique) and make the change in the same transaction.
+//
+// Safe to retry: a crash in the middle leaves nothing behind, so Stripe's next try does the work. Two deliveries at the same
+// time: one applies it, the other gets 'duplicate'.
+export type Applied = 'applied' | 'duplicate' | 'stale';
 
-function write(customer: string, change: object): void {
-  // Demo switch: a write for this customer fails, so you can see a failure in Signal.
-  if (customer === 'cus_fail' || process.env.SIMULATE_FAILURE === 'true') throw new Error('simulated write failure');
-  accounts.set(customer, { ...accounts.get(customer), ...change });
+export interface Change { eventId: string; eventType: string; createdAt: number; customer: string; status: string }
+
+export async function applyStripeEvent(change: Change): Promise<Applied> {
+  const key = process.env.SUPABASE_SECRET_KEY!; // server only: it skips row security
+  const answer = await fetch(`${process.env.SUPABASE_URL!}/rest/v1/rpc/apply_stripe_event`, {
+    method: 'POST',
+    headers: { apikey: key, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      p_event_id: change.eventId,
+      p_event_type: change.eventType,
+      p_event_at: new Date(change.createdAt * 1000).toISOString(),
+      p_customer: change.customer,
+      p_status: change.status,
+    }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!answer.ok) throw new Error(`database write failed (${answer.status})`); // → 500, Stripe retries
+  const result: unknown = await answer.json();
+  if (result !== 'applied' && result !== 'duplicate' && result !== 'stale') throw new Error('unexpected database answer');
+  return result;
 }
-
-export const alreadyProcessed = (eventId: string): boolean => processed.has(eventId);
-export const markProcessed = (eventId: string): void => { processed.add(eventId); };
-export const applyPayment = (customer: string): void => { write(customer, { paid: true }); };
-export const flagPaymentFailed = (customer: string): void => { write(customer, { paid: false }); };
-export const syncSubscription = (customer: string, status: string): void => { write(customer, { plan: status }); };

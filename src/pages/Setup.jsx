@@ -77,12 +77,15 @@ export default function Setup() {
   return <SetupFlow project={project.data}/>;
 }
 
+// The builder shown first for each stack; the user can pick another.
+const FIRST_BUILDER = { supabase: 'lovable', vercel: 'v0', custom: 'cursor' };
+
 function SetupFlow({ project }) {
   const navigate = useNavigate();
   const { environment, setEnvironment } = useProjects();
   const workflow = supportedWorkflows.find(item => item.id === project.workflow);
   const [step, setStep] = useState(0);
-  const [builder, setBuilder] = useState('lovable');
+  const [builder, setBuilder] = useState(FIRST_BUILDER[project.workflow] ?? 'cursor');
   const [label, setLabel] = useState('setup');
   const [secret, setSecret] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -158,7 +161,7 @@ function SetupFlow({ project }) {
             </>}
           </details>
           {routes && <details className="setup-guidance"><summary>Also watch your API routes (optional)</summary>
-            <p>Shows failing and slow routes, refused sign-ins and unexpected answers from outside APIs. It needs <a href="/signal-sdk.mjs" download="signal-sdk.mjs">signal-sdk.mjs</a> in your project: the npm package does not have this yet.</p>
+            <p>Shows failing and slow routes, refused sign-ins and unexpected answers from outside APIs. It uses the same npm package as your webhook.</p>
             <CopyButton trailing label="Copy route prompt for your AI builder" onCopy={() => copy(routePrompt(project.workflow, builder), 'Prompt')}/>
             <div className="setup-code-head"><span><Terminal size={13}/> {routes.file}</span><CopyButton onCopy={() => copy(routes.code, 'Route code')}/></div>
             <pre className="setup-code-block"><code>{routes.code}</code></pre>

@@ -27,7 +27,7 @@ let stub: Stub;
 beforeAll(async () => {
   execFileSync(process.execPath, [`${root}scripts/build.mjs`], { cwd: root, stdio: 'pipe' });
   stub = await startStub();
-});
+}, 60_000); // the build runs in a child process: slower than the 10 s default when other suites run too
 afterAll(async () => {
   await stub.close();
 });

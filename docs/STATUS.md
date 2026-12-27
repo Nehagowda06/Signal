@@ -1,6 +1,20 @@
 # PROGRESS — source of truth (update after every milestone)
 
-Rules: CLAUDE.md. Decisions: docs/adr/ (002 = PROPOSED). Updated 2026-12-20. User merges; dashboard, API and workers hosted on Vercel (free), ticks from Supabase cron (ADR 005, docs/hosting-vercel.md).
+Rules: CLAUDE.md. Decisions: docs/adr/ (002 = PROPOSED). Updated 2026-12-27. User merges; dashboard, API and workers hosted on Vercel (free), ticks from Supabase cron (ADR 005, docs/hosting-vercel.md).
+
+## Phase check (2026-12-27): every milestone of P1 to P4 compared with the code
+| Phase | Built | Still open |
+|---|---|---|
+| P1 shared core | all | `migrator` role (deferred, ADR 003); user to confirm 3 P1.5 choices, ADR 002, ADR 005 hosting |
+| P2 workflow A | all | P2.2: 6 of 8 Stripe samples not from real events; P2.7: samples from docs; P2.8: Bolt not tried, Lovable trial not finished; user OK |
+| P3 workflow B | all | not tried inside v0; user OK |
+| P4 workflow C | all | not tried inside Cursor, Claude Code or Replit; user OK |
+
+- Not a phase item, still open: a real Google and GitHub sign-in. Pre-launch gate: separate, not run.
+- Seen on the hosted platform (read from its database): all 13 problem kinds of the P3 and P4 lists opened there, sent by the demo apps and test scripts with the real SDK. Alert mail arrives, in the spam folder.
+- Closed in this check (branch p4/phase-close): real Express server test (`examples/express-stripe/test/routes.test.mjs`), more Fastify endings (`apps/api/test/fastify-adapter.test.ts`), App Router and Pages Router routes in a real Next server, crash-safe Next example, Setup route code and prompt import the npm package, Setup starts on the usual builder of the project's stack, two real Stripe events as samples.
+- Changed tests: `web-test/routeSnippets.test.js` expected the downloaded file (outdated since 0.2.0), now the npm package; `packages/sdk/test/runtime.test.ts` setup limit 10 s → 60 s (it timed out under load); `packages/db/test/migrations.test.ts` two limits 30 s → 180 s (they wait for the server-wide migration lock; 6 s alone). No assertion changed in the last two.
+- Tests (local, 2026-12-27, one package at a time): 1912 pass, 40 skipped (Deno and other runtimes not installed here; CI runs them), 0 fail: shared 623, sdk 156, db 238, api 339, worker 357, web 165, examples 34. The db package first failed on the two limits above and passed after the change. Lint, typecheck, build clean.
 
 ## Phase 01: COMPLETE WITH ACCEPTED DEFERRALS (not fully implemented), closed 2026-12-11 on user OK
 Deferred: P1.0 `migrator` role → deployment (docs/adr/003; kept deferred on user OK 2026-12-13). `SIG_MODE_MISMATCH` dropped from the spec 2026-12-13: nothing can tell it from any other wrong secret. Phase 02 started 2026-12-11.
@@ -20,22 +34,22 @@ Deferred: P1.0 `migrator` role → deployment (docs/adr/003; kept deferred on us
 | P1.1 Identity | done: account delete added. Removal of the Supabase sign-in record tested with a fake only |
 | P1.2 Tenancy + keys | done: project purge added |
 | P1.3 Ingest + model + state | done: randomized schema fuzz added |
-| P1.4 SDK | done: real Vercel Edge / Supabase Edge only via harness; package name provisional |
+| P1.4 SDK | done: published (0.2.0); runs on hosted Supabase Edge and Vercel Node in the demo apps; Vercel Edge only via harness |
 | P1.5 Jobs + detectors + incidents | done: three interpretations to confirm (below) |
-| P1.6 Alerts | done: undelivered banner added. Real Gmail send seen 2026-12-17 (confirmation mail, hosted); address confirm + test alert not yet seen |
+| P1.6 Alerts | done: undelivered banner added. Real Gmail send seen 2026-12-17 (confirmation mail, hosted); address confirm and test alert seen 2026-12-27 (landed in spam) |
 | P1.7 Monitor + safeFetch | done in code: egress firewall = deploy phase |
 | P1.8 Fix guidance | done: a test/live secret mix-up shows as `SIG_INVALID` (`SIG_MODE_MISMATCH` dropped from the spec) |
 | P1.9 Dashboard API + frontend | done: wired to the real API, OpenAPI client, XSS render test (docs/ui-deviations.md) |
 | P1.10 Retention + self-health | done: docs/operations.md |
 | P1.11 Readiness | done: six checks, setup step 4 |
 | P1.12 Early-gate smoke | done: runs in CI |
-| P3 / P4 | partial: webhook path only, see "Workflows B and C" below |
+| P3 / P4 | see "Workflows B and C" below |
 
 ## Phase 02 (workflow A: Supabase + Stripe / Resend)
 | Milestone | Status |
 |---|---|
-| P2.1 Runtime proof | done (CI run #13 green incl. `edge`): both import paths under Deno and in the real Edge runtime, cold start measured (examples/supabase-stripe/README.md). Limits: `npm:` package unpublished; hosted Supabase not tried |
-| P2.2 Stripe adapter | partial: event fields (id, type, livemode, created, api_version, object type + id) read from the verified event only, stored order-independently; planted customer data never leaves; real Stripe 23.3.0 signing + verification in tests; 8 event types; object ID limit 64 → 100. Open: fixtures are written from docs, not real events (replace when you send real ones); Stripe timeout stays unset (docs give no number) |
+| P2.1 Runtime proof | done (CI run #13 green incl. `edge`): both import paths under Deno and in the real Edge runtime, cold start measured (examples/supabase-stripe/README.md). Hosted Supabase: runs there since 2026-12-20 |
+| P2.2 Stripe adapter | partial: event fields (id, type, livemode, created, api_version, object type + id) read from the verified event only, stored order-independently; planted customer data never leaves; real Stripe 23.3.0 signing + verification in tests; 8 event types; object ID limit 64 → 100. Open: 6 of 8 fixtures are written from docs (`invoice.paid`, `payment_intent.succeeded` are real since 2026-12-27); Stripe timeout stays unset (docs give no number) |
 | P2.3 Supabase result helper | done: `ctx.db(name, result, {expectRows})` returns the result untouched; `error` → failed step with only the PG/PostgREST code; fewer rows than `expectRows` → failed step; no row info (a write without `.select()`/count) is never judged, one warning. Fix codes PROC_DB_ERROR, PROC_DB_ZERO_ROWS (hints: RLS, wrong filter, missing row, admin key server-side only; builder notes checked against Supabase docs). Limit: on its own the incident exists only when the handler FAILS after the step; the handler that swallows the error and answers 2xx is covered by P2.4 |
 | P2.4 Expected-step rules | done: server side (docs/expected-steps.md): table `expected_step_rules` (worker_core may only read + add), kind `payment_not_applied` (high, live alert ON), rules off until a user sets one or a starter step name is first seen (auto), five starter names, family `prefix.*` + any_of, order-independent, one incident per subject across events, auto-resolve only when every linked event recovered, fix code PROC_STEP_MISSING (db steps route to PROC_DB_*), dashboard API (list / create-or-replace / delete, 50 per environment, rate limited, audited). Settings section "Expected steps" (list, switch, delete, add; no new page). Clicked through against a local running stack 2026-12-13 |
 | P2.5 Edge wrapper + env check | done: SDK `edge()` (Request-first `webhook()`, Response untouched, rethrow original) and `requireEnv()` (names only); ingest record `config` + table `config_reports` + queue `config`; incident `env_var_missing` per variable (high, live alert ON, auto-resolve when set, new stretch = new incident); fix code ENV_VAR_MISSING; SDK 9.5 KB min+gzip; Deno + Node runtime smoke extended. docs/edge-and-env.md. Settings > Function settings lists each reported name as set or missing (migration `config_reports_owner_read`: owners may read their own rows). **Not done:** Bun / Node 20 / Node 24 runs (not installed here) |
@@ -79,22 +93,22 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 - Fixed: `requireEnv()` ignored `getEnv` when the monitor was disabled (needs a new SDK publish).
 - Settings split into sections; keys and alert emails use dialogs with progress and retry; sidebar only after picking a project. Server has no idempotency key for key creation (client checks the list before retrying).
 
-## Workflows B and C: webhook path (2026-12-20, user choice; Phase 02 kept open, not signed off)
+## Workflows B and C (2026-12-20, updated 2026-12-27; not signed off)
 | Milestone | Status |
 |---|---|
-| P3.3 Next.js + Stripe quickstart | partial: `examples/nextjs-stripe` built and run in CI on the Node runtime with the published SDK; dashboard code, prompt and builder guides updated. Not done: Edge runtime (Next.js now deprecates it), crash-safe idempotency (needs a database in the example), not tried inside v0 or on a Vercel deploy |
-| P4 Express path | partial: `examples/express-stripe` built and run in CI; dashboard code, prompt and guides updated. Not the P4.1 adapter: the existing `webhook()` wrapper is used. Not tried in Cursor, Claude Code or Replit |
-| P4.5 GitHub | done on the Express path: route in `examples/express-stripe`, dashboard code, prompt line, redelivery step in fix guidance. Not: a configurable event list; severity is the existing `failed` = high |
+| P3.3 Next.js + Stripe quickstart | done: `examples/nextjs-stripe` built and run in CI with the published SDK; the event and its change are one transaction (the SQL function of the Supabase example, proven on real Postgres; the example's own test uses a stand-in database); dashboard code, prompt and guides. Deviation: no Edge runtime example, Next.js deprecated it. Not tried inside v0 |
+| P4 Express path | done: `examples/express-stripe` built and run in CI; dashboard code, prompt and guides. Not tried in Cursor, Claude Code or Replit |
+| P4.5 GitHub | done on the Express path: route in `examples/express-stripe`, dashboard code, prompt line, redelivery step in fix guidance. Any event type is accepted, so there is no event list to configure; severity `failed` = high is already the top level |
 | P3.4 env + URL checks | done, deployed 2026-12-20 (live migrations applied): `checkConfig()`, per-deployment reports, address and public-secret incidents, Settings view; migration `1765362000000`. Tunnel and preview host lists hold only shapes their docs state (Lovable preview hosts are not listed there). In the npm package from 0.2.0 |
 | P3.6 CORS check | done, deployed 2026-12-20 (live migrations applied): monitor type `cors_check`, safeFetch preflight (GET/OPTIONS, no redirects), incident `cors_misconfig`; migration `1765362100000` (adds a column and lets worker_core read checks of its own project) |
 | P3.7 OAuth declared-config check | done, deployed 2026-12-20 (live migrations applied): Settings → Sign-in redirects, incident `oauth_config_inconsistent`; migration `1765362200000` (one new table) |
-| P3.1 route wrapper, P4.1 Express/Fastify adapters, P4.2 auth spikes, P4.3 response shapes | done, deployed 2026-12-20 (live migrations applied), in npm from 0.2.0: ADR 006, migration `1765362300000` (five new tables), incidents `route_errors`, `route_slow`, `route_incomplete`, `auth_failure_spike`, `response_inconsistent`. Express tested with a stand-in (package not installed); Fastify tested for real |
+| P3.1 route wrapper, P4.1 Express/Fastify adapters, P4.2 auth spikes, P4.3 response shapes | done, deployed 2026-12-20 (live migrations applied), in npm from 0.2.0: ADR 006, migration `1765362300000` (five new tables), incidents `route_errors`, `route_slow`, `route_incomplete`, `auth_failure_spike`, `response_inconsistent`. Express 5 and Fastify both tested in a real server: success, throw, async rejection, `next(err)` (Express), caller leaves, stream |
 | P3.5 preview vs production | done, deployed 2026-12-20 (live migrations applied): API monitors → API routes (per route and deployment, note only with 20+ requests on each side) |
 | P4.3 response consistency | done, deployed 2026-12-20 (live migrations applied) (with the route row above) |
 | P4.4 outside API checks, P4.6 provider adapter | done, deployed 2026-12-20 (live migrations applied): `expect` on `ctx.fetch`/`monitor.fetch`, incident `third_party_unexpected` after 2 wrong replies in a row, migration `1765362400000`; unexpected keys alone are not a mismatch |
-| P3.2 Next/Vercel adapter | done, deployed 2026-12-20 (live migrations applied): `waitUntil`, `maxDurationSeconds` (near the limit → `route_slow`, never finished → `route_incomplete`), `monitor.nodeRoute` for Pages Router. Not tried on Vercel |
-| P3.8, P4.7, P4.8 guides, prompts, health checks | done, deployed 2026-12-20 (live migrations applied): six new health checks, eleven troubleshooting topics, route prompt and code for Vercel and custom setups (import the downloaded file) |
-| P3 and P4 exit | partial: `apps/api/test/p3p4-exit.test.ts` provokes all 13 faults of both phase lists with the SDK against the real API, database and worker jobs; each raises its incident with a hint and a copy-fix-prompt. Not: a deployed example app (Next handlers are called directly, Express is a stand-in), not tried in v0, Cursor, Claude Code or Replit |
+| P3.2 Next/Vercel adapter | done, deployed 2026-12-20 (live migrations applied): `waitUntil`, `maxDurationSeconds` (near the limit → `route_slow`, never finished → `route_incomplete`), `monitor.nodeRoute` for Pages Router. Both run in a real Next server. On Vercel: the webhook wrapper (Pro Plan demo) and `monitor.route` (Deploy Bot demo, 32 requests seen) |
+| P3.8, P4.7, P4.8 guides, prompts, health checks | done, deployed 2026-12-20 (live migrations applied): six new health checks, eleven troubleshooting topics, route prompt and code for Vercel and custom setups (npm package since 2026-12-27) |
+| P3 and P4 exit | done in code: `apps/api/test/p3p4-exit.test.ts` provokes all 13 faults of both phase lists with the SDK against the real API, database and worker jobs; each raises its incident with a hint and a copy-fix-prompt. The same 13 kinds were also seen on the hosted platform. Not tried in v0, Cursor, Claude Code or Replit |
 
 ## Lovable trial (2026-12-20)
 - Lovable built a Stripe webhook function, then took the dashboard's prompt unchanged: `npm:@signal-sdk/monitor@0.1.0` loaded and the function deployed. It asked for the two Signal secrets in its own form. Not done: secrets not entered, so no event seen from that app. Bolt not tried.
@@ -111,7 +125,7 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 - Not: uptime check (API monitor) on the bot; unused spare test keys not revoked.
 
 ## To finish Phase 02 (needs real services, user)
-1. Stripe: events arrive (above). Still open: replace the doc-based fixtures with sanitized real events (P2.2).
+1. Stripe: events arrive (above). Still open: 6 of 8 samples are not real events (P2.2); the test account has none of those types yet.
 2. Real Resend events, same place.
 3. Lovable and Bolt trial of the setup prompt with `npm:@signal-sdk/monitor` (P2.8 open).
 4. User OK to close the phase. Pre-launch gate is separate and not run.
@@ -133,7 +147,7 @@ All Phase 01 work merged into `main` (PR #5, f931ae0, 2026-12-11).
 Redundant old locals: `p1/win-portability-fixes`, `p1/openapi-monitors`, `p1/monitor-run-now`, `p1/api-contract`.
 
 ## Migrations
-All 20 applied to the Supabase test project (2026-12-14).
+All 26 applied to the hosted database (2026-12-27).
 
 ## Tests (full local run 2026-12-11, Windows 11 + Testcontainers, top of the stack)
 - 1217 pass, 5 skipped, 0 fail: shared 444, sdk 69 (+4 runtime-matrix: runtimes not installed here), db 182, api 251 (+1 opt-in live), worker 254, web 17. Lint, typecheck, build clean. Both new migrations down + up checked once by temp test.
@@ -161,9 +175,10 @@ All 20 applied to the Supabase test project (2026-12-14).
 - Existing tests edited (listed, additive): SDK runtime matrix smoke script + test now also run `edge()` and `requireEnv()` (expected record kinds list gains config/start/verified/finish; canary value added to the leak check). No other test touched.
 
 ## Needs the user
-1. Decide how Lovable/Bolt users get the SDK file (publish the package, or another way).
-2. Deploy secrets: `SUPABASE_SERVICE_ROLE_KEY` (core worker only, required in production), `METRICS_TOKEN`, Gmail SMTP set. Supabase "Confirm email" on.
-3. Accept or change ADR 002 (limits + Gmail).
+1. Confirm the three P1.5 choices (open notes below), ADR 002 (limits + Gmail) and ADR 005 (hosting).
+2. Try the Setup prompt in Lovable (enter the two secrets) and Bolt; optional: v0, Cursor, Claude Code, Replit.
+3. Sign in once with Google and once with GitHub.
+4. OK to close P2, P3 and P4.
 
 ## Commits (main, first-parent)
 - #1 P1/foundations · #2 react-router-dom 7.18.7 (audit) · #3 commit-trailer rule · #4 P1/sdk · #5 P1.5 jobs/detectors/incidents · #6 P1.6 alerts · #7 Gmail SMTP provider · #8 P1.7 monitor + safeFetch · #9 RLS policies for global tables (migration 9) · #10 P1.8 fix guidance.
@@ -177,7 +192,7 @@ All 20 applied to the Supabase test project (2026-12-14).
 - **P1.6 review points (merged):** (1) eslint exception: `fetch` allowed in `apps/worker/src/alerts/resend.ts` only (our configured URL, not customer input). (2) Verify token = HMAC(secret, id|nonce), DB stores the nonce not a hash (worker must re-derive it at send time). (3) `worker_core` gained read of `projects(id,name)`, `environments(id,project_id,kind)` (own project) and cross-project SELECT on `email_outbox` (no address/body) for the global cap. (4) Diff is large (>400 LOC; one milestone, expected). (5) No unmute endpoint (not in spec). (6) Per-kind fix text: done in P1.8.
 - **P1.5 open interpretations (confirm):** (1) auto-resolve only `failed` + `incomplete`; other kinds manual. (2) outbound `network`/`aborted` not detected (not in spec). (3) Stripe documents no webhook timeout → `slow` off for stripe, `incomplete` uses config default (Resend's 30 s is Svix's figure).
 - Per-IP/per-key rate limits per-process (shared store deferred to deploy). GH Actions not SHA-pinned. SDK `@signal-sdk/monitor` published to npm by hand, MIT (no publish workflow): 0.1.0 on 2026-12-14, 0.2.0 on 2026-12-20; `ingestUrl` has no default (backend host undecided).
-- SDK runtimes: Vercel Edge/Node and Supabase Edge verified only via harness (web-standard vm, Deno + `EdgeRuntime.waitUntil` stub), not on the real platforms.
+- SDK runtimes: Supabase Edge and Vercel Node run for real (demo apps); Vercel Edge only via harness.
 
 ## Frontend
 Dashboard views read the real API (no mock data). Marketing, tokens, shell: unchanged. Auth: sign-up confirmation and password reset use emailed 6-digit codes (user request 2026-12-13; `docs/auth-email-codes.md`): three screens added in the existing card style. Flows run against a local Supabase Auth v2.199.0 with a fake mailbox, in code and in the browser. **Not done:** real Gmail delivery, hosted project settings and templates (by hand, see the doc). Workflow-specific provider checks = Phase 2+. Google and GitHub sign-in (user request 2026-12-13, `docs/adr/005-social-login.md`): buttons on sign-in and sign-up, shown only when Supabase reports the provider on. Checked against a local stand-in; not against real Google or GitHub. **Needs the user:** provider setup, `docs/auth-providers.md`.

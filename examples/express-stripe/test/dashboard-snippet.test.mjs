@@ -24,6 +24,18 @@ test('the Express code shown in the dashboard runs', { skip: !existsSync(source)
   await checkSnippet({ stripe: new Stripe(settings.STRIPE_SECRET_KEY), signal, settings, endpoint: `http://127.0.0.1:${port}/webhooks/stripe` });
 });
 
+test('the API route code shown in the dashboard starts and reports its routes', { skip: !existsSync(source) }, async () => {
+  const { ROUTE_SNIPPETS } = await import(source);
+  const signal = await fakeSignal();
+  const port = await freePort();
+  const file = fileURLToPath(new URL('../.dashboard-snippet-route.mjs', import.meta.url));
+  writeFileSync(file, `${ROUTE_SNIPPETS.custom.code}\napp.listen(${port});\n`);
+  const server = spawn(process.execPath, [file], { env: { ...process.env, ...testSettings(signal.url) }, stdio: ['ignore', 'ignore', 'inherit'] });
+  after(async () => { server.kill(); rmSync(file, { force: true }); await signal.close(); });
+  await waitForHttp(`http://127.0.0.1:${port}/`); // an address the app does not have: the outside call in the example is not made
+  await signal.until(() => signal.ofKind('request').some((r) => r.status === 404));
+});
+
 test('the GitHub code shown in the dashboard runs', { skip: !existsSync(source) }, async () => {
   const { GITHUB_SNIPPET } = await import(source);
   const signal = await fakeSignal();

@@ -131,9 +131,10 @@ describe('mail sender', () => {
     expect(h.sender.calls[1]).toEqual(h.sender.calls[0]);
   });
 
-  it('verify mail: link carries the token for the CURRENT nonce; no customer-controlled text anywhere in it', async () => {
+  it('verify mail: link carries the token for the CURRENT nonce; names project + inviter in the body, never in the subject', async () => {
     const t = await live();
     await env.q("UPDATE projects SET name = 'CANARY_PROJECT_NAME' WHERE id = $1", [t.projectId]);
+    await env.q("UPDATE users SET email = 'owner@example.test' WHERE id = $1", [t.userId]);
     const pend = await addRecipient(env, t, { status: 'pending' });
     await enqueueAlert(env, t, { transition: 'verify', recipient_id: pend.id });
     await planAll(env);
@@ -144,7 +145,12 @@ describe('mail sender', () => {
     expect(msg?.to).toBe(pend.email);
     expect(msg?.subject).toBe('[Signal] Confirm your alert email address');
     expect(msg?.text).toContain(`${MAIL.publicApiUrl}/v1/alerts/verify?token=${await signVerifyToken(SECRET, pend.id, nonce)}`);
-    expect(`${msg?.subject}${msg?.text}${msg?.html}`).not.toContain('CANARY_PROJECT_NAME');
+    for (const part of [msg?.text, msg?.html?.replaceAll('\u200B', '')]) {
+      expect(part).toContain('CANARY_PROJECT_NAME');
+      expect(part).toContain('owner@example.test');
+    }
+    expect(msg?.subject).not.toContain('CANARY');
+    expect(JSON.stringify(await env.q('SELECT snapshot FROM email_outbox WHERE recipient_id = $1', [pend.id]))).not.toContain('owner@example.test');
     expect(msg?.headers).toBeUndefined();
   });
 

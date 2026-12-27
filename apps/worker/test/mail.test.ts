@@ -145,7 +145,7 @@ describe('mail sender', () => {
     expect(msg?.to).toBe(pend.email);
     expect(msg?.subject).toBe('[Signal] Confirm your alert email address');
     expect(msg?.text).toContain(`${MAIL.publicApiUrl}/v1/alerts/verify?token=${await signVerifyToken(SECRET, pend.id, nonce)}`);
-    for (const part of [msg?.text, msg?.html?.replaceAll('\u200B', '')]) {
+    for (const part of [msg?.text, msg?.html?.replace(/<[^>]*>/g, '')]) {
       expect(part).toContain('CANARY_PROJECT_NAME');
       expect(part).toContain('owner@example.test');
     }

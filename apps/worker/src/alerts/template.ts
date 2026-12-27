@@ -78,9 +78,10 @@ export function escapeHtml(s: string): string {
 
 /**
  * Text for the HTML part. Mail apps turn bare hosts, addresses and URLs into links on their own, and some of this text comes from
- * a customer, so an invisible break goes after each separator: it reads the same and nothing but our buttons can be clicked.
+ * a customer, so each separator sits in its own <span>: it reads and copies the same, and only our buttons are links.
+ * No invisible characters (zero-width space etc.): spam filters treat those inside an address as phishing.
  */
-export const htmlText = (s: string): string => escapeHtml(s.replace(/(?<=[\p{L}\p{N}])([.@:])(?=[\p{L}\p{N}/])/gu, '$1\u200B'));
+export const htmlText = (s: string): string => escapeHtml(s).replace(/(?<=[\p{L}\p{N}])([.@:])(?=[\p{L}\p{N}/])/gu, '<span>$1</span>');
 
 const FONT = 'font-family:Arial,Helvetica,sans-serif';
 
@@ -92,16 +93,17 @@ function button(label: string, url: string, look: 'main' | 'quiet'): string {
     `<a href="${escapeHtml(url)}" style="${FONT};display:inline-block;font-weight:bold;text-decoration:none;border-radius:6px;${link}">${escapeHtml(label)}</a></td></tr></table>`;
 }
 
-/** The card every mail shares. `content` and `footer` are already escaped HTML. */
+/** The card every mail shares, as a complete HTML document (a bare fragment scores as spam). `content` and `footer` are already escaped HTML. */
 function card(heading: string, content: string, footer: string): string {
   return [
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(heading)}</title></head><body style="margin:0">`,
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f8f5"><tr><td align="center" style="padding:32px 16px">',
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e4e3dd;border-radius:8px"><tr><td align="left" style="padding:32px">',
     `<p style="${FONT};margin:0 0 24px;font-size:18px;font-weight:bold;color:#0044cc">${escapeHtml(PRODUCT.name)}</p>`,
     `<h1 style="${FONT};margin:0 0 16px;font-size:22px;line-height:1.3;color:#191917">${escapeHtml(heading)}</h1>`,
     content,
     `<div style="margin-top:28px;padding-top:20px;border-top:1px solid #e4e3dd">${footer}</div>`,
-    '</td></tr></table></td></tr></table>',
+    '</td></tr></table></td></tr></table></body></html>',
   ].join('');
 }
 
@@ -196,13 +198,14 @@ export async function renderMail(kind: MailKind, snapshot: AlertSnapshot, ctx: R
     : kind === 'resolved'
       ? `[${PRODUCT.name}] ${env} recovered: ${snapshot.kind === null ? 'incident' : kindLabel(snapshot.kind)}`
       : `[${PRODUCT.name}] ${env} alert: ${snapshot.kind === null ? 'incident' : kindLabel(snapshot.kind)}`;
+  const why = `You get this email because this address was confirmed for ${PRODUCT.name} alerts.`;
   const footerText = `Stop emails to this address: ${muteUrl}`;
-  const text = [b.heading, '='.repeat(Math.min(b.heading.length, 60)), ...b.lines, ...(b.link ? ['', `${b.link.text}: ${b.link.url}`] : []), '', '--', footerText].join('\n');
+  const text = [b.heading, '='.repeat(Math.min(b.heading.length, 60)), ...b.lines, ...(b.link ? ['', `${b.link.text}: ${b.link.url}`] : []), '', '--', why, footerText].join('\n');
   const html = card(b.heading, [
     `<p style="margin:0 0 16px"><span style="${FONT};font-size:12px;font-weight:bold;color:#33322e;background:${snapshot.env === 'live' ? '#fee2e2' : '#e0f2fe'};padding:3px 8px;border-radius:4px">${env}</span></p>`,
     `<div style="${FONT};margin:0 0 24px;font-size:14px;line-height:1.6;color:#33322e;white-space:pre-wrap">${htmlText(b.lines.join('\n'))}</div>`,
     b.link ? button(b.link.text, b.link.url, 'main') : '',
-  ].join(''), button('Stop emails to this address', muteUrl, 'quiet'));
+  ].join(''), `<p style="${FONT};margin:0 0 12px;font-size:12px;line-height:1.6;color:#64635d">${why}</p>${button('Stop emails to this address', muteUrl, 'quiet')}`);
   return {
     subject, text, html,
     headers: { 'List-Unsubscribe': `<${muteUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },

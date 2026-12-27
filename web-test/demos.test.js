@@ -74,6 +74,13 @@ describe('demo B: Vercel + Stripe', () => {
     expect(JSON.stringify(result.records)).toContain('RECEIPT_EMAIL_API_KEY');
   });
 
+  it('a forgotten setting is a new problem on every click: set first, then missing', async () => {
+    for (let click = 0; click < 2; click += 1) {
+      const reports = (await run('missing_setting')).of('config');
+      expect(reports.map((record) => [record.checked, record.missing])).toEqual([[['RECEIPT_EMAIL_API_KEY'], []], [['RECEIPT_EMAIL_API_KEY'], ['RECEIPT_EMAIL_API_KEY']]]);
+    }
+  });
+
   it('a fake message is refused', async () => {
     const result = await run('forged');
     expect([result.answers, result.of('reject').length, result.of('verified').length]).toEqual([[400], 1, 0]);
@@ -132,6 +139,13 @@ describe('demo C: Node + GitHub + outside API', () => {
     const calls = result.records.filter((record) => JSON.stringify(record).includes('exchange-rates'));
     expect(calls.length).toBeGreaterThanOrEqual(2);
     expect(JSON.stringify(calls)).not.toContain('83.20');
+  });
+
+  it('a changed answer is a new problem on every click: one good answer, then wrong ones', async () => {
+    for (let click = 0; click < 2; click += 1) {
+      const checks = (await run('outside_changed')).of('expect').map((record) => record.result);
+      expect(checks).toEqual(['match', ...Array(4).fill('mismatch')]);
+    }
   });
 });
 

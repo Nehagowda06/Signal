@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell';
+import PasswordField from '../components/PasswordField';
+import ProviderIcon from '../components/ProviderIcon';
 import { useAuth } from '../context/AppContext';
 import { authRules, configError } from '../lib/config';
 import { ACCOUNT_EXISTS, returnedWithCode, returnedWithError } from '../lib/auth';
@@ -12,7 +14,7 @@ const PROVIDER_FAILED = 'Sign-in with that account did not finish. Try again or 
 const HAS_ACCOUNT = 'You already have an account with this email. Sign in below, or use “Forgot password?”. If you first used Google or GitHub, continue with that.';
 
 export function ProviderButtons({ providers, busy, onPick }) {
-  return providers.map(([id, name]) => <button key={id} type="button" className="button button-secondary auth-submit" disabled={busy} onClick={() => onPick(id)}>Continue with {name}</button>);
+  return providers.map(([id, name]) => <button key={id} type="button" className="button button-secondary auth-submit" disabled={busy} onClick={() => onPick(id)}><ProviderIcon id={id}/> Continue with {name}</button>);
 }
 
 export default function AuthPage({ mode = 'sign-in' }) {
@@ -59,7 +61,7 @@ export default function AuthPage({ mode = 'sign-in' }) {
   return <AuthShell title={isSignUp ? 'Create your workspace access.' : 'Welcome back.'} lead={isSignUp ? 'Start with a project. Connect your stack when you are ready.' : 'Sign in to continue to your projects.'}>
     <form onSubmit={submit}>
       <label>Email address<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com"/></label>
-      <label>Password<input type="password" autoComplete={isSignUp ? 'new-password' : 'current-password'} required minLength={isSignUp ? authRules.passwordMin : undefined} value={password} onChange={event => setPassword(event.target.value)} placeholder={isSignUp ? `At least ${authRules.passwordMin} characters` : 'Your password'}/></label>
+      <PasswordField label="Password" autoComplete={isSignUp ? 'new-password' : 'current-password'} required minLength={isSignUp ? authRules.passwordMin : undefined} value={password} onChange={event => setPassword(event.target.value)} placeholder={isSignUp ? `At least ${authRules.passwordMin} characters` : 'Your password'}/>
       {!isSignUp && !problem && location.state?.existingEmail && <div className="auth-switch" role="status">{HAS_ACCOUNT}</div>}
       {problem && <div className="auth-error" role="alert">{problem}</div>}
       <button className="button button-blue auth-submit" type="submit" disabled={busy || Boolean(configError)}>{busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'} <ArrowRight size={15}/></button>

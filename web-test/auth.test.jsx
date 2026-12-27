@@ -146,6 +146,17 @@ describe('email-code screens', () => {
     }
   });
 
+  it('password fields start hidden, with a labelled button that shows them', () => {
+    for (const html of [render(<AuthPage/>), render(<AuthPage mode="sign-up"/>)]) {
+      const [, id] = html.match(/<label for="([^"]+)">Password<\/label>/);
+      expect(html).toContain(`id="${id}" type="password"`);
+      expect(html).toContain('type="button" aria-label="Show password"');
+      expect(html).toContain('spellcheck="false"');
+    }
+    expect(render(<AuthPage/>)).toContain('autoComplete="current-password"');
+    expect(render(<AuthPage mode="sign-up"/>)).toContain('autoComplete="new-password"');
+  });
+
   it('forgot password asks for the address only', () => {
     const html = render(<pages.ForgotPassword/>);
     expect(html).toContain('type="email"');
@@ -190,6 +201,7 @@ describe('sign in with Google or GitHub', () => {
     const html = renderToStaticMarkup(<ProviderButtons providers={[['google', 'Google'], ['github', 'GitHub']]} busy={false} onPick={() => {}}/>);
     expect(html).toContain('Continue with Google');
     expect(html).toContain('Continue with GitHub');
+    expect(html.match(/<svg[^>]*aria-hidden="true"/g)).toHaveLength(2);
     expect(renderToStaticMarkup(<ProviderButtons providers={[]} busy={false} onPick={() => {}}/>)).toBe('');
   });
 });

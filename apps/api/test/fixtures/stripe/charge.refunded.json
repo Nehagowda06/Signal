@@ -1,21 +1,129 @@
 {
   "id": "evt_1TestEvent000000000008",
   "object": "event",
-  "api_version": "2026-01-28.clover",
+  "api_version": "2026-12-16.endive",
   "created": 1765000008,
   "data": {
     "object": {
       "id": "ch_3TestCharge0000000001",
       "object": "charge",
+      "amount": 987654321,
+      "amount_captured": 987654321,
       "amount_refunded": 987654321,
+      "application": null,
+      "application_fee": null,
+      "application_fee_amount": null,
+      "balance_transaction": "canary-balance_transaction",
       "billing_details": {
+        "address": {
+          "city": null,
+          "country": null,
+          "line1": null,
+          "line2": null,
+          "postal_code": null,
+          "state": null
+        },
         "email": "canary.customer@example.com",
-        "name": "Canary Customer"
+        "name": "Canary Customer",
+        "phone": null,
+        "tax_id": null
       },
-      "refunded": true,
+      "calculated_statement_descriptor": "canary-calculated_statement_descriptor",
+      "captured": true,
+      "created": 1765000000,
+      "currency": "usd",
+      "customer": null,
+      "description": "canary-description",
+      "destination": null,
+      "dispute": null,
+      "disputed": false,
+      "failure_balance_transaction": null,
+      "failure_code": null,
+      "failure_message": null,
+      "fraud_details": {},
+      "livemode": false,
       "metadata": {
         "internal_note": "CANARY-METADATA"
-      }
+      },
+      "on_behalf_of": null,
+      "order": null,
+      "outcome": {
+        "advice_code": null,
+        "network_advice_code": null,
+        "network_decline_code": null,
+        "network_status": "approved_by_network",
+        "reason": null,
+        "risk_level": "normal",
+        "risk_score": 4,
+        "seller_message": "canary-seller_message",
+        "type": "authorized"
+      },
+      "paid": true,
+      "payment_intent": "pi_example",
+      "payment_method": "pm_example",
+      "payment_method_details": {
+        "card": {
+          "amount_authorized": 987654321,
+          "authorization_code": "canary-authorization_code",
+          "brand": "visa",
+          "checks": {
+            "address_line1_check": null,
+            "address_postal_code_check": null,
+            "cvc_check": "pass"
+          },
+          "country": "US",
+          "electronic_commerce_indicator": "07",
+          "exp_month": 12,
+          "exp_year": 2027,
+          "extended_authorization": {
+            "status": "disabled"
+          },
+          "fingerprint": "canary-fingerprint",
+          "funding": "credit",
+          "incremental_authorization": {
+            "status": "unavailable"
+          },
+          "installments": null,
+          "last4": "canary-last4",
+          "mandate": null,
+          "multicapture": {
+            "status": "unavailable"
+          },
+          "network": "visa",
+          "network_token": {
+            "used": false
+          },
+          "network_transaction_id": "canary-network_transaction_id",
+          "overcapture": {
+            "maximum_amount_capturable": 987654321,
+            "status": "unavailable"
+          },
+          "regulated_status": "unregulated",
+          "three_d_secure": null,
+          "transaction_link_id": null,
+          "wallet": null
+        },
+        "type": "card"
+      },
+      "radar_options": {},
+      "receipt_email": null,
+      "receipt_number": null,
+      "receipt_url": "canary-receipt_url",
+      "refunded": true,
+      "review": null,
+      "shipping": null,
+      "source": null,
+      "source_transfer": null,
+      "statement_descriptor": null,
+      "statement_descriptor_suffix": null,
+      "status": "succeeded",
+      "transfer_data": null,
+      "transfer_group": null
+    },
+    "previous_attributes": {
+      "amount_refunded": 0,
+      "receipt_url": "canary-receipt_url",
+      "refunded": false
     }
   },
   "livemode": false,

@@ -1,5 +1,5 @@
 import {
-  countSentSince, loadOutboxForSend, markOutboxCancelled, markOutboxFailed, markOutboxSent, payloadId, recordOutboxAttempt, withWorkerTx,
+  countSentSince, loadInviterEmail, loadOutboxForSend, markOutboxCancelled, markOutboxFailed, markOutboxSent, payloadId, recordOutboxAttempt, withWorkerTx,
   type ClaimedJob, type OutboxForSend, type Pool,
 } from '@signal/db';
 import { EmailSendError, PermanentError, scrubText, SUPPRESSED_REASON, TransientError, type AlertSettings, type Clock, type EmailSender, type Logger, type MailSettings } from '@signal/shared';
@@ -63,9 +63,10 @@ export function mailHandler(d: MailDeps): JobHandler {
 
     const st: { outcome: 'success' | 'failure' | 'neutral' } = { outcome: 'neutral' };
     try {
+      const inviter = o.kind === 'verify' ? await withWorkerTx(d.pool, job.projectId, (tx) => loadInviterEmail(tx, recipient.id)) : null;
       const body = await renderMail(o.kind, o.snapshot as unknown as AlertSnapshot, {
         publicApiUrl: d.mail.publicApiUrl, dashboardUrl: d.mail.dashboardUrl, tokenSecret: d.mail.tokenSecret,
-        recipient: { id: recipient.id, nonce: recipient.nonce }, projectId: job.projectId,
+        recipient: { id: recipient.id, nonce: recipient.nonce }, projectId: job.projectId, inviter,
       });
       let providerId: string | null;
       try {

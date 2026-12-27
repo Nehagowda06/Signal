@@ -134,7 +134,7 @@ async function planVerify(tx: WorkerTx, recipientId: string, ctx: PlanContext): 
   const r = await loadRecipientForVerify(tx, recipientId);
   if (!r || r.status !== 'pending' || r.suppressed || r.expiresAt.getTime() <= ctx.now.getTime()) return { type: 'verify', queued: false };
   const snap: AlertSnapshot = {
-    v: 1, project: '', env: 'live', kind: null, subject: 'verify', severity: null, basis: null, confidence: null,
+    v: 1, project: scrubText(r.projectName, 80), env: 'live', kind: null, subject: 'verify', severity: null, basis: null, confidence: null,
     count: 0, firstSeen: null, lastSeen: null, resolvedBy: null, evidence: {},
   };
   const queued = await queueMail(tx, {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  addRecipient, applySuppression, claimCooldown, completeVerification, enqueueTestAlert, getVerifyState, listMailableRecipientIds, listRecipients,
+  addRecipient, applySuppression, claimCooldown, completeVerification, enqueueTestAlert, getVerifyState, listMailableRecipientIds, listRecipients, loadInviterEmail,
   listRuleOverrides, muteRecipient, queueMail, recordAlertDecision, removeRecipient, resendVerification, setRuleOverride, withRecipientTx, withUserTx, withWorkerTx,
   type Pool,
 } from '../src';
@@ -47,6 +47,22 @@ describe('recipients (dashboard ctx)', () => {
     expect(again).toMatchObject({ created: false, recipient: { id: r.recipient.id } });
     expect(await verifyJobs(t)).toHaveLength(1);
     expect(await withUserTx(api, t.userId, (tx) => listRecipients(tx, t.projectId))).toHaveLength(1);
+  });
+
+  it('worker reads the inviter of a pending recipient in its own project, and no other user email', async () => {
+    const [a, b] = [await tenant(), await tenant()];
+    await q("UPDATE users SET email = 'a-owner@example.test' WHERE id = $1", [a.userId]);
+    await q("UPDATE users SET email = 'b-owner@example.test' WHERE id = $1", [b.userId]);
+    const ra = (await add(a)).recipient.id;
+    const rb = (await add(b)).recipient.id;
+    const as = <T>(t: Tenant, fn: (tx: Parameters<Parameters<typeof withWorkerTx>[2]>[0]) => Promise<T>) => withWorkerTx(worker, t.projectId, fn);
+    expect(await as(a, (tx) => loadInviterEmail(tx, ra))).toBe('a-owner@example.test');
+    expect(await as(a, (tx) => loadInviterEmail(tx, rb))).toBeNull(); // other tenant's recipient
+    const visible = async (t: Tenant) => (await as(t, (tx) => clientOf(tx).query<{ email: string }>('SELECT email FROM users WHERE deleted_at IS NULL'))).rows.map((r) => r.email);
+    expect(await visible(a)).toEqual(['a-owner@example.test']); // RLS, not just the WHERE clause
+    expect((await worker.query('SELECT email FROM users')).rowCount).toBe(0); // no tenant ctx
+    await q("UPDATE alert_recipients SET status = 'verified', verified_at = now() WHERE id = $1", [ra]);
+    expect(await visible(a)).toEqual([]); // confirmed: no longer readable
   });
 
   it('cap per project holds under concurrency (advisory lock + count)', async () => {

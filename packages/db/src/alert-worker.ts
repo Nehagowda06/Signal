@@ -159,15 +159,27 @@ export interface PendingRecipient {
   nonce: string;
   expiresAt: Date;
   suppressed: boolean;
+  projectName: string;
 }
 
 export async function loadRecipientForVerify(tx: WorkerTx, recipientId: string): Promise<PendingRecipient | null> {
-  const r = await clientOf(tx).query<{ id: string; status: RecipientStatus; verify_nonce: string; verify_expires_at: Date; suppressed: boolean }>(
-    'SELECT id, status, verify_nonce, verify_expires_at, is_email_suppressed(email) AS suppressed FROM alert_recipients WHERE id = $1 AND project_id = $2',
+  const r = await clientOf(tx).query<{ id: string; status: RecipientStatus; verify_nonce: string; verify_expires_at: Date; suppressed: boolean; project_name: string }>(
+    `SELECT r.id, r.status, r.verify_nonce, r.verify_expires_at, is_email_suppressed(r.email) AS suppressed, p.name AS project_name
+     FROM alert_recipients r JOIN projects p ON p.id = r.project_id WHERE r.id = $1 AND r.project_id = $2`,
     [recipientId, tx.projectId],
   );
   const x = r.rows[0];
-  return x ? { id: x.id, status: x.status, nonce: x.verify_nonce, expiresAt: x.verify_expires_at, suppressed: x.suppressed } : null;
+  return x ? { id: x.id, status: x.status, nonce: x.verify_nonce, expiresAt: x.verify_expires_at, suppressed: x.suppressed, projectName: x.project_name } : null;
+}
+
+/** Who added a still-pending recipient. Read at send time and never stored with the mail. RLS allows only this case. */
+export async function loadInviterEmail(tx: WorkerTx, recipientId: string): Promise<string | null> {
+  const r = await clientOf(tx).query<{ email: string | null }>(
+    `SELECT u.email FROM alert_recipients r JOIN users u ON u.id = r.created_by
+     WHERE r.id = $1 AND r.project_id = $2 AND r.status = 'pending'`,
+    [recipientId, tx.projectId],
+  );
+  return r.rows[0]?.email ?? null;
 }
 
 // ---- sending ---------------------------------------------------------------------------------------------

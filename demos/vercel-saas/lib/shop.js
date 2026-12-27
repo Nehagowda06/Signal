@@ -37,7 +37,12 @@ export function createShop(monitor, env) {
       return new Response('bad signature', { status: 400 });
     }
     const mistake = event.data?.object?.metadata?.demo;
-    if (mistake === 'missing_setting') await monitor.requireEnv(['RECEIPT_EMAIL_API_KEY'], env);
+    if (mistake === 'missing_setting') {
+      // Set before this deploy, gone after it. Signal counts one unbroken gap once, so without the first report a second click shows nothing.
+      await monitor.requireEnv(['RECEIPT_EMAIL_API_KEY'], () => 'set');
+      await monitor.flush();
+      await monitor.requireEnv(['RECEIPT_EMAIL_API_KEY'], env);
+    }
     if (mistake === 'database_down') await ctx.step('apply_payment', () => { throw new Error('connection to the database timed out'); });
     // A write that changes no row is not an error in most database libraries. That is the trap.
     const rows = mistake === 'not_upgraded' ? [] : [{ plan: 'pro' }];

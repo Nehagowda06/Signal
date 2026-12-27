@@ -51,14 +51,15 @@ export function createBot(monitor, env) {
     }
   };
 
+  // Say what a good answer looks like; only key names are ever reported.
+  const askPartner = (source) => monitor.fetch('exchange-rates', source, {}, { timeoutMs: 5000, expect: { shape: { rate: 'number' } } });
+
   const rates = monitor.route({ name: '/api/rates', shape: true }, async (request) => {
     const url = new URL(request.url);
     if (url.searchParams.has('broken')) return Response.json({ error: 'could not load rates' }, { status: 500 });
     const source = new URL('/api/partner', url);
     if (url.searchParams.has('changed')) source.searchParams.set('changed', '1');
-    // Say what a good answer looks like; only key names are ever reported.
-    const answer = await monitor.fetch('exchange-rates', source, {}, { timeoutMs: 5000, expect: { shape: { rate: 'number' } } });
-    return Response.json(await answer.json());
+    return Response.json(await (await askPartner(source)).json());
   });
 
   async function push(origin, id, mistake, key) {
@@ -76,6 +77,8 @@ export function createBot(monitor, env) {
     const before = monitor.stats().sent;
     const answers = [];
     if (scenario === 'route_broken' || scenario === 'outside_changed') {
+      // One good answer first: Signal counts one unbroken run of wrong answers once, so without it a second click shows nothing.
+      if (scenario === 'outside_changed') await askPartner(new URL('/api/partner', url));
       // Signal waits for a few in a row before it raises a problem, so one click makes several calls.
       const query = scenario === 'route_broken' ? 'broken=1' : 'changed=1';
       for (let i = 0; i < 4; i += 1) answers.push((await rates(new Request(new URL(`/api/rates?${query}`, url)))).status);

@@ -25,13 +25,13 @@ describe('migrations', () => {
     expect(await applied(db)).toEqual(expectedMigrationNames());
     await db.migrate();
     expect(await applied(db)).toEqual(expectedMigrationNames());
-  });
+  }, 180_000); // waits for the server-wide migration lock while other files migrate
 
   it('concurrent runners converge (advisory lock)', async () => {
     const db = await fresh();
     await db.migrate({ parallel: 3 });
     expect(await applied(db)).toEqual(expectedMigrationNames());
-  });
+  }, 180_000); // waits for the server-wide migration lock while other files migrate
 
   // For each migration k: apply 0..k-1, load fixtures/<k>.sql (old-shape data) if present, migrate to head.
   it('populated fixture → head, for every step', async () => {

@@ -2,18 +2,28 @@
 import { after } from 'next/server';
 import { createMonitor } from '@signal-sdk/monitor';
 import Stripe from 'stripe';
-import { alreadyProcessed, applyPayment, flagPaymentFailed, markProcessed, syncSubscription } from '../../../../lib/store';
+import { applyStripeEvent } from '../../../../lib/store';
 
 // waitUntil keeps the function alive after the response so the report is sent; Stripe does not wait for it.
 const monitor = createMonitor({ getEnv: (name) => process.env[name], waitUntil: (promise) => after(promise) });
 
 export const maxDuration = 30;
 
+/** What each event does. `step` names are the ones Signal's required-step rules know: keep them. */
+const CHANGES: Record<string, { step: string; status: string }> = {
+  'checkout.session.completed': { step: 'apply_payment', status: 'active' },
+  'invoice.paid': { step: 'apply_payment', status: 'active' },
+  'invoice.payment_failed': { step: 'flag_payment_failed', status: 'past_due' },
+  'customer.subscription.created': { step: 'sync_subscription', status: 'active' },
+  'customer.subscription.updated': { step: 'sync_subscription', status: 'active' },
+  'customer.subscription.deleted': { step: 'revoke_access', status: 'canceled' },
+};
+
 let envCheck: Promise<string[]> | undefined;
 
 export const POST = monitor.webhook({ provider: 'stripe' }, async (ctx, req: Request): Promise<Response> => {
   // Tells Signal if a setting is missing (names only, never values). Checked once per instance.
-  envCheck ??= monitor.requireEnv(['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET']);
+  envCheck ??= monitor.requireEnv(['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY']);
   if ((await envCheck).length > 0) return new Response('not configured', { status: 500 });
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!); // here, not at the top: a missing key must not break the build
 
@@ -24,21 +34,21 @@ export const POST = monitor.webhook({ provider: 'stripe' }, async (ctx, req: Req
   } catch {
     return new Response('invalid signature', { status: 400 }); // Signal has already recorded the rejection
   }
-  if (alreadyProcessed(event.id)) {
-    ctx.skippedDuplicate();
-    return new Response('ok');
-  }
-  // ctx.step reports whether the write worked. Signal knows these step names. A throw answers 500, so Stripe retries.
-  if (event.type === 'invoice.paid') {
-    const invoice = event.data.object;
-    await ctx.step('apply_payment', () => applyPayment(String(invoice.customer)));
-  } else if (event.type === 'invoice.payment_failed') {
-    const invoice = event.data.object;
-    await ctx.step('flag_payment_failed', () => flagPaymentFailed(String(invoice.customer)));
-  } else if (event.type.startsWith('customer.subscription.')) {
-    const subscription = event.data.object as Stripe.Subscription;
-    await ctx.step('sync_subscription', () => syncSubscription(String(subscription.customer), subscription.status));
-  }
-  markProcessed(event.id); // only after the write worked
+
+  const change = Object.hasOwn(CHANGES, event.type) ? CHANGES[event.type] : undefined;
+  const object = event.data.object as { customer?: string | { id: string } | null; status?: string };
+  const customer = typeof object.customer === 'string' ? object.customer : object.customer?.id;
+  if (!change || !customer) return new Response('ignored'); // nothing to apply
+
+  // ctx.step reports whether the write worked. A throw answers 500, so Stripe retries.
+  const result = await ctx.step(change.step, () => applyStripeEvent({
+    eventId: event.id,
+    eventType: event.type,
+    createdAt: event.created,
+    customer,
+    // A subscription update carries the real status (past_due, trialing, ...); the other events imply it.
+    status: event.type === 'customer.subscription.updated' && object.status ? object.status : change.status,
+  }));
+  if (result === 'duplicate') ctx.skippedDuplicate();
   return new Response('ok');
 });

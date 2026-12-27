@@ -175,9 +175,7 @@ app.post('/webhooks/github', express.raw({ type: 'application/json' }), async (r
 });`,
 };
 
-// Optional: watch ordinary API routes, outside APIs and public addresses (workflows B and C). The code imports the downloaded
-// file; the npm package has the same calls from 0.2.0.
-const FILE_IMPORT = "import { createMonitor } from './signal-sdk.mjs'; // the downloaded file, in the same folder";
+// Optional: watch ordinary API routes, outside APIs and public addresses (workflows B and C).
 const OUTSIDE_CALL = `  // An outside API your app calls: say what a good answer looks like. Only key names are ever reported.
   const res = await monitor.fetch('rates', 'https://api.example.com/rates', {}, { timeoutMs: 5000, expect: { shape: { rate: 'number' } } });`;
 
@@ -185,7 +183,7 @@ export const ROUTE_SNIPPETS = {
   vercel: {
     file: 'app/api/rates/route.ts',
     code: `import { after } from 'next/server';
-${FILE_IMPORT}
+import { createMonitor } from '${SDK_PACKAGE}';
 
 const monitor = createMonitor({ getEnv: (name) => process.env[name], waitUntil: (promise) => after(promise) });
 let addressCheck: Promise<string[]> | undefined;
@@ -201,7 +199,7 @@ ${OUTSIDE_CALL}
   custom: {
     file: 'server.js (Express shown)',
     code: `import express from 'express';
-${FILE_IMPORT}
+import { createMonitor } from '${SDK_PACKAGE}';
 
 const app = express(); // use your existing app
 const monitor = createMonitor({ getEnv: (name) => process.env[name] });
@@ -220,7 +218,7 @@ ${OUTSIDE_CALL}
 export function routePrompt(workflow, builder) {
   const vercel = workflow === 'vercel';
   return [
-    'Add Signal API route monitoring using the file signal-sdk.mjs that I added to this project. Do not swap in another package and do not write the library yourself. If the file is missing, stop and ask me for it.',
+    `Add Signal API route monitoring with the npm package ${SDK_PACKAGE}. Use exactly this version: ${SDK_INSTALL} (or the same with pnpm or yarn). Do not swap in another package and do not write the library yourself. If it will not install or load, stop and show me the error.`,
     vercel
       ? "Wrap each API route handler with monitor.route({ name, shape: true }, handler). name is the declared route template, never a real path. Pass waitUntil: (promise) => after(promise), with after imported from 'next/server'."
       : 'Add app.use(monitor.express({ shape: true })) before the routes (Fastify: await app.register(monitor.fastify({ shape: true }))).',

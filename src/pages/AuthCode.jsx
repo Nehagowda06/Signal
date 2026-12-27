@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell';
+import PasswordField from '../components/PasswordField';
 import { useAuth } from '../context/AppContext';
 import { authRules, configError } from '../lib/config';
 
@@ -135,7 +136,7 @@ export function ResetPassword() {
   if (codeAccepted) {
     return <AuthShell title="Set a new password." lead="Your code was accepted. Choose the password you will sign in with.">
       <form onSubmit={save}>
-        <label>New password<input type="password" autoComplete="new-password" required minLength={authRules.passwordMin} value={password} onChange={event => setPassword(event.target.value)} placeholder={`At least ${authRules.passwordMin} characters`}/></label>
+        <PasswordField label="New password" autoComplete="new-password" required minLength={authRules.passwordMin} value={password} onChange={event => setPassword(event.target.value)} placeholder={`At least ${authRules.passwordMin} characters`}/>
         <Messages error={error} notice={notice}/>
         <Submit busy={busy}>Save password</Submit>
       </form>

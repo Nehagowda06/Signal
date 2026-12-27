@@ -27,6 +27,9 @@ describe('alert mail link', () => {
       const links = html.match(/<a [^>]*>/g) ?? [];
       expect(links).toHaveLength(kind === 'verify' ? 1 : 2);
       for (const a of links) expect(a).toMatch(/^<a href="https:\/\/a(pi|pp)\.example\.test\/[^"]*" style="[^"]*display:inline-block/);
+      expect(html).toMatch(/^<!DOCTYPE html><html lang="en">.*<\/body><\/html>$/s);
+      expect(html).not.toMatch(/[\u200B-\u200F\u2060\uFEFF\u00AD]/); // invisible characters read as phishing to spam filters
+      if (kind === 'opened') expect(html.replace(/<[^>]*>/g, '')).toContain('Where: exchange-rates at api.partner.example'); // copies as written
       const visible = html.replace(/<[^>]*>/g, ' ');
       expect(visible).not.toMatch(/https?:\/\/|[a-z0-9]\.[a-z]{2,}|@[a-z]/i); // nothing a mail app would turn into a link
     }

@@ -99,3 +99,29 @@
 .spinner{display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-1px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .button:disabled{opacity:.6;cursor:default}
+/* user guide on /docs: same tokens as the other public pages, larger text because it is read, not scanned */
+.docs-layout{display:grid;grid-template-columns:190px minmax(0,760px);gap:48px;align-items:start}
+.docs-contents{position:sticky;top:98px;display:flex;flex-direction:column;gap:2px}
+.docs-contents b{font:500 9px var(--mono);letter-spacing:.07em;color:#8c8b84;padding:0 9px 8px}
+.docs-contents a{padding:7px 9px;border-radius:3px;color:#6e6d67;font-size:12px;line-height:1.35}
+.docs-contents a:hover{background:#edf2ff;color:#1b50b7}
+.docs-body{display:grid;gap:14px;min-width:0}
+.docs-section{position:relative;padding:26px 28px;background:rgba(255,255,253,.9);border:1px solid #e5e4de;scroll-margin-top:92px}
+.docs-section-number{position:absolute;right:18px;top:18px;color:#8c8b84;font:9px var(--mono)}
+.docs-section h2{font:750 20px/1.25 var(--heading);letter-spacing:-.5px;margin:0 40px 9px 0}
+.docs-section p{margin:0;color:#55544e;font-size:13px;line-height:1.7}
+.docs-steps{counter-reset:docs;list-style:none;margin:18px 0 0;padding:0;display:grid;gap:14px}
+.docs-steps li{counter-increment:docs;position:relative;padding-left:36px;font-size:13px;line-height:1.6}
+.docs-steps li:before{content:counter(docs);position:absolute;left:0;top:0;width:23px;height:23px;display:grid;place-items:center;border-radius:4px;background:var(--blue-soft);color:var(--blue);font:500 11px var(--mono)}
+.docs-steps b,.docs-steps span{display:block}.docs-steps span{color:#6e6d67}
+.docs-points{margin:16px 0 0;display:grid;gap:11px}
+.docs-points>div{display:grid;grid-template-columns:165px minmax(0,1fr);gap:16px;padding-top:11px;border-top:1px solid #eeede8;font-size:13px;line-height:1.6}
+.docs-points dt{font-weight:700;overflow-wrap:anywhere}.docs-points dd{margin:0;color:#6e6d67}
+.docs-section .table-wrap{margin:16px 0 0;background:#fff}.docs-table{font-size:12.5px}.docs-table td{line-height:1.5}
+.docs-code{font-size:11px}
+.docs-section .docs-note{margin-top:18px;padding:11px 13px;background:var(--blue-soft);border-radius:4px;color:#2b3f73;font-size:12.5px;line-height:1.6}
+.docs-faq{margin-top:8px}.docs-faq details{border-top:1px solid #eeede8}.docs-faq details:first-child{border-top:0}
+.docs-faq summary{padding:13px 0;font-size:13px;font-weight:700;cursor:pointer}.docs-faq summary:hover{color:var(--blue)}
+.docs-faq details p{padding:0 0 15px 14px}
+@media(max-width:980px){.docs-layout{grid-template-columns:minmax(0,1fr);gap:16px}.docs-contents{position:static;padding:14px 8px;border:1px solid #e5e4de;background:rgba(255,255,253,.9)}}
+@media(max-width:760px){.docs-section{padding:20px 17px}.docs-points>div{grid-template-columns:1fr;gap:3px}}

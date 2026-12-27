@@ -27,6 +27,8 @@ Marketing pages, auth layout, shell and design tokens are unchanged. Signed-in v
 | Monitor edit + history | API checks |
 | Builder picker, SDK file download, snippet, AI-builder prompt, live verification | Setup |
 | "Webhooks not arriving?" diagnosis card (ranked explanations, endpoint check) | Setup, Verify step |
+| User guide with FAQ (requested 2026-12-27) in place of the placeholder text; existing colours, fonts, code block and table styles plus a few `docs-*` layout classes. Content: `src/lib/docsContent.js`; its limits and button names are tested against the code | `/docs` |
+| "Check your spam folder" text wherever Signal sends an email (requested 2026-12-27), text only | Settings, `/auth/*` |
 | Per-builder step-by-step guide (Lovable, Bolt, Claude Code; Supabase projects only), existing styles | Setup, Install step |
 
 ## Left as before (not wired, no data behind them)

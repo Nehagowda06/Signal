@@ -7,7 +7,7 @@ import { createTestIngest, type TestIngest } from './test-ingest';
 
 // P2.2 Stripe adapter, end to end: Stripe's own library signs and verifies each fixture, the SDK reports it, the real
 // ingest API stores it. Only the allowed event fields may leave the handler; planted customer data must appear nowhere.
-// Two fixtures come from real test-mode events, six from the docs (see fixtures/stripe/README.md).
+// Fixtures come from real test-mode events, values replaced (see fixtures/stripe/README.md).
 const TYPES = [
   'checkout.session.completed', 'invoice.paid', 'invoice.payment_failed', 'customer.subscription.created',
   'customer.subscription.updated', 'customer.subscription.deleted', 'payment_intent.succeeded', 'charge.refunded',

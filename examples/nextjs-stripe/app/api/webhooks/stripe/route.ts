@@ -38,7 +38,8 @@ export const POST = monitor.webhook({ provider: 'stripe' }, async (ctx, req: Req
   const change = Object.hasOwn(CHANGES, event.type) ? CHANGES[event.type] : undefined;
   const object = event.data.object as { customer?: string | { id: string } | null; status?: string };
   const customer = typeof object.customer === 'string' ? object.customer : object.customer?.id;
-  if (!change || !customer) return new Response('ignored'); // nothing to apply
+  // Nothing to apply. A one-time Checkout without a customer lands here too: handle it your own way (Signal warns about it).
+  if (!change || !customer) return new Response('ignored');
 
   // ctx.step reports whether the write worked. A throw answers 500, so Stripe retries.
   const result = await ctx.step(change.step, () => applyStripeEvent({

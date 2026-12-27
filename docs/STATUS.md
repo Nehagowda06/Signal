@@ -6,13 +6,13 @@ Rules: CLAUDE.md. Decisions: docs/adr/ (002 = PROPOSED). Updated 2026-12-27. Use
 | Phase | Built | Still open |
 |---|---|---|
 | P1 shared core | all | `migrator` role (deferred, ADR 003); user to confirm 3 P1.5 choices, ADR 002, ADR 005 hosting |
-| P2 workflow A | all | P2.2: 6 of 8 Stripe samples not from real events; P2.7: samples from docs; P2.8: Bolt not tried, Lovable trial not finished; user OK |
+| P2 workflow A | all | P2.7: samples from docs; P2.8: Bolt not tried, Lovable trial not finished; user OK |
 | P3 workflow B | all | not tried inside v0; user OK |
 | P4 workflow C | all | not tried inside Cursor, Claude Code or Replit; user OK |
 
 - Not a phase item, still open: a real Google and GitHub sign-in. Pre-launch gate: separate, not run.
 - Seen on the hosted platform (read from its database): all 13 problem kinds of the P3 and P4 lists opened there, sent by the demo apps and test scripts with the real SDK. Alert mail arrives, in the spam folder.
-- Closed in this check (branch p4/phase-close): real Express server test (`examples/express-stripe/test/routes.test.mjs`), more Fastify endings (`apps/api/test/fastify-adapter.test.ts`), App Router and Pages Router routes in a real Next server, crash-safe Next example, Setup route code and prompt import the npm package, Setup starts on the usual builder of the project's stack, two real Stripe events as samples.
+- Closed in this check (branch p4/phase-close): real Express server test (`examples/express-stripe/test/routes.test.mjs`), more Fastify endings (`apps/api/test/fastify-adapter.test.ts`), App Router and Pages Router routes in a real Next server, crash-safe Next example, Setup route code and prompt import the npm package, Setup starts on the usual builder of the project's stack, real Stripe events as samples (all 8 since branch p2/real-stripe-samples).
 - Changed tests: `web-test/routeSnippets.test.js` expected the downloaded file (outdated since 0.2.0), now the npm package; `packages/sdk/test/runtime.test.ts` setup limit 10 s → 60 s (it timed out under load); `packages/db/test/migrations.test.ts` two limits 30 s → 180 s (they wait for the server-wide migration lock; 6 s alone). No assertion changed in the last two.
 - Tests (local, 2026-12-27, one package at a time): 1912 pass, 40 skipped (Deno and other runtimes not installed here; CI runs them), 0 fail: shared 623, sdk 156, db 238, api 339, worker 357, web 165, examples 34. The db package first failed on the two limits above and passed after the change. Lint, typecheck, build clean.
 
@@ -49,7 +49,7 @@ Deferred: P1.0 `migrator` role → deployment (docs/adr/003; kept deferred on us
 | Milestone | Status |
 |---|---|
 | P2.1 Runtime proof | done (CI run #13 green incl. `edge`): both import paths under Deno and in the real Edge runtime, cold start measured (examples/supabase-stripe/README.md). Hosted Supabase: runs there since 2026-12-20 |
-| P2.2 Stripe adapter | partial: event fields (id, type, livemode, created, api_version, object type + id) read from the verified event only, stored order-independently; planted customer data never leaves; real Stripe 23.3.0 signing + verification in tests; 8 event types; object ID limit 64 → 100. Open: 6 of 8 fixtures are written from docs (`invoice.paid`, `payment_intent.succeeded` are real since 2026-12-27); Stripe timeout stays unset (docs give no number) |
+| P2.2 Stripe adapter | done: event fields (id, type, livemode, created, api_version, object type + id) read from the verified event only, stored order-independently; planted customer data never leaves; real Stripe 23.3.0 signing + verification in tests; 8 event types; object ID limit 64 → 100. All 8 fixtures come from real test-mode events since 2026-12-27, and all 8 types went Stripe → hosted Supabase function → Signal with valid signatures; Stripe timeout stays unset (docs give no number) |
 | P2.3 Supabase result helper | done: `ctx.db(name, result, {expectRows})` returns the result untouched; `error` → failed step with only the PG/PostgREST code; fewer rows than `expectRows` → failed step; no row info (a write without `.select()`/count) is never judged, one warning. Fix codes PROC_DB_ERROR, PROC_DB_ZERO_ROWS (hints: RLS, wrong filter, missing row, admin key server-side only; builder notes checked against Supabase docs). Limit: on its own the incident exists only when the handler FAILS after the step; the handler that swallows the error and answers 2xx is covered by P2.4 |
 | P2.4 Expected-step rules | done: server side (docs/expected-steps.md): table `expected_step_rules` (worker_core may only read + add), kind `payment_not_applied` (high, live alert ON), rules off until a user sets one or a starter step name is first seen (auto), five starter names, family `prefix.*` + any_of, order-independent, one incident per subject across events, auto-resolve only when every linked event recovered, fix code PROC_STEP_MISSING (db steps route to PROC_DB_*), dashboard API (list / create-or-replace / delete, 50 per environment, rate limited, audited). Settings section "Expected steps" (list, switch, delete, add; no new page). Clicked through against a local running stack 2026-12-13 |
 | P2.5 Edge wrapper + env check | done: SDK `edge()` (Request-first `webhook()`, Response untouched, rethrow original) and `requireEnv()` (names only); ingest record `config` + table `config_reports` + queue `config`; incident `env_var_missing` per variable (high, live alert ON, auto-resolve when set, new stretch = new incident); fix code ENV_VAR_MISSING; SDK 9.5 KB min+gzip; Deno + Node runtime smoke extended. docs/edge-and-env.md. Settings > Function settings lists each reported name as set or missing (migration `config_reports_owner_read`: owners may read their own rows). **Not done:** Bun / Node 20 / Node 24 runs (not installed here) |
@@ -125,7 +125,7 @@ Approved 2026-12-11: ADR 004; Deno + Supabase CLI downloads; `npm:` path tested 
 - Not: uptime check (API monitor) on the bot; unused spare test keys not revoked.
 
 ## To finish Phase 02 (needs real services, user)
-1. Stripe: events arrive (above). Still open: 6 of 8 samples are not real events (P2.2); the test account has none of those types yet.
+1. Stripe: events arrive (above). Done 2026-12-27: all 8 samples come from real events (P2.2).
 2. Real Resend events, same place.
 3. Lovable and Bolt trial of the setup prompt with `npm:@signal-sdk/monitor` (P2.8 open).
 4. User OK to close the phase. Pre-launch gate is separate and not run.
